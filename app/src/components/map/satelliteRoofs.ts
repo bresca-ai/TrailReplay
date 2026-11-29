@@ -13,6 +13,22 @@ export function buildingImageryZoom(mapZoom: number): number {
   return Math.min(16, Math.max(13, Math.floor(mapZoom)));
 }
 
+/** Retry delays for roof imagery tiles; a passing network error must not leave a roof blank. */
+export const ROOF_IMAGERY_RETRY_DELAYS_MS = [500, 1500];
+
+/**
+ * A batch is resolved once its imagery has loaded or definitively failed.
+ * A failed tile (stored as `null`) renders without a roof texture; treating it
+ * as unresolved would hold every Studio frame until its timeout and abort the
+ * export, even though no further request will ever be made for it.
+ */
+export function areRoofBatchesReady(
+  batches: ReadonlyArray<Pick<Batch, 'x' | 'y' | 'zoom'>>,
+  textures: ReadonlyMap<string, unknown>,
+): boolean {
+  return batches.every((batch) => textures.has(`${batch.zoom}/${batch.x}/${batch.y}`));
+}
+
 /** Experimental overhead imagery projected onto building footprints at roof height. */
 export function satelliteRoofs(map: MapLibreMap, template: string, initialFilter: MapFilter = 'none'): CustomLayerInterface {
   let gl: WebGL2RenderingContext;
@@ -32,9 +48,9 @@ export function satelliteRoofs(map: MapLibreMap, template: string, initialFilter
     return result;
   }
 
-  function texture(x: number, y: number, zoom: number) {
+  function texture(x: number, y: number, zoom: number, attempt = 0) {
     const key = `${zoom}/${x}/${y}`;
-    if (textures.has(key) || pending.has(key)) return;
+    if (attempt === 0 && (textures.has(key) || pending.has(key))) return;
     pending.add(key);
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -64,7 +80,18 @@ export function satelliteRoofs(map: MapLibreMap, template: string, initialFilter
       }
       map.triggerRepaint();
     };
-    img.onerror = () => { pending.delete(key); if (!removed) textures.set(key, null); };
+    img.onerror = () => {
+      if (removed) { pending.delete(key); return; }
+      const delay = ROOF_IMAGERY_RETRY_DELAYS_MS[attempt];
+      if (delay !== undefined) {
+        // Stay pending so rebuilds do not start a parallel request meanwhile.
+        setTimeout(() => { if (removed) pending.delete(key); else texture(x, y, zoom, attempt + 1); }, delay);
+        return;
+      }
+      pending.delete(key);
+      textures.set(key, null);
+      map.triggerRepaint();
+    };
     img.src = template.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y));
   }
 
@@ -197,7 +224,7 @@ void main(){
       setBuildingFrameController(map, {
         prepare: refresh.prepare,
         setFilter: (filter) => { currentFilter = filter; map.triggerRepaint(); },
-        isReady: () => !refresh.isDirty() && batches.every((batch) => !!textures.get(`${batch.zoom}/${batch.x}/${batch.y}`)),
+        isReady: () => !refresh.isDirty() && areRoofBatchesReady(batches, textures),
       });
       map.on('move', schedule); map.on('sourcedata', schedule); map.on('render', onRender); schedule();
     },
