@@ -550,7 +550,12 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
    * flight. This trades wall clock (roughly 6x) for a video in which no frame
    * shows the fallback basemap.
    */
-  const waitForMapSettled = useCallback(async (allowMoving = false, timeoutMs = STUDIO_FRAME_SETTLE_TIMEOUT_MS, requireBuildings = true) => {
+  const waitForMapSettled = useCallback(async (
+    allowMoving = false,
+    timeoutMs = STUDIO_FRAME_SETTLE_TIMEOUT_MS,
+    requireBuildings = true,
+    failOnBuildingTimeout = requireBuildings,
+  ) => {
     const map = mapGlobalRef.current;
     if (!map) {
       await waitForMapFrame();
@@ -574,7 +579,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         : undefined,
     });
 
-    if (result.timedOut && requireBuildings && useAppStore.getState().settings.show3DBuildings) {
+    if (result.timedOut && failOnBuildingTimeout && useAppStore.getState().settings.show3DBuildings) {
       throw new Error('Could not load the 3D buildings and their imagery in time. Check your connection and try exporting again.');
     }
 
@@ -760,6 +765,11 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           } else {
             await waitForMapFrame();
           }
+        } else if (relaxedTransition) {
+          // The opening zoom-in streams a new imagery level for every zoom it
+          // crosses. Wait for it, but a slow building there must not abort an
+          // export whose route frames would settle normally.
+          await waitForMapSettled(true, STUDIO_FRAME_SETTLE_TIMEOUT_MS, true, false);
         } else {
           await waitForMapSettled(true);
         }
