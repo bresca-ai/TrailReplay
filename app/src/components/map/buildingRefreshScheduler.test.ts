@@ -13,10 +13,10 @@ describe('building refresh during replay and export', () => {
     scheduler.onRender();
     expect(rebuild).toHaveBeenCalledTimes(1);
     scheduler.schedule();
-    time = 50;
+    time = 150;
     scheduler.onRender();
     expect(rebuild).toHaveBeenCalledTimes(1);
-    time = 100;
+    time = 200;
     scheduler.onRender();
     expect(rebuild).toHaveBeenCalledTimes(2);
     expect(scheduler.isDirty()).toBe(false);
