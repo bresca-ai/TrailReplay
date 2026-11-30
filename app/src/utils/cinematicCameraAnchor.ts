@@ -51,6 +51,14 @@ const MAX_MARKER_OFFSET_VIEWPORT_FRACTION = 0.22;
  */
 const OFFSET_SOFT_ZONE_FRACTION = 0.6;
 
+/**
+ * Soft zone of the final framing guard. The planned correction already keeps
+ * the marker framed; a guard that compressed from 60% of the allowance engaged
+ * on ordinary frames and handed the camera the marker's zigzag again. It now
+ * acts only near the limit.
+ */
+const GUARD_SOFT_ZONE_FRACTION = 0.75;
+
 const METERS_PER_DEGREE_LATITUDE = 111_320;
 
 function clamp01(value: number): number {
@@ -135,44 +143,76 @@ export interface CinematicAnchorOptions {
   zoom: number;
 }
 
-/** Number of candidate windows blended to keep framing changes continuous. */
-const WINDOW_CANDIDATES = 16;
+/**
+ * Offset the planned framing correction aims for, as a fraction of the
+ * reference width. Tighter than MAX_MARKER_OFFSET_VIEWPORT_FRACTION because the
+ * correction is itself smoothed, which lowers its peaks; the outer bound is
+ * the guarantee, this is the plan.
+ */
+const PLANNED_MARKER_OFFSET_VIEWPORT_FRACTION = 0.08;
 
 /**
- * Blend smoothed positions at several window widths. A candidate fades out
- * before it reaches the framing limit. Unlike a binary search, this remains
- * continuous when a winding route has several separate windows that fit.
- * Every contributing point is within the framing disc, so their weighted
- * average is within it too. A small marker weight covers the case where no
- * sampled window fits, without a hard switch at the edge.
+ * Width of the correction's smoothing, relative to the path smoothing. At the
+ * default stability this is about half a second either side. Tied to the
+ * path window so the stability slider scales both.
+ */
+const CORRECTION_HALF_WINDOW_FRACTION = 0.27;
+
+/** Taps in the correction kernel; each one evaluates a smoothed route position. */
+const CORRECTION_TAPS = 17;
+const CORRECTION_HALF_TAPS = (CORRECTION_TAPS - 1) / 2;
+const CORRECTION_WEIGHTS = Array.from({ length: CORRECTION_TAPS }, (_, index) =>
+  blackmanWeight(index - CORRECTION_HALF_TAPS, CORRECTION_HALF_TAPS));
+
+/**
+ * The smoothed route position, plus a smoothed correction that keeps the
+ * marker framed.
+ *
+ * On a long route compressed into a short video the trace itself zigzags
+ * violently — measured on a 206 km route in 60 s, the marker reversed
+ * direction sideways ~800 times a minute — while the symmetric average of the
+ * route is calm. The framing bound is what lets that zigzag back in: wherever
+ * the smoothed line strays too far from the marker, the camera has to follow
+ * the marker instead. Applying that pull-back frame by frame (the previous
+ * design faded smoothed candidates out as they neared the limit) handed the
+ * camera the marker's own motion for exactly those frames: ~80 sideways
+ * reversals a minute, the jerks seen in exported stories.
+ *
+ * Instead, work out the pull-back the framing needs at each moment along the
+ * route, and smooth *that* symmetrically before applying it. The camera then
+ * eases toward the side the marker will need room on, ahead of time and
+ * without lag, rather than snapping after it. The correction is read from the
+ * camera path so it is a pure, continuous function of progress; the final
+ * bound against the true marker position only catches what smoothing the
+ * correction let past.
  */
 export function getSmoothedCameraAnchor(options: CinematicAnchorOptions): [number, number] {
   const { coordinates, progress, smoothingHalfWindow, markerPosition, zoom } = options;
-  const allowanceMeters =
-    visibleWidthMetersAtZoom(zoom, markerPosition[1]) * MAX_MARKER_OFFSET_VIEWPORT_FRACTION;
-  if (!Number.isFinite(allowanceMeters) || allowanceMeters <= 0) return markerPosition;
+  const lastIndex = coordinates.length - 1;
+  const smoothed = smoothRoutePosition(coordinates, progress, smoothingHalfWindow);
+  if (lastIndex < 1 || !smoothed) return markerPosition;
 
-  let weightSum = 0.001;
-  let lonSum = markerPosition[0] * weightSum;
-  let latSum = markerPosition[1] * weightSum;
-  for (let index = 1; index <= WINDOW_CANDIDATES; index++) {
-    const scale = index / WINDOW_CANDIDATES;
-    const candidate = smoothRoutePosition(coordinates, progress, smoothingHalfWindow * scale);
-    if (!candidate) continue;
-    const distance = offsetMetersFrom(markerPosition, candidate);
-    const fit = 1 - smoothstep(allowanceMeters * 0.4, allowanceMeters, distance);
-    const weight = scale ** 4 * fit;
-    lonSum += candidate[0] * weight;
-    latSum += candidate[1] * weight;
+  const centre = clamp01(progress);
+  // Shrink symmetrically at the ends, for the same reason smoothRoutePosition does.
+  const halfWindow = Math.min(Math.max(0, smoothingHalfWindow) * CORRECTION_HALF_WINDOW_FRACTION, centre, 1 - centre);
+  let lonCorrection = 0;
+  let latCorrection = 0;
+  let weightSum = 0;
+  for (let tap = -CORRECTION_HALF_TAPS; tap <= CORRECTION_HALF_TAPS; tap++) {
+    const at = centre + (tap / CORRECTION_HALF_TAPS) * halfWindow;
+    const pathPoint = getInterpolatedRouteCoordinate(coordinates, at * lastIndex);
+    const smoothedAt = tap === 0 ? smoothed : smoothRoutePosition(coordinates, at, smoothingHalfWindow);
+    if (!pathPoint || !smoothedAt) continue;
+    const framed = boundAnchorToMarker(smoothedAt, [pathPoint[0], pathPoint[1]], zoom, PLANNED_MARKER_OFFSET_VIEWPORT_FRACTION);
+    const weight = CORRECTION_WEIGHTS[tap + CORRECTION_HALF_TAPS];
+    lonCorrection += (framed[0] - smoothedAt[0]) * weight;
+    latCorrection += (framed[1] - smoothedAt[1]) * weight;
     weightSum += weight;
   }
-  return [lonSum / weightSum, latSum / weightSum];
-}
-
-/** Ground distance between two lng/lat points, over the short spans used here. */
-function offsetMetersFrom(from: [number, number], to: [number, number]): number {
-  const lonScale = metersPerDegreeLongitude(from[1]);
-  return Math.hypot((to[0] - from[0]) * lonScale, (to[1] - from[1]) * METERS_PER_DEGREE_LATITUDE);
+  const planned: [number, number] = weightSum > 0
+    ? [smoothed[0] + lonCorrection / weightSum, smoothed[1] + latCorrection / weightSum]
+    : smoothed;
+  return boundAnchorToMarker(planned, markerPosition, zoom, MAX_MARKER_OFFSET_VIEWPORT_FRACTION, GUARD_SOFT_ZONE_FRACTION);
 }
 
 /**
@@ -235,9 +275,11 @@ export function boundAnchorToMarker(
   anchor: [number, number],
   markerPosition: [number, number],
   zoom: number,
+  maxOffsetViewportFraction = MAX_MARKER_OFFSET_VIEWPORT_FRACTION,
+  softZoneFraction = OFFSET_SOFT_ZONE_FRACTION,
 ): [number, number] {
   const maxOffsetMeters =
-    visibleWidthMetersAtZoom(zoom, markerPosition[1]) * MAX_MARKER_OFFSET_VIEWPORT_FRACTION;
+    visibleWidthMetersAtZoom(zoom, markerPosition[1]) * maxOffsetViewportFraction;
   if (!Number.isFinite(maxOffsetMeters) || maxOffsetMeters <= 0) return markerPosition;
 
   const lonScale = metersPerDegreeLongitude(markerPosition[1]);
@@ -246,7 +288,7 @@ export function boundAnchorToMarker(
   const offsetMeters = Math.hypot(eastMeters, northMeters);
   if (offsetMeters <= 0) return anchor;
 
-  const softZoneMeters = maxOffsetMeters * OFFSET_SOFT_ZONE_FRACTION;
+  const softZoneMeters = maxOffsetMeters * softZoneFraction;
   if (offsetMeters <= softZoneMeters) return anchor;
 
   const easedBeyondSoftZone = smoothstep(softZoneMeters, maxOffsetMeters, offsetMeters);

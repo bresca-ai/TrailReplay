@@ -908,10 +908,24 @@ export function useTrailPlaybackCamera({
         pitch: usesRawPose ? targetPose.pitch : newPitch,
         bearing: usesRawPose || cameraMode === 'aerial-follow' ? targetPose.bearing : smoothBearingRef.current,
       };
+      // Pure readings of the automatic bearing and the route heading at any
+      // progress, so a shot transition can keep turning one way (see
+      // continuousBearingDelta). Both match what this frame applies: the
+      // aerial bearing is the planned one, and a legacy authored track is
+      // applied raw.
+      const routeHeadingAt = (progress: number) => getLocalShotHeading(cameraCoordinates, progress, cameraStability, totalDurationMs);
+      const authoredKeyframes = (cinematicKeyframes ?? []).filter((frame) => frame.scope !== 'local');
+      const baseBearingAt = cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
+        ? (progress: number) => terrainPlanBearing(aerialTerrainPlan, progress)
+        : cameraMode === 'cinematic' && usesRawPose
+          ? (progress: number) => getCinematicCameraPose({ keyframes: authoredKeyframes, coordinates: cameraCoordinates,
+              progress, routeHeadingDeg: routeHeadingAt(progress) })?.bearing ?? null
+          : undefined;
       const shotPose = cameraMode === 'aerial-follow' || cameraMode === 'cinematic'
         ? applyLocalCinematicShots({ basePose: playbackPose, keyframes: cinematicKeyframes ?? [],
             coordinates: cameraCoordinates, progress: playbackProgress,
-            routeHeadingDeg: getLocalShotHeading(cameraCoordinates, playbackProgress, cameraStability, totalDurationMs), totalDurationMs })
+            routeHeadingDeg: routeHeadingAt(playbackProgress), totalDurationMs,
+            baseBearingAt, routeHeadingAt: baseBearingAt ? routeHeadingAt : undefined })
         : playbackPose;
       mapRef.current.jumpTo(composeChapterPose(shotPose, cue));
       // Keep the unmodified automatic pose as the input to the next frame's

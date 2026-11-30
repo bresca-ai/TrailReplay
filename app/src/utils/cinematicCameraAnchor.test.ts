@@ -90,6 +90,7 @@ function anchorPath(
   coordinates: number[][],
   smoothingHalfWindow: number,
   frames = 400,
+  zoom = 11,
 ): Array<[number, number]> {
   return Array.from({ length: frames }, (_, frame) => {
     const progress = 0.1 + (frame / (frames - 1)) * 0.8;
@@ -99,9 +100,9 @@ function anchorPath(
       progress,
       smoothingHalfWindow,
       markerPosition: marker ?? [0, 0],
-      // Far enough back that the framing bound never binds, so this measures
-      // the smoothing on its own.
-      zoom: 11,
+      // By default far enough back that the framing bound never binds, so
+      // this measures the smoothing on its own.
+      zoom,
     });
   });
 }
@@ -211,6 +212,28 @@ describe('anchor smoothing across switchbacks', () => {
 
     expect(rawPeak).toBeGreaterThan(15);
     expect(smoothedPeak).toBeLessThan(rawPeak * 0.1);
+  });
+
+  it('keeps the marker framed without handing the camera its zigzag', () => {
+    // Close enough in that the switchbacks are wider than the marker may stray
+    // from the frame centre, so the framing bound has to act. Applying that
+    // pull-back frame by frame copied the marker's own motion into the camera
+    // exactly when it bound: the sideways jerks seen in long exported stories.
+    // Measured: the previous anchor passed 85% of the marker's peak jolt
+    // through at this zoom; this one passes under 30%.
+    const zoom = 19;
+    const frames = 400;
+    const anchors = anchorPath(switchbackRoute, DEFAULT_HALF_WINDOW, frames, zoom);
+    const markers = Array.from({ length: frames }, (_, frame) => {
+      const progress = 0.1 + (frame / (frames - 1)) * 0.8;
+      return getInterpolatedRouteCoordinate(switchbackRoute, progress * (switchbackRoute.length - 1)) as [number, number];
+    });
+    const limitMeters = visibleWidthMetersAtZoom(zoom, 45) * 0.22;
+    const worstOffset = Math.max(...anchors.map((anchor, index) => metersBetween(anchor, markers[index])));
+
+    expect(worstOffset).toBeGreaterThan(limitMeters * 0.5);
+    expect(worstOffset).toBeLessThanOrEqual(limitMeters * 1.001);
+    expect(peakLateralAccelerationMeters(anchors)).toBeLessThan(peakLateralAccelerationMeters(markers) * 0.4);
   });
 });
 

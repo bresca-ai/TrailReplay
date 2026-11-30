@@ -393,10 +393,56 @@ export function localShotInfluence(timings: LocalShotTiming[], timeMs: number): 
   }, 0);
 }
 
+/** Samples per transition when tracing its bearing difference; see `continuousBearingDelta`. */
+const TRANSITION_UNWRAP_STEPS = 24;
+
+/**
+ * The signed turn from one moving bearing to another at `timeMs`, followed
+ * continuously from the start of the transition.
+ *
+ * Choosing the shortest way round independently on each frame is ambiguous
+ * when the two bearings are nearly opposite — a shot looking back at the
+ * marker while the automatic camera looks ahead. As the route turns, the
+ * shorter side switches and the blended bearing jumped by up to 360° × the
+ * blend weight in a single frame (measured: 113° in one 30 fps frame).
+ * Tracing the difference from the transition's start keeps the camera turning
+ * the same way. It is re-derived from pure functions on every call, so seeking,
+ * live preview and export agree. The final step uses the bearings actually
+ * applied now, so the result always lands on them.
+ */
+function continuousBearingDelta(
+  fromAt: (timeMs: number) => number | null,
+  toAt: (timeMs: number) => number | null,
+  startMs: number,
+  timeMs: number,
+  currentFrom: number,
+  currentTo: number,
+): number {
+  let delta: number | null = null;
+  for (let step = 0; step < TRANSITION_UNWRAP_STEPS; step++) {
+    const at = startMs + ((timeMs - startMs) * step) / TRANSITION_UNWRAP_STEPS;
+    const from = fromAt(at);
+    const to = toAt(at);
+    if (from === null || to === null) continue;
+    const difference = shortestAngleDelta(from, to);
+    delta = delta === null ? difference : delta + shortestAngleDelta(delta, difference);
+  }
+  const difference = shortestAngleDelta(currentFrom, currentTo);
+  return delta === null ? difference : delta + shortestAngleDelta(delta, difference);
+}
+
 /** Apply local shots to an already evaluated automatic (or legacy) pose. */
 export function applyLocalCinematicShots(options: CinematicCameraPoseOptions & {
   basePose: ReplayCameraPose;
   totalDurationMs: number;
+  /**
+   * The automatic camera's bearing and the route heading at any progress.
+   * With both, a transition keeps turning one way for its whole length
+   * instead of re-choosing the shortest way round each frame. Without them
+   * the shortest way is used, which can flip when the views are near opposite.
+   */
+  baseBearingAt?: (progress: number) => number | null;
+  routeHeadingAt?: (progress: number) => number | null;
 }): ReplayCameraPose {
   const local = options.keyframes.filter((frame) => frame.scope === 'local').slice().sort((a, b) => a.progress - b.progress);
   const timings = getLocalShotTimings(local, options.totalDurationMs);
@@ -409,10 +455,28 @@ export function applyLocalCinematicShots(options: CinematicCameraPoseOptions & {
     return pose && { ...options.basePose, ...pose, center: options.basePose.center };
   };
   const ease = (t: number, easing: CinematicKeyframeEasing) => easing === 'linear' ? t : t * t * (3 - 2 * t);
-  const blend = (a: ReplayCameraPose, b: ReplayCameraPose, t: number): ReplayCameraPose => ({
-    ...a, bearing: normalizeAngle(a.bearing + shortestAngleDelta(a.bearing, b.bearing) * t),
-    pitch: a.pitch + (b.pitch - a.pitch) * t, zoom: a.zoom + (b.zoom - a.zoom) * t,
-  });
+  const { baseBearingAt, routeHeadingAt } = options;
+  const total = options.totalDurationMs;
+  const baseAt = (timeMs: number) => baseBearingAt!(clamp(timeMs / total, 0, 1));
+  const shotAt = (frame: PreparedCinematicKeyframe) => (timeMs: number) =>
+    heldBearingDeg(frame, routeHeadingAt!(clamp(timeMs / total, 0, 1)));
+  /** `from`/`to` name the bearing sources so the turn can be traced from `startMs`. */
+  const blend = (
+    a: ReplayCameraPose,
+    b: ReplayCameraPose,
+    t: number,
+    startMs: number,
+    from: (timeMs: number) => number | null,
+    to: (timeMs: number) => number | null,
+  ): ReplayCameraPose => {
+    const delta = baseBearingAt && routeHeadingAt
+      ? continuousBearingDelta(from, to, startMs, time, a.bearing, b.bearing)
+      : shortestAngleDelta(a.bearing, b.bearing);
+    return {
+      ...a, bearing: normalizeAngle(a.bearing + delta * t),
+      pitch: a.pitch + (b.pitch - a.pitch) * t, zoom: a.zoom + (b.zoom - a.zoom) * t,
+    };
+  };
   for (let i = 0; i < timings.length; i++) {
     const current = timings[i];
     if (time < current.startMs || time > current.endMs) continue;
@@ -423,24 +487,28 @@ export function applyLocalCinematicShots(options: CinematicCameraPoseOptions & {
       if (previous && previous.endMs === current.holdStartMs && current.startMs === previous.holdEndMs) {
         const previousPose = shot(local[i - 1]);
         const span = current.holdStartMs - current.startMs;
-        if (previousPose && span > 0) return blend(previousPose, target, ease((time - current.startMs) / span, local[i].easing));
+        if (previousPose && span > 0) return blend(previousPose, target, ease((time - current.startMs) / span, local[i].easing),
+          current.startMs, shotAt(local[i - 1]), shotAt(local[i]));
       }
       const span = current.holdStartMs - current.startMs;
       if (time <= current.startMs && span > 0) return options.basePose;
-      return span > 0 ? blend(options.basePose, target, ease((time - current.startMs) / span, local[i].easing)) : target;
+      return span > 0 ? blend(options.basePose, target, ease((time - current.startMs) / span, local[i].easing),
+        current.startMs, baseAt, shotAt(local[i])) : target;
     }
     if (time <= current.holdEndMs) return target;
     const next = timings[i + 1];
     if (next && current.endMs === next.holdStartMs && next.startMs === current.holdEndMs) {
       const nextPose = shot(local[i + 1]);
       const span = current.endMs - current.holdEndMs;
-      if (nextPose && span > 0) return blend(target, nextPose, ease((time - current.holdEndMs) / span, local[i + 1].easing));
+      if (nextPose && span > 0) return blend(target, nextPose, ease((time - current.holdEndMs) / span, local[i + 1].easing),
+        current.holdEndMs, shotAt(local[i]), shotAt(local[i + 1]));
     }
     const span = current.endMs - current.holdEndMs;
     if (time >= current.endMs && span > 0) return options.basePose;
     if (span <= 0) return target;
     const t = (time - current.holdEndMs) / span;
-    return blend(target, options.basePose, local[i].easing === 'linear' ? t : smoothReturn(t));
+    return blend(target, options.basePose, local[i].easing === 'linear' ? t : smoothReturn(t),
+      current.holdEndMs, shotAt(local[i]), baseAt);
   }
   return options.basePose;
 }
