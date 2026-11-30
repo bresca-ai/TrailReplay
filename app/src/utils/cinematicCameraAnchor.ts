@@ -95,6 +95,66 @@ export function visibleWidthMetersAtZoom(zoom: number, latitudeDeg: number): num
 }
 
 /**
+ * How far the route may stray from the camera's smoothed line, as a share of
+ * the reference width, at the 95th percentile, before the automatic flight
+ * widens its shot. Measured on a 206 km route: at 60 s the deviation sits at
+ * this level and the camera is calm (6 sideways reversals a minute); at 30 s
+ * it is twice that, and no framing correction can keep both the marker in
+ * shot and the camera steady (128 a minute) until the shot widens to here.
+ */
+const COMPRESSION_DEVIATION_FRACTION = 0.25;
+const COMPRESSION_SAMPLES = 400;
+const compressionZoomCache = new WeakMap<number[][], Map<number, number>>();
+
+/**
+ * The closest zoom at which a replay compressed this hard still reads as a
+ * smooth flight, or Infinity when the route never strays far enough to need
+ * it. Only long routes in short videos reach the limit: the smoothing window
+ * is a duration, so the ground it spans — and how far the route wanders from
+ * its average inside it — grows with kilometres per second of video.
+ *
+ * Route-wide and deterministic, like the automatic flight zoom it bounds, so
+ * preview, export, the shot editor, tile warmup and the terrain planner agree.
+ */
+export function compressionZoomLimit(coordinates: number[][], smoothingHalfWindow: number): number {
+  const lastIndex = coordinates.length - 1;
+  if (lastIndex < 1 || !(smoothingHalfWindow > 0)) return Infinity;
+  let byWindow = compressionZoomCache.get(coordinates);
+  if (!byWindow) {
+    byWindow = new Map();
+    compressionZoomCache.set(coordinates, byWindow);
+  }
+  const cached = byWindow.get(smoothingHalfWindow);
+  if (cached !== undefined) return cached;
+
+  const deviations: number[] = [];
+  let latitudeSum = 0;
+  for (let sample = 0; sample <= COMPRESSION_SAMPLES; sample++) {
+    const progress = sample / COMPRESSION_SAMPLES;
+    const route = getInterpolatedRouteCoordinate(coordinates, progress * lastIndex);
+    const smoothed = smoothRoutePosition(coordinates, progress, smoothingHalfWindow);
+    if (!route || !smoothed) continue;
+    const lonScale = metersPerDegreeLongitude(route[1]);
+    deviations.push(Math.hypot((smoothed[0] - route[0]) * lonScale, (smoothed[1] - route[1]) * METERS_PER_DEGREE_LATITUDE));
+    latitudeSum += route[1];
+  }
+  let limit = Infinity;
+  if (deviations.length > 0) {
+    deviations.sort((a, b) => a - b);
+    const typicalDeviation = deviations[Math.floor((deviations.length - 1) * 0.95)];
+    const latitude = Math.max(-85, Math.min(85, latitudeSum / deviations.length));
+    if (typicalDeviation > 0) {
+      const widthNeeded = typicalDeviation / COMPRESSION_DEVIATION_FRACTION;
+      limit = Math.log2(
+        (METERS_PER_PIXEL_AT_ZOOM_0 * Math.cos((latitude * Math.PI) / 180) * REFERENCE_VIEWPORT_WIDTH_PX) / widthNeeded,
+      );
+    }
+  }
+  byWindow.set(smoothingHalfWindow, limit);
+  return limit;
+}
+
+/**
  * Blackman weight at `offset` taps from the centre of a window `halfTaps`
  * wide.
  *

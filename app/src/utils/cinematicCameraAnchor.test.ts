@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   boundAnchorToMarker,
+  compressionZoomLimit,
   getSmoothedCameraAnchor,
   getSmoothedRouteHeadingDeg,
   smoothRoutePosition,
   visibleWidthMetersAtZoom,
 } from './cinematicCameraAnchor';
-import { getRouteBearingAtProgress, getInterpolatedRouteCoordinate } from './replayCameraPlan';
+import { compressedFlightZoom, getRouteBearingAtProgress, getInterpolatedRouteCoordinate } from './replayCameraPlan';
 import {
   cinematicAnchorSmoothingHalfWindow,
   cinematicHeadingBaselineHalfWidth,
@@ -434,5 +435,49 @@ describe('the heading a cinematic shot follows', () => {
     const smoothed = headingSeries(STABLE_HALF_WINDOW);
     const spread = Math.max(...smoothed) - Math.min(...smoothed);
     expect(spread).toBeGreaterThan(90);
+  });
+});
+
+describe('compressionZoomLimit', () => {
+  // The same hairpin shape, scaled: a route that wanders far from its own
+  // average inside the smoothing window needs a wider shot to stay smooth.
+  const zigzag = (amplitudeDegrees: number) => Array.from({ length: SAMPLE_COUNT }, (_, index) => {
+    const phase = (index % 24) / 24;
+    const triangle = phase < 0.5 ? phase * 4 - 1 : 3 - phase * 4;
+    return [triangle * amplitudeDegrees, 45 + index * 0.00002];
+  });
+
+  it('leaves a straight route alone', () => {
+    const limit = compressionZoomLimit(straightRoute, DEFAULT_HALF_WINDOW);
+    expect(compressedFlightZoom(14.8, limit)).toBe(14.8);
+  });
+
+  it('widens further the further the route strays from its smoothed line', () => {
+    const gentle = compressionZoomLimit(zigzag(0.0007), DEFAULT_HALF_WINDOW);
+    const wild = compressionZoomLimit(zigzag(0.0056), DEFAULT_HALF_WINDOW);
+    // Eight times the excursion needs three zoom levels more room.
+    expect(gentle - wild).toBeCloseTo(3, 1);
+  });
+
+  it('keeps 95% of the route within a quarter of the frame of the camera line at the limit', () => {
+    const route = zigzag(0.003);
+    const zoom = compressionZoomLimit(route, DEFAULT_HALF_WINDOW);
+    const width = visibleWidthMetersAtZoom(zoom, 45);
+    const deviations = Array.from({ length: 401 }, (_, sample) => {
+      const progress = sample / 400;
+      const point = getInterpolatedRouteCoordinate(route, progress * (route.length - 1))!;
+      return metersBetween(point, smoothRoutePosition(route, progress, DEFAULT_HALF_WINDOW)!);
+    }).sort((a, b) => a - b);
+    expect(deviations[380] / width).toBeCloseTo(0.25, 2);
+  });
+});
+
+describe('compressedFlightZoom', () => {
+  it('never zooms the automatic flight in, and widens it by at most two levels', () => {
+    expect(compressedFlightZoom(14.8, undefined)).toBe(14.8);
+    expect(compressedFlightZoom(14.8, Infinity)).toBe(14.8);
+    expect(compressedFlightZoom(14.8, 16)).toBe(14.8);
+    expect(compressedFlightZoom(14.8, 13.9)).toBeCloseTo(13.9);
+    expect(compressedFlightZoom(14.8, 9)).toBeCloseTo(12.8);
   });
 });

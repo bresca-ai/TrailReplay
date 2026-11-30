@@ -26,6 +26,12 @@ interface CameraPlanOptions {
   followBehindZoomLevel: number;
   followBehindPitch?: number | null;
   progress: number;
+  /**
+   * Closest zoom the automatic flight may use, from `compressionZoomLimit`.
+   * Long routes in short videos widen the shot so the camera stays smooth;
+   * omitted, the flight keeps its usual framing.
+   */
+  maxAutomaticZoom?: number;
 }
 
 const FOLLOW_CAMERA_ZOOM = 14;
@@ -329,6 +335,18 @@ function automaticFlightZoom(coordinates: number[][], elevationData: CameraPlanO
   return result;
 }
 
+/**
+ * Most the automatic flight widens for a heavily compressed replay. Beyond
+ * this the shot reads as a map rather than a flight, and the remaining
+ * motion is better left to the framing correction.
+ */
+const MAX_COMPRESSION_ZOOM_OUT = 2;
+
+export function compressedFlightZoom(automaticZoom: number, maxAutomaticZoom: number | undefined): number {
+  if (maxAutomaticZoom === undefined || !Number.isFinite(maxAutomaticZoom)) return automaticZoom;
+  return Math.max(automaticZoom - MAX_COMPRESSION_ZOOM_OUT, Math.min(automaticZoom, maxAutomaticZoom));
+}
+
 function aerialFollowPose(options: CameraPlanOptions, center: [number, number]): ReplayCameraPose {
   const elevationIndex = Math.round(clamp(options.progress, 0, 1) * Math.max(0, options.elevationData.length - 1));
   const elevation = options.elevationData[elevationIndex]?.elevation ?? 0;
@@ -344,7 +362,7 @@ function aerialFollowPose(options: CameraPlanOptions, center: [number, number]):
   const easedOpening = opening * opening * (3 - 2 * opening);
   const flat = getFlatTerrainBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;
   return { center, bearing: getPlannedAerialBearing(options.coordinates, options.elevationData, options.progress),
-    zoom: automaticFlightZoom(options.coordinates, options.elevationData),
+    zoom: compressedFlightZoom(automaticFlightZoom(options.coordinates, options.elevationData), options.maxAutomaticZoom),
     pitch: 50 + 20 * easedOpening - correction.pitchAdjust * 0.2 + flat * 4 };
 }
 

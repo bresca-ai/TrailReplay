@@ -1,5 +1,5 @@
 import { getAerialFollowBearing, getInterpolatedRouteCoordinate, getPlaybackCameraPose, getRouteCoordinateAtProgress } from './replayCameraPlan';
-import { getSmoothedCameraAnchor } from './cinematicCameraAnchor';
+import { compressionZoomLimit, getSmoothedCameraAnchor } from './cinematicCameraAnchor';
 import { METERS_PER_PIXEL_AT_ZOOM_0 } from './followBehindCamera';
 import { TERRAIN_SAMPLE_INDEX_OFFSETS } from '@/components/map/cameraUtils';
 
@@ -217,7 +217,7 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
       if (height === null) return null;
       routeTargets.push({ point: ahead, height });
     }
-    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress });
+    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
     const anchor = getSmoothedCameraAnchor({ coordinates, progress, smoothingHalfWindow: halfWindow, markerPosition: center, zoom: pose?.zoom ?? 14.8 });
     const anchorHeight = elevation(anchor);
     if (anchorHeight === null) return null;
@@ -375,7 +375,7 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
   // adjustment across neighbouring seconds instead of correcting per frame.
   const rawCaps = bearings.map((bearing, i) => {
     const progress = i / (COUNT - 1);
-    const pose = getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress });
+    const pose = getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
     if (!pose) return 85;
     const view = views[i], anchor = anchors[i];
     const clear = (pitch: number) => {
@@ -459,7 +459,7 @@ export function terrainTileCoverage(coordinates: number[][], geometry?: CameraGe
     const progress = i / (COUNT - 1);
     const center = getRouteCoordinateAtProgress(coordinates, progress);
     if (!center) return null;
-    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress });
+    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
     const radius = pose && geometry ? aerialCameraDimensions(center[1], pose.zoom, pose.pitch, geometry.viewportHeight).radius : RADIUS;
     const anchor = getSmoothedCameraAnchor({ coordinates, progress, smoothingHalfWindow: halfWindow, markerPosition: center, zoom: pose?.zoom ?? 14.8 });
     const lonScale = 111320 * Math.max(0.01, Math.cos(center[1] * Math.PI / 180));

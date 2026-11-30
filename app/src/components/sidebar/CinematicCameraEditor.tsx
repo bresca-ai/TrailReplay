@@ -20,6 +20,8 @@ import { formatDuration } from '@/utils/units';
 import { trackEvent } from '@/utils/analytics';
 import { getPlaybackCameraPose, getRouteBearingAtProgress } from '@/utils/replayCameraPlan';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
+import { compressionZoomLimit } from '@/utils/cinematicCameraAnchor';
+import { cinematicAnchorSmoothingHalfWindow } from '@/components/map/cameraUtils';
 import { getReadyAerialTerrainPlan, terrainPlanBearing, terrainPlanPitch } from '@/utils/aerialTerrainPlan';
 import {
   CINEMATIC_BEARING_MAX,
@@ -282,6 +284,8 @@ export function CinematicCameraEditor() {
       elevationData,
       followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
       progress: playback.progress,
+      maxAutomaticZoom: compressionZoomLimit(cameraPathCoordinates,
+        cinematicAnchorSmoothingHalfWindow(cameraSettings.cameraStability, playback.totalDuration / 1000)),
     });
     if (pose) {
       const automaticPlan = !cinematicPose ? getReadyAerialTerrainPlan(cameraPathCoordinates) : null;
