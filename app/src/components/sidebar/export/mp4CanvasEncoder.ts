@@ -101,6 +101,24 @@ async function resolveSupportedConfig(
   return null;
 }
 
+/**
+ * Largest single part handed to the Blob constructor. Firefox rejects any one
+ * ArrayBuffer or view over 2 GB ("can't be an ArrayBuffer or an
+ * ArrayBufferView larger than 2 GB"), which a long Studio export reaches when
+ * it is assembled in memory — Firefox has no file picker to stream it to disk.
+ * The Blob itself may be larger; only each part is limited.
+ */
+export const MAX_BLOB_PART_BYTES = 512 * 1024 * 1024;
+
+/** Wraps a buffer in a Blob as views of at most `maxPartBytes`, without copying it. */
+export function blobFromLargeBuffer(buffer: ArrayBuffer, type: string, maxPartBytes = MAX_BLOB_PART_BYTES): Blob {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for (let offset = 0; offset < buffer.byteLength; offset += maxPartBytes) {
+    parts.push(new Uint8Array(buffer, offset, Math.min(maxPartBytes, buffer.byteLength - offset)));
+  }
+  return new Blob(parts, { type });
+}
+
 export async function createMp4CanvasEncoder(
   options: Mp4CanvasEncoderOptions
 ): Promise<Mp4CanvasEncoder | null> {
@@ -269,7 +287,7 @@ export async function createMp4CanvasEncoder(
           await stream.close();
           return await options.fileHandle.getFile();
         }
-        return new Blob([(target as ArrayBufferTarget).buffer], { type: 'video/mp4' });
+        return blobFromLargeBuffer((target as ArrayBufferTarget).buffer, 'video/mp4');
       } catch (error) {
         if (stream) await stream.abort().catch(() => undefined);
         throw error;
