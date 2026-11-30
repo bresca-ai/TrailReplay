@@ -193,6 +193,28 @@ The JSON records simulated time, wall time, center elevation, pitch, pitch ceili
 zoom, bearing and camera movement count per sampled playback frame. These controls
 only exist on explicitly probe-enabled pages and never appear in normal exports.
 
+### Framing correction and shot transitions on compressed routes
+
+At hundreds of kilometres per minute of video the trace zigzags violently on
+screen (measured: ~800 sideways reversals a minute on a 206 km route in 60 s)
+while its symmetric average is calm. The framing bound is what lets the zigzag
+back in, so `getSmoothedCameraAnchor` computes the pull-back the framing needs
+along the route and smooths *that* symmetrically before applying it, with a
+final guard against the true marker that only acts near the limit. Applying
+the pull-back per frame (fading smoothed candidates out near the limit) handed
+the camera the marker's motion whenever it bound: 82 reversals a minute in the
+centre, 90 on screen, against 6 and 10 now on the same capture. Past a certain
+compression the route's swings exceed what the frame can hold at the automatic
+zoom, and no smoothing can keep both the marker framed and the camera calm;
+only a wider shot can.
+
+Local shot transitions blend bearings that both move. Re-choosing the shortest
+way round each frame flips sides when the two views are near opposite, which
+snapped the camera by over 100° in one frame. `applyLocalCinematicShots` traces
+the turn from the transition's start instead (`continuousBearingDelta`), from
+pure readings of the automatic bearing and route heading, so seeking and export
+agree.
+
 ### Sky and exported frame backgrounds
 
 The shared map style uses `mapSky.ts` for an opaque blue sky in manual navigation,
@@ -385,6 +407,14 @@ Every one of these produced a confidently wrong measurement at least once:
 - **Playback speed and camera preset silently change your baseline.** A stray
   click on 0.25× or a different distance preset invalidates a comparison. Assert
   the settings you think you are measuring.
+- **Stepping time yourself while the playback loop also runs.** A probe that
+  calls `setPlayback({ isPlaying: true, currentTime })` per frame races
+  `PlaybackProvider`'s wall-clock rAF loop, which keeps adding real elapsed time
+  between your steps. The camera then appears to teleport and every metric is
+  noise. Set `setIsDeterministicExport(true)` first, as the exporter does.
+- **Optical flow on low-match frames.** When measuring a rendered capture with
+  feature matching, discard estimates with few inliers; a handful of matches on
+  a blurry or half-loaded frame reports rotations of thousands of degrees.
 
 ## A cinematic, keyframed mode
 

@@ -1,6 +1,6 @@
 import { applyLocalCinematicShots, getCinematicCameraPose, type PreparedCinematicKeyframe } from '@/utils/cinematicCameraPlan';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
-import { getSmoothedCameraAnchor, getSmoothedRouteHeadingDeg } from '@/utils/cinematicCameraAnchor';
+import { compressionZoomLimit, getSmoothedCameraAnchor, getSmoothedRouteHeadingDeg } from '@/utils/cinematicCameraAnchor';
 import { cinematicAnchorSmoothingHalfWindow, cinematicHeadingBaselineHalfWidth } from '@/components/map/cameraUtils';
 import { terrainPlanBearing, terrainPlanPitch } from '@/utils/aerialTerrainPlan';
 import {
@@ -136,6 +136,7 @@ export function getReplayWarmupPose(options: ReplayPoseOptions): ReplayCameraPos
       routeHeadingDeg: getLocalShotHeading(options.coordinates, options.progress, options.cameraStability ?? 0.5, options.totalDurationMs ?? 60000), totalDurationMs: options.totalDurationMs ?? 60000 }) : null;
   }
 
+  const anchorWindow = cinematicAnchorSmoothingHalfWindow(options.cameraStability ?? 0.5, (options.totalDurationMs ?? 60000) / 1000);
   const pose = getPlaybackCameraPose({
     cameraMode: options.cameraMode,
     coordinates: options.coordinates,
@@ -143,12 +144,13 @@ export function getReplayWarmupPose(options: ReplayPoseOptions): ReplayCameraPos
     followBehindZoomLevel: options.followBehindZoomLevel,
     followBehindPitch: options.followBehindPitch,
     progress: options.progress,
+    maxAutomaticZoom: compressionZoomLimit(options.coordinates, anchorWindow),
   });
   if (pose && options.cameraMode === 'aerial-follow') {
     pose.center = getSmoothedCameraAnchor({
       coordinates: options.coordinates,
       progress: options.progress,
-      smoothingHalfWindow: cinematicAnchorSmoothingHalfWindow(options.cameraStability ?? 0.5, (options.totalDurationMs ?? 60000) / 1000),
+      smoothingHalfWindow: anchorWindow,
       markerPosition: pose.center,
       zoom: pose.zoom,
     });

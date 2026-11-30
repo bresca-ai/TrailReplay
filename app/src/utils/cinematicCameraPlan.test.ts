@@ -373,6 +373,33 @@ describe('getCinematicCameraPose', () => {
 
 
 describe('local cinematic shots', () => {
+  it('keeps turning one way into a shot that faces nearly opposite the automatic view', () => {
+    // Reproduces a real export: a shot looking back at the rider while the
+    // automatic flight looks ahead. As the route turned, the shorter way round
+    // switched sides mid-blend and the camera snapped 113 degrees in one frame.
+    const shot: PreparedCinematicKeyframe = {
+      id: 'back', progress: 0.5, worldBearingDeg: 170, frame: 'route', routeHeadingAtAnchorDeg: 90,
+      pitchDeg: 60, zoom: 12, easing: 'smooth', scope: 'local', holdDurationMs: 2000, zoomMode: 'automatic',
+    };
+    // The route turns 20 degrees through the blend (26 s to 29 s of a 60 s clip),
+    // carrying the shot's bearing from 170 through 180 to 190.
+    const routeHeadingAt = (progress: number) => 90 + 20 * Math.min(1, Math.max(0, (progress * 60_000 - 26_000) / 3000));
+    const bearings = (withSamplers: boolean) => Array.from({ length: 91 }, (_, frame) => {
+      const progress = (26_000 + frame * (1000 / 30)) / 60_000;
+      return applyLocalCinematicShots({
+        keyframes: [shot], basePose: { ...basePose, bearing: 0 }, coordinates: straightRoute, progress,
+        routeHeadingDeg: routeHeadingAt(progress), totalDurationMs: 60_000,
+        ...(withSamplers ? { baseBearingAt: () => 0, routeHeadingAt } : {}),
+      }).bearing;
+    });
+    const largestStep = (values: number[]) => Math.max(...values.slice(1).map((value, index) => {
+      const delta = Math.abs(value - values[index]) % 360;
+      return Math.min(delta, 360 - delta);
+    }));
+    expect(largestStep(bearings(false))).toBeGreaterThan(90);
+    expect(largestStep(bearings(true))).toBeLessThan(8);
+  });
+
   const basePose = { center: [0, 0] as [number, number], bearing: 350, pitch: 40, zoom: 12 };
   const sample = (frames: PreparedCinematicKeyframe[], progress: number, heading = 90) => applyLocalCinematicShots({
     keyframes: frames, basePose, coordinates: straightRoute, progress, routeHeadingDeg: heading, totalDurationMs: 60_000,

@@ -47,6 +47,7 @@ import { applyLocalCinematicShots, getCinematicCameraPose, getLocalShotTimings, 
 import { getDeterministicIntroStartPose } from '@/utils/replayCameraWarmupPlan';
 import type { PreparedCinematicKeyframe } from '@/utils/cinematicCameraPlan';
 import {
+  compressionZoomLimit,
   getSmoothedCameraAnchor,
   getSmoothedRouteHeadingDeg,
   smoothRoutePosition,
@@ -574,8 +575,8 @@ export function useTrailPlaybackCamera({
         const start = transitionStartRef.current.pose;
         const endProgress = segment.progressEndRatio ?? 1;
         const followMode = cameraMode === 'overview' ? 'follow' : cameraMode === 'cinematic' ? 'follow-behind' : cameraMode;
-        const fallback = getPlaybackCameraPose({ cameraMode: followMode, coordinates: cameraCoordinates, elevationData, followBehindZoomLevel, followBehindPitch, progress: endProgress });
         const anchorWindow = cinematicAnchorSmoothingHalfWindow(cameraStability, totalDurationMs / 1000);
+        const fallback = getPlaybackCameraPose({ cameraMode: followMode, coordinates: cameraCoordinates, elevationData, followBehindZoomLevel, followBehindPitch, progress: endProgress, maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, anchorWindow) });
         const heading = cameraMode === 'cinematic' ? getSmoothedRouteHeadingDeg({ coordinates: cameraCoordinates, progress: endProgress, smoothingHalfWindow: anchorWindow, baselineHalfWidth: cinematicHeadingBaselineHalfWidth(anchorWindow) }) ?? getRouteBearingAtProgress(cameraCoordinates, endProgress) : 0;
         const cinematic = cameraMode === 'cinematic' ? getCinematicCameraPose({ keyframes: (cinematicKeyframes ?? []).filter((frame) => frame.scope !== 'local'), coordinates: cameraCoordinates, progress: endProgress, routeHeadingDeg: heading }) : null;
         const target = cinematic ?? (fallback && cameraMode === 'cinematic' ? { ...fallback, bearing: heading } : fallback);
@@ -667,6 +668,8 @@ export function useTrailPlaybackCamera({
             followBehindZoomLevel,
             followBehindPitch,
             progress: playbackProgress,
+            // Long routes in short videos widen the automatic flight; see compressionZoomLimit.
+            maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, anchorSmoothingHalfWindow),
           });
       if (!targetPose) return;
       if (cameraMode === 'aerial-follow' && aerialTerrainPlan?.length) {
@@ -908,10 +911,24 @@ export function useTrailPlaybackCamera({
         pitch: usesRawPose ? targetPose.pitch : newPitch,
         bearing: usesRawPose || cameraMode === 'aerial-follow' ? targetPose.bearing : smoothBearingRef.current,
       };
+      // Pure readings of the automatic bearing and the route heading at any
+      // progress, so a shot transition can keep turning one way (see
+      // continuousBearingDelta). Both match what this frame applies: the
+      // aerial bearing is the planned one, and a legacy authored track is
+      // applied raw.
+      const routeHeadingAt = (progress: number) => getLocalShotHeading(cameraCoordinates, progress, cameraStability, totalDurationMs);
+      const authoredKeyframes = (cinematicKeyframes ?? []).filter((frame) => frame.scope !== 'local');
+      const baseBearingAt = cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
+        ? (progress: number) => terrainPlanBearing(aerialTerrainPlan, progress)
+        : cameraMode === 'cinematic' && usesRawPose
+          ? (progress: number) => getCinematicCameraPose({ keyframes: authoredKeyframes, coordinates: cameraCoordinates,
+              progress, routeHeadingDeg: routeHeadingAt(progress) })?.bearing ?? null
+          : undefined;
       const shotPose = cameraMode === 'aerial-follow' || cameraMode === 'cinematic'
         ? applyLocalCinematicShots({ basePose: playbackPose, keyframes: cinematicKeyframes ?? [],
             coordinates: cameraCoordinates, progress: playbackProgress,
-            routeHeadingDeg: getLocalShotHeading(cameraCoordinates, playbackProgress, cameraStability, totalDurationMs), totalDurationMs })
+            routeHeadingDeg: routeHeadingAt(playbackProgress), totalDurationMs,
+            baseBearingAt, routeHeadingAt: baseBearingAt ? routeHeadingAt : undefined })
         : playbackPose;
       mapRef.current.jumpTo(composeChapterPose(shotPose, cue));
       // Keep the unmodified automatic pose as the input to the next frame's
@@ -1018,6 +1035,8 @@ export function useTrailPlaybackCamera({
           followBehindZoomLevel,
           followBehindPitch,
           progress: 0,
+          // Land the fly-in on the same widened framing playback starts with.
+          maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, cinematicAnchorSmoothingHalfWindow(cameraStability, totalDurationMs / 1000)),
         });
 
     if (introPose && cameraMode === 'aerial-follow' && aerialTerrainPlan?.length) {

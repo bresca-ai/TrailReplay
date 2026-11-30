@@ -36,7 +36,7 @@ vi.mock('mp4-muxer', () => {
   return { ArrayBufferTarget, StreamTarget, Muxer };
 });
 
-import { createMp4CanvasEncoder } from './mp4CanvasEncoder';
+import { createMp4CanvasEncoder, blobFromLargeBuffer } from './mp4CanvasEncoder';
 
 describe('createMp4CanvasEncoder', () => {
   beforeEach(() => {
@@ -226,5 +226,20 @@ describe('createMp4CanvasEncoder', () => {
 
     await encoder?.encodeCanvas({} as HTMLCanvasElement, 3_000);
     expect(muxerState.flushes).toBe(1);
+  });
+});
+
+describe('blobFromLargeBuffer', () => {
+  it('splits the buffer into parts no larger than the limit and keeps every byte in order', async () => {
+    const bytes = Uint8Array.from({ length: 10 }, (_, index) => index);
+    const blob = blobFromLargeBuffer(bytes.buffer, 'video/mp4', 4);
+
+    expect(blob.size).toBe(10);
+    expect(blob.type).toBe('video/mp4');
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([...bytes]);
+  });
+
+  it('produces an empty blob for an empty buffer', () => {
+    expect(blobFromLargeBuffer(new ArrayBuffer(0), 'video/mp4', 4).size).toBe(0);
   });
 });
