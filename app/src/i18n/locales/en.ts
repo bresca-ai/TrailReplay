@@ -927,6 +927,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     skipForward: 'Skip forward',
   },
   map: {
+    unavailable: { title: "Your browser can't show the map right now", body: "TrailReplay draws your route with WebGL2, and your browser has it switched off. This often happens after a graphics driver hiccup and is usually fixed by a restart.", stepsTitle: "How to fix it", stepRestart: "Quit your browser completely and open it again.", stepAcceleration: "Turn on hardware acceleration. In Chrome or Edge: Settings → System → “Use graphics acceleration when available”.", stepOtherBrowser: "Still stuck? Try an up-to-date Chrome, Edge, Firefox or Safari.", retry: "Try again", check: "Check WebGL2" },
     loading: 'Loading map...',
     preparingReplay: 'Preparing replay…',
     preparingTerrainAndPlaces: "Preparing terrain and places…",

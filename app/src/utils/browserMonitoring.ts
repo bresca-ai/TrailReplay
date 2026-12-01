@@ -1,6 +1,6 @@
 import { trackEvent } from './analytics';
 
-type BrowserFailure = 'chunk_load' | 'script_load' | 'unhandled_error' | 'unhandled_rejection' | 'react_panel' | 'webgl_context_lost';
+type BrowserFailure = 'chunk_load' | 'script_load' | 'unhandled_error' | 'unhandled_rejection' | 'react_panel' | 'webgl_context_lost' | 'webgl_unavailable';
 const emitted = new Set<BrowserFailure>();
 
 /** Fixed categories only: never transmit exception text, URLs, stacks or route data. */

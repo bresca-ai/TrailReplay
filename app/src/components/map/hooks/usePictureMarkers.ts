@@ -44,6 +44,8 @@ export function usePictureMarkers({
 
       const element = document.createElement('div');
       element.className = picture.isPlaceholder ? 'tr-picture-marker tr-picture-marker--placeholder' : 'tr-picture-marker';
+      // Lets the photo popup grow out of (and return to) its own pin.
+      element.dataset.pictureId = picture.id;
       element.style.cssText = `
         width: 32px;
         height: 32px;

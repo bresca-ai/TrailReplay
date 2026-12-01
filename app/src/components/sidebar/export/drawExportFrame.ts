@@ -15,6 +15,7 @@ import type { useExportOverlayCapture } from './useExportOverlayCapture';
 import { drawComparisonLeaderboard } from './drawComparisonLeaderboard';
 import { splitLocationChapterLabel } from '@/utils/locationChapterLabel';
 import type { OverlayFont } from '@/types';
+import type { PicturePopupDrawFrame } from './drawPicturePopup';
 
 function drawLocationChapterLabel(context: CanvasRenderingContext2D, label: HTMLElement, width: number, height: number, font: OverlayFont) {
   const parsed = splitLocationChapterLabel(label.textContent ?? '');
@@ -139,6 +140,8 @@ interface DrawExportFrameOptions {
   recordingContextRef: RefObject<CanvasRenderingContext2D | null>;
   videoExportSettings: VideoExportSettings;
   cachedOverlayRef: OverlayCapture['cachedOverlayRef'];
+  cachedPopupOverlayRef?: OverlayCapture['cachedPopupOverlayRef'];
+  drawPicturePopup?: (context: CanvasRenderingContext2D, frame: PicturePopupDrawFrame) => boolean;
   drawVideoFrame: OverlayCapture['drawVideoFrame'];
   drawStatsValues: OverlayCapture['drawStatsValues'];
   drawElevationProgress: OverlayCapture['drawElevationProgress'];
@@ -170,6 +173,8 @@ export function drawExportFrame({
   recordingContextRef,
   videoExportSettings,
   cachedOverlayRef,
+  cachedPopupOverlayRef,
+  drawPicturePopup,
   drawVideoFrame,
   drawStatsValues,
   drawElevationProgress,
@@ -200,13 +205,24 @@ export function drawExportFrame({
 
     const containerRect = container.getBoundingClientRect();
     const { cropX, cropY, cropW, cropH } = getVideoCropRegion(containerRect, recordW, recordH);
-    const pixelScaleX = mapCanvas.width / containerRect.width;
-    const pixelScaleY = mapCanvas.height / containerRect.height;
+    // Map the crop onto the canvas through the canvas element's own box, not
+    // the container's. They normally match, but during a photo hold the map
+    // is never repainted: if the container changes size meanwhile (mobile
+    // browser bars, layout shifts) before MapLibre resizes its canvas, a
+    // container-based scale reads a smaller region of the stale canvas and
+    // the map behind the photo jumps in, magnified and blurry, for the whole
+    // hold. The canvas box always describes the pixels it holds.
+    const canvasRect = mapCanvas.getBoundingClientRect();
+    const sourceRect = canvasRect.width > 0 && canvasRect.height > 0 ? canvasRect : containerRect;
+    const pixelScaleX = mapCanvas.width / sourceRect.width;
+    const pixelScaleY = mapCanvas.height / sourceRect.height;
+    const offsetX = containerRect.left - sourceRect.left;
+    const offsetY = containerRect.top - sourceRect.top;
 
     context.drawImage(
       mapCanvas,
-      cropX * pixelScaleX,
-      cropY * pixelScaleY,
+      (cropX + offsetX) * pixelScaleX,
+      (cropY + offsetY) * pixelScaleY,
       cropW * pixelScaleX,
       cropH * pixelScaleY,
       0,
@@ -215,90 +231,15 @@ export function drawExportFrame({
       recordH,
     );
 
-    if (cachedOverlayRef.current) {
-      context.drawImage(cachedOverlayRef.current, 0, 0, recordW, recordH);
-    }
-
-    // HTML chapter labels are not part of the map canvas. Position them within
-    // the output frame so portrait crops cannot remove the required credit.
-    const chapterLabel = container.querySelector('.tr-location-chapter') as HTMLElement | null;
-    const chapterCredit = container.querySelector('.tr-location-credit')?.textContent;
-    const scale = recordW / 1080;
-    if (chapterLabel) drawLocationChapterLabel(context, chapterLabel, recordW, recordH, useAppStore.getState().settings.trailStyle.overlayFont);
-    if (chapterCredit) {
-      context.save(); context.font = `${Math.max(12, 15 * scale)}px sans-serif`; context.textBaseline = 'bottom';
-      const maxWidth = recordW - 24 * scale, lines: string[] = []; let line = '';
-      for (const word of chapterCredit.split(/\s+/)) {
-        const next = line ? `${line} ${word}` : word;
-        if (line && context.measureText(next).width > maxWidth) { lines.push(line); line = word; } else line = next;
-      }
-      if (line) lines.push(line);
-      const lineHeight = Math.max(14, 19 * scale), height = (lines.length + .5) * lineHeight;
-      context.fillStyle = 'rgba(0,0,0,.75)'; context.fillRect(0, recordH - height, recordW, height);
-      context.fillStyle = '#fff'; lines.forEach((text, i) => context.fillText(text, 8 * scale, recordH - (lines.length - i - .3) * lineHeight, maxWidth));
-      context.restore();
-    }
-
-    // The overview canvas contains both the route and its current moving marker.
-    const overview = container.querySelector('.tr-route-overview') as HTMLCanvasElement | null;
-    if (overview && overview.width && overview.height) {
-      const rect = overview.getBoundingClientRect();
-      const scale = recordW / cropW;
-      context.drawImage(overview, (rect.left - containerRect.left - cropX) * scale,
-        (rect.top - containerRect.top - cropY) * scale, rect.width * scale, rect.height * scale);
-    }
-
-    // Screen annotations are DOM overlays; copy their exact drawing into the export crop.
-    const screenNote = container.querySelector('.tr-screen-annotation') as HTMLCanvasElement | null;
-    if (screenNote && screenNote.width && screenNote.height) {
-      const rect = screenNote.getBoundingClientRect();
-      const scale = recordW / cropW;
-      context.drawImage(screenNote, (rect.left - containerRect.left - cropX) * scale,
-        (rect.top - containerRect.top - cropY) * scale, rect.width * scale, rect.height * scale);
-    }
     const currentState = useAppStore.getState();
     const scaleX = recordW / cropW;
     const scaleY = recordH / cropH;
-
-    // Before the stats and markers, so the popup stays behind them exactly as
-    // it did when the clip frame was still baked into the cached snapshot.
-    drawVideoFrame(context, {
-      containerRect,
-      cropX,
-      cropY,
-      scaleToRecording: scaleX,
-    });
-
-    // The static elevation profile remains in the cached DOM snapshot, while
-    // its progress fill and label are cheap native-canvas primitives. Drawing
-    // only those moving pieces here keeps them at the actual video frame rate
-    // without running html2canvas 30 or 60 times per second.
-    drawStatsValues(context, {
-      containerRect,
-      cropX,
-      cropY,
-      recordW,
-      recordH,
-      scaleToRecording: scaleX,
-    });
-    drawElevationProgress(context, {
-      recordW,
-      recordH,
-      scaleToRecording: scaleX,
-    });
-
-    // The photo popup should read as fully in front of everything else
-    // (matching the live view's z-index stacking): neither the route
-    // position marker nor the small photo-pin markers should paint over it.
-    const pictureHoldActive = Boolean(
-      document.querySelector('.tr-picture-popup') || document.querySelector('.tr-video-popup'),
-    );
 
     // Photo pin markers along the route (`usePictureMarkers.ts`) live as
     // MapLibre DOM markers outside the WebGL canvas, so — like the position
     // marker below — they need to be manually recreated here or they never
     // appear in the exported video at all.
-    if (!pictureHoldActive) document.querySelectorAll('.tr-picture-marker').forEach((markerEl) => {
+    document.querySelectorAll('.tr-picture-marker').forEach((markerEl) => {
       const rect = (markerEl as HTMLElement).getBoundingClientRect();
       const centerX = (rect.left + rect.width / 2 - containerRect.left - cropX) * scaleX;
       const centerY = (rect.top + rect.height / 2 - containerRect.top - cropY) * scaleY;
@@ -329,7 +270,7 @@ export function drawExportFrame({
     });
 
     const markerElement = document.querySelector('.tr-marker') as HTMLElement | null;
-    const markerContainer = pictureHoldActive || markerElement?.style.visibility === 'hidden' ? null : markerElement;
+    const markerContainer = markerElement?.style.visibility === 'hidden' ? null : markerElement;
     if (markerContainer) {
       const markerRect = markerContainer.getBoundingClientRect();
       const markerX = (markerRect.left + markerRect.width / 2 - containerRect.left - cropX) * scaleX;
@@ -429,7 +370,84 @@ export function drawExportFrame({
       }
     }
 
+    // Stats panel and elevation profile sit above the route, its photo pins
+    // and the position marker, as they do in the live view.
+    if (cachedOverlayRef.current) {
+      context.drawImage(cachedOverlayRef.current, 0, 0, recordW, recordH);
+    }
+
+
+    // The static elevation profile remains in the cached DOM snapshot, while
+    // its progress fill and label are cheap native-canvas primitives. Drawing
+    // only those moving pieces here keeps them at the actual video frame rate
+    // without running html2canvas 30 or 60 times per second.
+    drawStatsValues(context, {
+      containerRect,
+      cropX,
+      cropY,
+      recordW,
+      recordH,
+      scaleToRecording: scaleX,
+    });
+    drawElevationProgress(context, {
+      recordW,
+      recordH,
+      scaleToRecording: scaleX,
+    });
+
+    // HTML chapter labels are not part of the map canvas. Position them within
+    // the output frame so portrait crops cannot remove the required credit.
+    const chapterLabel = container.querySelector('.tr-location-chapter') as HTMLElement | null;
+    const chapterCredit = container.querySelector('.tr-location-credit')?.textContent;
+    const scale = recordW / 1080;
+    if (chapterLabel) drawLocationChapterLabel(context, chapterLabel, recordW, recordH, useAppStore.getState().settings.trailStyle.overlayFont);
+    if (chapterCredit) {
+      context.save(); context.font = `${Math.max(12, 15 * scale)}px sans-serif`; context.textBaseline = 'bottom';
+      const maxWidth = recordW - 24 * scale, lines: string[] = []; let line = '';
+      for (const word of chapterCredit.split(/\s+/)) {
+        const next = line ? `${line} ${word}` : word;
+        if (line && context.measureText(next).width > maxWidth) { lines.push(line); line = word; } else line = next;
+      }
+      if (line) lines.push(line);
+      const lineHeight = Math.max(14, 19 * scale), height = (lines.length + .5) * lineHeight;
+      context.fillStyle = 'rgba(0,0,0,.75)'; context.fillRect(0, recordH - height, recordW, height);
+      context.fillStyle = '#fff'; lines.forEach((text, i) => context.fillText(text, 8 * scale, recordH - (lines.length - i - .3) * lineHeight, maxWidth));
+      context.restore();
+    }
+
+    // The overview canvas contains both the route and its current moving marker.
+    const overview = container.querySelector('.tr-route-overview') as HTMLCanvasElement | null;
+    if (overview && overview.width && overview.height) {
+      const rect = overview.getBoundingClientRect();
+      const scale = recordW / cropW;
+      context.drawImage(overview, (rect.left - containerRect.left - cropX) * scale,
+        (rect.top - containerRect.top - cropY) * scale, rect.width * scale, rect.height * scale);
+    }
+
+    // Screen annotations are DOM overlays; copy their exact drawing into the export crop.
+    const screenNote = container.querySelector('.tr-screen-annotation') as HTMLCanvasElement | null;
+    if (screenNote && screenNote.width && screenNote.height) {
+      const rect = screenNote.getBoundingClientRect();
+      const scale = recordW / cropW;
+      context.drawImage(screenNote, (rect.left - containerRect.left - cropX) * scale,
+        (rect.top - containerRect.top - cropY) * scale, rect.width * scale, rect.height * scale);
+    }
     drawComparisonLeaderboard(context, document.querySelector('.tr-comparison-leaderboard'), { containerRect, cropX, cropY, scaleX, scaleY });
+
+
+    // Popups last (below only the logo and credits), matching the live view
+    // where they have the highest z-index: nothing — stats, elevation
+    // profile, pins or marker — may paint over a photo or clip.
+    if (cachedPopupOverlayRef?.current) {
+      context.drawImage(cachedPopupOverlayRef.current, 0, 0, recordW, recordH);
+    }
+    drawVideoFrame(context, {
+      containerRect,
+      cropX,
+      cropY,
+      scaleToRecording: scaleX,
+    });
+    drawPicturePopup?.(context, { containerRect, cropX, cropY, scaleToRecording: scaleX });
 
     if (cachedLogoRef.current) {
       const box = getVideoLogoBox(recordW, recordH);

@@ -302,6 +302,7 @@ export const zhTW = {
   help,
   playback: { loadingPanel: '正在載入面板…', play: '播放', pause: '暫停', restart: '重新播放', skipBackward: '往前跳轉', skipForward: '往後跳轉' },
   map: {
+    unavailable: { title: "你的瀏覽器目前無法顯示地圖", body: "TrailReplay 使用 WebGL2 繪製路線，但你的瀏覽器已將其停用。這通常發生在顯示卡驅動程式出錯之後，重新啟動瀏覽器多半就能解決。", stepsTitle: "解決方法", stepRestart: "完全關閉瀏覽器後再重新開啟。", stepAcceleration: "開啟硬體加速。在 Chrome 或 Edge：設定 → 系統 →「可用時使用圖形加速」。", stepOtherBrowser: "仍然無法使用？請改用最新版的 Chrome、Edge、Firefox 或 Safari。", retry: "再試一次", check: "檢查 WebGL2" },
     loading: '正在載入地圖…', preparingReplay: '正在準備重播…',
     preparingTerrainAndPlaces: "正在準備地形與地點…",
     preparingTerrain: "正在準備 3D 地形…",

@@ -6,6 +6,7 @@ import { convertElevation } from '@/utils/units';
 import type { StatId } from '@/types';
 import { overlayCanvasFontFamily } from '@/utils/typography';
 import { drawExportStatIcon } from './drawExportStatIcon';
+import { getDrawablePicturePopup } from './drawPicturePopup';
 import { isExportProfilingEnabled, markExportProfileStage } from './exportProfiler';
 import {
   getCapturedCanvasDrawSize,
@@ -256,6 +257,8 @@ export function useExportOverlayCapture({
   includeStats,
 }: UseExportOverlayCaptureOptions) {
   const cachedOverlayRef = useRef<HTMLCanvasElement | null>(null);
+  /** Popup chrome that html2canvas has to draw (clips, placeholder photos), painted above the stats. */
+  const cachedPopupOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const overlayBusyRef = useRef(false);
   const overlayLastUpdateRef = useRef(0);
   const overlayFramesSinceRefreshRef = useRef(Number.POSITIVE_INFINITY);
@@ -399,20 +402,30 @@ export function useExportOverlayCapture({
         }
       }
 
+      // Popups go into their own snapshot, which drawExportFrame paints
+      // after the stats and elevation profile so a popup is never covered by
+      // them. A loaded photo is not captured at all: `drawPicturePopup`
+      // paints it natively on every encoded frame. Only a placeholder or a
+      // broken photo (no drawable <img>) falls back to html2canvas here.
+      let popupOverlay: HTMLCanvasElement | null = null;
+      let popupContext: CanvasRenderingContext2D | null = null;
+      const ensurePopupContext = () => {
+        if (!popupContext) {
+          popupOverlay = document.createElement('canvas');
+          popupOverlay.width = recordW;
+          popupOverlay.height = recordH;
+          popupContext = popupOverlay.getContext('2d');
+        }
+        return popupContext;
+      };
+
       const picturePopupElement = document.querySelector('.tr-picture-popup') as HTMLElement | null;
-      if (picturePopupElement) {
+      if (picturePopupElement && !getDrawablePicturePopup()) {
         try {
           const popupRect = picturePopupElement.getBoundingClientRect();
           const popupDrawRect = getPopupOverlayDrawRect({ popupRect, containerRect, cropX, cropY, scaleToRecording });
-          if (isDrawableRect(popupDrawRect)) {
-            // html2canvas doesn't reliably support `object-fit: contain` —
-            // it can tile/repeat the source image to fill the element's box
-            // instead of letterboxing it, which showed up as the correctly
-            // sized photo with a stretched, repeated copy behind it. Skip
-            // the <img> in this capture entirely (chrome only: rounded
-            // corners, shadow, progress bar, caption gradient) and rely
-            // solely on the manually contain-fitted `drawImage` below for
-            // the actual photo.
+          const targetContext = ensurePopupContext();
+          if (targetContext && isDrawableRect(popupDrawRect)) {
             const captureCanvas = await capture(picturePopupElement, {
               backgroundColor: null,
               scale: 1,
@@ -421,21 +434,7 @@ export function useExportOverlayCapture({
               allowTaint: true,
               ignoreElements: (element) => element.tagName === 'IMG',
             });
-            overlayContext.drawImage(captureCanvas, 0, 0, captureCanvas.width, captureCanvas.height, popupDrawRect.drawX, popupDrawRect.drawY, popupDrawRect.drawWidth, popupDrawRect.drawHeight);
-            const popupImageElement = picturePopupElement.querySelector('img') as HTMLImageElement | null;
-            if (popupImageElement?.complete && popupImageElement.naturalWidth > 0) {
-              // The <img> is styled object-fit: contain, so its own bounding
-              // box is the *full* popup box, not the letterboxed photo
-              // within it — draw into the contain-fitted sub-rect instead,
-              // or the natural image gets stretched to fill the whole box.
-              const containRect = getObjectContainRect(
-                popupImageElement.getBoundingClientRect(),
-                popupImageElement.naturalWidth,
-                popupImageElement.naturalHeight,
-              );
-              const imageRect = getPopupOverlayDrawRect({ popupRect: containRect, containerRect, cropX, cropY, scaleToRecording });
-              if (isDrawableRect(imageRect)) overlayContext.drawImage(popupImageElement, imageRect.drawX, imageRect.drawY, imageRect.drawWidth, imageRect.drawHeight);
-            }
+            targetContext.drawImage(captureCanvas, 0, 0, captureCanvas.width, captureCanvas.height, popupDrawRect.drawX, popupDrawRect.drawY, popupDrawRect.drawWidth, popupDrawRect.drawHeight);
           }
         } catch { /* Skip popup capture when unavailable. */ }
       }
@@ -456,7 +455,8 @@ export function useExportOverlayCapture({
         try {
           const popupRect = videoPopupElement.getBoundingClientRect();
           const popupDrawRect = getPopupOverlayDrawRect({ popupRect, containerRect, cropX, cropY, scaleToRecording });
-          if (isDrawableRect(popupDrawRect)) {
+          const targetContext = ensurePopupContext();
+          if (targetContext && isDrawableRect(popupDrawRect)) {
             const captureCanvas = await capture(videoPopupElement, {
               backgroundColor: null,
               scale: 1,
@@ -465,13 +465,14 @@ export function useExportOverlayCapture({
               allowTaint: true,
               ignoreElements: (element) => element.tagName === 'VIDEO',
             });
-            overlayContext.drawImage(captureCanvas, 0, 0, captureCanvas.width, captureCanvas.height, popupDrawRect.drawX, popupDrawRect.drawY, popupDrawRect.drawWidth, popupDrawRect.drawHeight);
+            targetContext.drawImage(captureCanvas, 0, 0, captureCanvas.width, captureCanvas.height, popupDrawRect.drawX, popupDrawRect.drawY, popupDrawRect.drawWidth, popupDrawRect.drawHeight);
           }
         } catch { /* Skip popup capture when unavailable. */ }
       }
 
       if (runId === overlayRunIdRef.current) {
         cachedOverlayRef.current = overlay;
+        cachedPopupOverlayRef.current = popupOverlay;
         overlayFramesSinceRefreshRef.current = 0;
       }
     } finally {
@@ -975,6 +976,7 @@ export function useExportOverlayCapture({
 
   const resetOverlayCapture = useCallback(() => {
     cachedOverlayRef.current = null;
+    cachedPopupOverlayRef.current = null;
     overlayBusyRef.current = false;
     overlayLastUpdateRef.current = 0;
     overlayFramesSinceRefreshRef.current = Number.POSITIVE_INFINITY;
@@ -985,6 +987,7 @@ export function useExportOverlayCapture({
 
   return {
     cachedOverlayRef,
+    cachedPopupOverlayRef,
     drawElevationProgress,
     drawStatsValues,
     loadHtml2Canvas,

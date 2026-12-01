@@ -916,6 +916,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     skipForward: 'Avanzar',
   },
   map: {
+    unavailable: { title: "Tu navegador no puede mostrar el mapa ahora mismo", body: "TrailReplay dibuja tu ruta con WebGL2 y tu navegador lo tiene desactivado. Suele pasar tras un fallo del controlador gráfico y normalmente se arregla reiniciando.", stepsTitle: "Cómo solucionarlo", stepRestart: "Cierra el navegador por completo y vuelve a abrirlo.", stepAcceleration: "Activa la aceleración por hardware. En Chrome o Edge: Configuración → Sistema → «Usar aceleración gráfica cuando esté disponible».", stepOtherBrowser: "¿Sigue sin funcionar? Prueba con Chrome, Edge, Firefox o Safari actualizados.", retry: "Reintentar", check: "Comprobar WebGL2" },
     loading: 'Cargando mapa...',
     preparingReplay: 'Preparando la repetición…',
     preparingTerrainAndPlaces: "Preparando el terreno y los lugares…",

@@ -706,11 +706,21 @@ export function useTrailPlaybackCamera({
         ? currentTimeMs - lastCameraFrameTimeRef.current
         : null;
       lastCameraFrameTimeRef.current = currentTimeMs;
-      const frameTimeMultiplier = deltaMs !== null ? frameTimeMultiplierFromDeltaMs(deltaMs) : 1;
+      // This effect also re-runs without the replay clock moving: anything
+      // that re-renders the map (a photo hold re-renders the app on every
+      // frame while the route is paused, live and in export) hands it fresh
+      // props at the same `currentTimeMs`. No simulated time has passed, so
+      // the smoothing must not advance. It used to step as if a whole 60fps
+      // frame had elapsed on every re-render, so a hold of ~100 re-renders
+      // carried zoom and pitch all the way to their targets behind the photo,
+      // and playback then eased them back: the map pumped in and out at every
+      // photo. `settleCinematicElevation` already holds still the same way.
+      const isRepeatedFrame = deltaMs === 0;
+      const frameTimeMultiplier = isRepeatedFrame ? 0 : deltaMs !== null ? frameTimeMultiplierFromDeltaMs(deltaMs) : 1;
 
       targetBearingRef.current = targetPose.bearing;
       smoothBearingRef.current = cameraMode === 'aerial-follow' && deltaMs !== null
-        ? smoothAerialBearing(smoothBearingRef.current, targetPose.bearing, deltaMs, cameraStability)
+        ? (isRepeatedFrame ? smoothBearingRef.current : smoothAerialBearing(smoothBearingRef.current, targetPose.bearing, deltaMs, cameraStability))
         : smoothBearing(
             smoothBearingRef.current,
             targetPose.bearing,
@@ -731,7 +741,7 @@ export function useTrailPlaybackCamera({
       const currentZoom = cameraZoomSmoothingInput(mapRef.current.getZoom(), chapterBasePoseRef.current?.zoom ?? null, preserveUncomposedZoom);
       const stabilizedZoomTarget = smoothedZoomTargetRef.current === null || deltaMs === null
         ? targetPose.zoom
-        : smoothZoomTarget(
+        : isRepeatedFrame ? smoothedZoomTargetRef.current : smoothZoomTarget(
             smoothedZoomTargetRef.current,
             targetPose.zoom,
             deltaMs,
@@ -760,7 +770,7 @@ export function useTrailPlaybackCamera({
         : targetCenter;
       const chasedCenter = smoothedCenterRef.current === null || deltaMs === null
         ? aerialAim
-        : smoothCoordinate(smoothedCenterRef.current, aerialAim, deltaMs, centerChaseDuration);
+        : isRepeatedFrame ? smoothedCenterRef.current : smoothCoordinate(smoothedCenterRef.current, aerialAim, deltaMs, centerChaseDuration);
       // Cinematic mode does not chase the marker at all. A chase is a lag
       // filter, and a lagged centre falls out of step with a pose that jumps
       // straight to its spline value — that mismatch is what made the marker

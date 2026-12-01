@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PictureAnnotation } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
@@ -7,6 +7,7 @@ import {
   type PicturePopupExportFrame,
 } from '@/utils/picturePopup';
 import { ImageOff, Link2 } from 'lucide-react';
+import { getPicturePopupMotion, type PicturePopupOrigin } from '@/utils/picturePopupMotion';
 
 interface PicturePopupProps {
   picture: PictureAnnotation;
@@ -14,40 +15,6 @@ interface PicturePopupProps {
   exportFrame?: PicturePopupExportFrame | null;
   playbackCurrentTime?: number;
   onElapsedChange?: (elapsedMs: number | null) => void;
-}
-
-// A large, calm reveal reads better than the previous thumbnail-like pop.
-// Keep both phases inside the photo hold so there is a clear still moment.
-const REVEAL_MS = 700;
-const EXIT_MS = 300;
-const REVEAL_SCALE = 0.965;
-
-function easeOutCubic(t: number) {
-  return 1 - (1 - t) ** 3;
-}
-
-// Computes scale/opacity directly from elapsed time instead of toggling CSS
-// classes through a `transition` and letting the browser interpolate in real
-// wall-clock time. That worked fine for the live preview, but during video
-// export each encoded frame can take far longer than its nominal slot to
-// capture (DOM-overlay rasterization isn't free) — the CSS transition would
-// often finish before more than one or two frames had even been captured,
-// making the zoom look like an abrupt jump-cut instead of a smooth animation
-// in the output. Deriving the values from `elapsed` directly makes the
-// animation a pure function of the (possibly synthetic, export-driven) clock
-// passed in, independent of how long each frame actually took to render.
-function getZoomStyle(elapsed: number, displayDuration: number): { opacity: number; scale: number; translateY: number } {
-  const clamped = Math.max(0, elapsed);
-  if (clamped < REVEAL_MS) {
-    const t = easeOutCubic(Math.min(1, clamped / REVEAL_MS));
-    return { opacity: t, scale: REVEAL_SCALE + (1 - REVEAL_SCALE) * t, translateY: 10 * (1 - t) };
-  }
-  const exitStart = Math.max(REVEAL_MS, displayDuration - EXIT_MS);
-  if (clamped > exitStart) {
-    const t = Math.min(1, (clamped - exitStart) / EXIT_MS);
-    return { opacity: 1 - t, scale: 1 - 0.01 * t, translateY: 0 };
-  }
-  return { opacity: 1, scale: 1, translateY: 0 };
 }
 
 export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTime, onElapsedChange }: PicturePopupProps) {
@@ -62,7 +29,48 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
   const relinkInputRef = useRef<HTMLInputElement>(null);
 
   const displayDuration = picture.displayDuration || 3000;
-  const { imageBoxWidth, imageBoxHeight, popupStyle } = getPicturePopupLayout(exportFrame);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [mediaAspect, setMediaAspect] = useState<number | null>(null);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number } | null>(null);
+  const { imageBoxWidth, imageBoxHeight, popupStyle } = getPicturePopupLayout(exportFrame, { mediaAspect, containerSize });
+  // Until the photo's shape is known the box would briefly be a full-screen
+  // frame, so keep it invisible rather than flashing the wrong size.
+  const waitingForShape = !picture.isPlaceholder && Boolean(imageSrc) && mediaAspect === null;
+
+  // Where the photo's pin is, so the photo can grow out of it and return to it.
+  // The map is paused during a photo hold, so measuring once per layout holds.
+  const [origin, setOrigin] = useState<PicturePopupOrigin | null>(null);
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    const pin = document.querySelector(`.tr-picture-marker[data-picture-id="${CSS.escape(picture.id)}"]`);
+    if (!wrapper || !pin) { setOrigin(null); return; }
+    const box = wrapper.getBoundingClientRect();
+    const pinRect = pin.getBoundingClientRect();
+    const parentRect = wrapper.parentElement?.getBoundingClientRect();
+    const pinCenterX = pinRect.left + pinRect.width / 2;
+    const pinCenterY = pinRect.top + pinRect.height / 2;
+    const visible = parentRect
+      && pinCenterX >= parentRect.left && pinCenterX <= parentRect.right
+      && pinCenterY >= parentRect.top && pinCenterY <= parentRect.bottom;
+    if (!visible || box.width <= 0 || pinRect.width <= 0) { setOrigin(null); return; }
+    setOrigin({
+      dx: pinCenterX - (box.left + box.width / 2),
+      dy: pinCenterY - (box.top + box.height / 2),
+      scale: pinRect.width / box.width,
+    });
+  }, [picture.id, imageBoxWidth, imageBoxHeight]);
+
+  useEffect(() => {
+    if (exportFrame) return;
+    const parent = wrapperRef.current?.parentElement;
+    if (!parent) return;
+    const measure = () => setContainerSize({ width: parent.clientWidth, height: parent.clientHeight });
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, [exportFrame]);
 
   useEffect(() => () => {
     if (fallbackImageUrlRef.current !== null) {
@@ -125,14 +133,22 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
     }
   }, [displayDuration, playbackCurrentTime, requestClose]);
 
-  const { opacity, scale, translateY } = getZoomStyle(elapsedMs, displayDuration);
+  const motion = getPicturePopupMotion(elapsedMs, displayDuration, origin);
+  const opacity = waitingForShape ? 0 : motion.opacity;
+  const scrimOpacity = waitingForShape ? 0 : motion.scrimOpacity;
 
   return (
-    <div className="absolute z-[200]" style={{ ...popupStyle, width: imageBoxWidth, height: imageBoxHeight }}>
-      {/* Near-fullscreen box: fills the sized wrapper above with a clean
-          light edge. The photo fills the box for an uninterrupted image.
-          Opacity, scale, and position are derived from the replay clock (see
-          `getZoomStyle`) rather than a CSS transition.
+    <>
+    {/* Dims the map (and stats) behind the photo; the export repaints it
+        from this element's opacity (drawPicturePopup). */}
+    <div data-picture-scrim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[199] bg-black" style={{ opacity: scrimOpacity }} />
+    <div ref={wrapperRef} className="absolute z-[200]" style={{ ...popupStyle, width: imageBoxWidth, height: imageBoxHeight }}>
+      {/* Box in the photo's own shape (see getPicturePopupLayout), with a
+          clean light edge. The photo fills the box for an uninterrupted image.
+          Opacity, scale, and position are derived from the hold clock (see
+          `getPicturePopupMotion`) rather than a CSS transition, so exported
+          frames match the live preview: a CSS transition runs on wall-clock
+          time and finishes long before a slow export has captured it.
           Note: the size lives on the *outer* wrapper (whose percentage
           values resolve against the map container, a definite-size
           ancestor) rather than here — an absolutely-positioned box with no
@@ -141,7 +157,7 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
           to nothing. */}
       <div
         className="tr-picture-popup relative w-full h-full overflow-hidden rounded-xl border-[3px] border-white/90 bg-black/40 origin-center"
-        style={{ opacity, transform: `translateY(${translateY}px) scale(${scale})` }}
+        style={{ opacity, transform: `translate(${motion.translateX}px, ${motion.translateY}px) scale(${motion.scale})` }}
       >
         {picture.isPlaceholder ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--evergreen)]/10 text-[var(--evergreen-60)] text-sm">
@@ -169,10 +185,23 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
           </div>
         ) : imageSrc ? (
           <>
+            <div data-picture-frame className="absolute inset-1 overflow-hidden rounded-lg">
             <img
               src={imageSrc}
               alt={picture.title || t('media.trailPictureAlt')}
-              className="absolute inset-1 w-[calc(100%-0.5rem)] h-[calc(100%-0.5rem)] rounded-lg object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
+              style={{ transform: `scale(${motion.imageScale})` }}
+              ref={(element) => {
+                // A cached image can finish loading before React attaches onLoad.
+                if (element?.complete && element.naturalWidth > 0 && element.naturalHeight > 0) {
+                  const aspect = element.naturalWidth / element.naturalHeight;
+                  setMediaAspect((current) => current ?? aspect);
+                }
+              }}
+              onLoad={(event) => {
+                const { naturalWidth, naturalHeight } = event.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) setMediaAspect(naturalWidth / naturalHeight);
+              }}
               onError={() => {
                 if (picture.displayFile && imageSrc === picture.url) {
                   fallbackImageUrlRef.current = URL.createObjectURL(picture.displayFile);
@@ -180,10 +209,12 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
                   return;
                 }
                 setImageSrc('');
+                setMediaAspect(null);
               }}
             />
+            </div>
             {picture.description?.trim() && (
-              <div className="absolute inset-x-1 bottom-1 rounded-b-lg bg-gradient-to-t from-black/75 via-black/40 to-transparent px-5 pb-4 pt-12 sm:px-7 sm:pb-6 sm:pt-16 pointer-events-none">
+              <div data-picture-caption className="absolute inset-x-1 bottom-1 rounded-b-lg bg-gradient-to-t from-black/75 via-black/40 to-transparent px-5 pb-4 pt-12 sm:px-7 sm:pb-6 sm:pt-16 pointer-events-none">
                 <p className="mx-auto max-w-3xl text-center text-sm font-medium leading-relaxed text-white drop-shadow-md sm:text-base [text-wrap:pretty] line-clamp-2">
                   {picture.description.trim()}
                 </p>
@@ -198,5 +229,6 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
 
       </div>
     </div>
+    </>
   );
 }

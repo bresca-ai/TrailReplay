@@ -916,6 +916,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     skipForward: 'Avancer',
   },
   map: {
+    unavailable: { title: "Votre navigateur ne peut pas afficher la carte pour le moment", body: "TrailReplay dessine votre itinéraire avec WebGL2, que votre navigateur a désactivé. Cela arrive souvent après un incident du pilote graphique et se règle généralement en redémarrant.", stepsTitle: "Comment résoudre le problème", stepRestart: "Quittez complètement votre navigateur puis rouvrez-le.", stepAcceleration: "Activez l'accélération matérielle. Dans Chrome ou Edge : Paramètres → Système → « Utiliser l'accélération graphique si disponible ».", stepOtherBrowser: "Toujours bloqué ? Essayez Chrome, Edge, Firefox ou Safari à jour.", retry: "Réessayer", check: "Vérifier WebGL2" },
     loading: 'Chargement de la carte...',
     preparingReplay: 'Préparation de la rediffusion…',
     preparingTerrainAndPlaces: "Préparation du relief et des lieux…",

@@ -916,6 +916,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     skipForward: 'Avançar',
   },
   map: {
+    unavailable: { title: "El navegador no pot mostrar el mapa ara mateix", body: "TrailReplay dibuixa la ruta amb WebGL2 i el navegador el té desactivat. Sol passar després d'un error del controlador gràfic i normalment es resol reiniciant.", stepsTitle: "Com solucionar-ho", stepRestart: "Tanca el navegador del tot i torna'l a obrir.", stepAcceleration: "Activa l'acceleració per maquinari. A Chrome o Edge: Configuració → Sistema → «Utilitza l'acceleració gràfica quan estigui disponible».", stepOtherBrowser: "Encara no funciona? Prova Chrome, Edge, Firefox o Safari actualitzats.", retry: "Torna-ho a provar", check: "Comprova WebGL2" },
     loading: 'Carregant mapa...',
     preparingReplay: 'Preparant la reproducció…',
     preparingTerrainAndPlaces: "Preparant el terreny i els llocs…",

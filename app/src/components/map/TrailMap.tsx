@@ -38,6 +38,7 @@ import { useComparisonTrackLayers } from './hooks/useComparisonTrackLayers';
 import { useRouteComparisonCamera } from './hooks/useRouteComparisonCamera';
 import { useBaseMapPresentation } from './hooks/useBaseMapPresentation';
 import { useMapInitialization } from './hooks/useMapInitialization';
+import { MapUnavailableScreen } from './MapUnavailableScreen';
 import { useRecordedElevationLayer } from './hooks/useRecordedElevationLayer';
 import { useTrailLayerData } from './hooks/useTrailLayerData';
 import { useTrailPlaybackCamera } from './hooks/useTrailPlaybackCamera';
@@ -71,6 +72,8 @@ export function TrailMap(_props: TrailMapProps) {
   const mapContainer = _props.mapContainerRef ?? internalMapContainerRef;
   const onReadyChange = _props.onReadyChange;
   const map = useRef<maplibregl.Map | null>(null);
+  const [mapUnavailable, setMapUnavailable] = useState(false);
+  const handleMapUnavailable = useCallback(() => setMapUnavailable(true), []);
   const markerRef = useRef<PaintedTrailMarker | null>(null);
   const smoothBearingRef = useRef<number>(0);
   const targetBearingRef = useRef<number>(0);
@@ -284,6 +287,7 @@ export function TrailMap(_props: TrailMapProps) {
     mapRef: map,
     onReadyChange,
     onSetMapLoaded: handleMapLoadedChange,
+    onMapUnavailable: handleMapUnavailable,
   });
 
   // Keep the actual map camera (including manual pan/zoom) in the store so a
@@ -645,7 +649,8 @@ export function TrailMap(_props: TrailMapProps) {
       {locationChapter.loading && !isExporting && <div role="status" className="absolute left-4 top-4 z-20 rounded bg-black/75 px-3 py-2 text-xs text-white">{t('locationChapters.loading')}</div>}
       {locationChapter.error && !isExporting && <div role="status" className="absolute left-4 top-4 z-20 rounded bg-black/75 px-3 py-2 text-xs text-white">{t('locationChapters.unavailable')}{locationChapter.missing.length > 0 && ` ${locationChapter.missing.join(', ')}`}</div>}
       {!locationChapter.error && locationChapter.missing.length > 0 && !isExporting && <div role="status" className="absolute left-4 top-4 z-20 max-w-[80%] rounded bg-black/75 px-3 py-2 text-xs text-white">{t('locationChapters.partialCoverage')}: {locationChapter.missing.join(', ')}</div>}
-      {!isMapLoaded && (
+      {mapUnavailable && <MapUnavailableScreen />}
+      {!isMapLoaded && !mapUnavailable && (
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--canvas)]">
           <div className="flex items-center gap-3">
             <div className="w-6 h-6 border-2 border-[var(--trail-orange)] border-t-transparent rounded-full animate-spin" />

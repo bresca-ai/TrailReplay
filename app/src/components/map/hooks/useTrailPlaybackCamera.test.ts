@@ -240,3 +240,55 @@ it('uses the default transport model while preserving route dots', () => {
   expect(shouldUseDotForPlaybackMarker('dot', true, '3d-bus')).toBe(false);
   expect(shouldUseDotForPlaybackMarker('dot', true, '🚗')).toBe(true);
 });
+
+// A photo hold stops the replay clock but re-renders the app on every frame
+// (the popup's own clock), so this effect runs again and again at the same
+// `currentTimeMs`. Those re-runs used to advance the zoom/pitch/bearing
+// smoothing a full frame each, carrying the camera to its target behind the
+// photo, after which playback eased it back: the map pumped at every photo.
+it.each(['follow-behind', 'aerial-follow'])('does not move the %s camera while the replay clock stands still', (cameraMode) => {
+  function makeMap() {
+    // Start well away from the automatic framing, as after the fly-in or a seek.
+    let pose = { center: [2, 41] as [number, number], zoom: 10, pitch: 20, bearing: 90 };
+    const jumpTo = vi.fn((next: typeof pose) => { pose = { ...pose, ...next }; });
+    return { getCenter: () => ({ lng: pose.center[0], lat: pose.center[1] }), getZoom: () => pose.zoom, getPitch: () => pose.pitch,
+      getBearing: () => pose.bearing, getSource: () => undefined, queryTerrainElevation: () => null, getTerrain: () => null,
+      getCenterClampedToGround: () => true, setCenterClampedToGround: vi.fn(), on: vi.fn(), off: vi.fn(), once: vi.fn(),
+      getPadding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), setPadding: vi.fn(), isMoving: () => false,
+      getCanvas: () => ({ clientHeight: 720, clientWidth: 1280 }), jumpTo, readPose: () => ({ ...pose, center: [...pose.center] }) };
+  }
+  const coordinates = Array.from({ length: 50 }, (_, index) => [2 + index * 0.001, 41 + Math.sin(index / 5) * 0.0005]);
+  const props = (map: ReturnType<typeof makeMap>, refs: object, time: number) => ({
+    activeTrack: null, activeTextAnnotationId: null, allCoordinates: coordinates, cameraCoordinates: coordinates,
+    animationPhase: 'playing', cameraMode, cameraStability: 0.5, currentTimeMs: time, completedCoordinates: [], computedJourney: null,
+    currentIcon: '', currentPosition: { lat: 41, lon: 2 + time / 1_000_000, elevation: 0 }, currentSegment: null,
+    currentTrackColor: null, currentTrackName: null, elevationData: coordinates.map(() => ({ elevation: 5 })),
+    followBehindZoomLevel: 1, isInTransport: false, isMapLoaded: true, markerRef: { current: null }, mapRef: { current: map },
+    playbackProgress: time / 60_000, segmentTimings: [], setCameraPosition: vi.fn(), totalDurationMs: 60_000,
+    isExporting: true, isPlaying: true, recordedElevationEnabled: false,
+    // A fresh object on every render, exactly as TrailMap passes it.
+    trailStyle: { colorMode: 'fixed', colorZones: [], currentIcon: '', markerColor: '#000', markerSize: 1, markerType: 'dot',
+      overlayFont: 'inter', showCircle: false, showMarker: false, showTrackLabels: false, trailColor: '#000' },
+    ...refs,
+  } as unknown as Parameters<typeof useTrailPlaybackCamera>[0]);
+  const held = makeMap(), control = makeMap();
+  const heldRefs = { smoothBearingRef: { current: 90 }, targetBearingRef: { current: 90 } };
+  const controlRefs = { smoothBearingRef: { current: 90 }, targetBearingRef: { current: 90 } };
+  const a = renderHook((value) => useTrailPlaybackCamera(value), { initialProps: props(held, heldRefs, 1000) });
+  const b = renderHook((value) => useTrailPlaybackCamera(value), { initialProps: props(control, controlRefs, 1000) });
+  a.rerender(props(held, heldRefs, 1033)); b.rerender(props(control, controlRefs, 1033));
+  const atHold = held.readPose();
+
+  // A three-second photo hold at 30fps: ninety renders, no time passes.
+  for (let frame = 0; frame < 90; frame++) a.rerender(props(held, heldRefs, 1033));
+  expect(held.readPose().zoom).toBeCloseTo(atHold.zoom, 9);
+  expect(held.readPose().pitch).toBeCloseTo(atHold.pitch, 9);
+  expect(held.readPose().bearing).toBeCloseTo(atHold.bearing, 9);
+  expect(held.readPose().center[0]).toBeCloseTo(atHold.center[0], 9);
+
+  // And playback resumes exactly as if the hold had never re-rendered anything.
+  a.rerender(props(held, heldRefs, 1066)); b.rerender(props(control, controlRefs, 1066));
+  expect(held.readPose().zoom).toBeCloseTo(control.readPose().zoom, 9);
+  expect(held.readPose().pitch).toBeCloseTo(control.readPose().pitch, 9);
+  expect(held.readPose().bearing).toBeCloseTo(control.readPose().bearing, 9);
+});

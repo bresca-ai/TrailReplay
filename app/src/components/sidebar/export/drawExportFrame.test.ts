@@ -262,3 +262,54 @@ it('uses uploaded animation frames for video export', async () => {
   options.markerTimeMs = 1000; drawExportFrame(options);
   expect(context.drawImage.mock.calls.some(([image]) => image === sprite)).toBe(true);
 });
+
+describe('layer order', () => {
+  it('paints stats and elevation over photo pins, and the photo popup over all of them', () => {
+    const { context, options } = frameOptions();
+    const calls: string[] = [];
+    const ctx = context as unknown as Record<string, unknown>;
+    Object.assign(ctx, {
+      save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), closePath: vi.fn(), clip: vi.fn(),
+      arc: vi.fn(), stroke: vi.fn(), fill: vi.fn(() => calls.push('pin')),
+    });
+    const container = document.getElementById('map-capture-container')!;
+    const pin = document.createElement('div');
+    pin.className = 'tr-picture-marker';
+    pin.getBoundingClientRect = () => new DOMRect(500, 100, 40, 40);
+    container.appendChild(pin);
+    const overlay = document.createElement('canvas');
+    const popupOverlay = document.createElement('canvas');
+    options.cachedOverlayRef = { current: overlay };
+    options.cachedPopupOverlayRef = { current: popupOverlay };
+    context.drawImage.mockImplementation((source: unknown) => {
+      if (source === overlay) calls.push('stats-panel');
+      if (source === popupOverlay) calls.push('popup-chrome');
+    });
+    options.drawStatsValues = vi.fn(() => { calls.push('stats-values'); });
+    options.drawElevationProgress = vi.fn(() => { calls.push('elevation'); });
+    options.drawVideoFrame = vi.fn(() => { calls.push('clip'); });
+    options.drawPicturePopup = vi.fn(() => { calls.push('photo'); return true; });
+
+    drawExportFrame(options);
+
+    expect(calls).toEqual(['pin', 'stats-panel', 'stats-values', 'elevation', 'popup-chrome', 'clip', 'photo']);
+  });
+});
+
+it('keeps the map at its scale when the container grows before the canvas is resized (photo holds)', () => {
+  const container = document.getElementById('map-capture-container')!;
+  const canvas = mapGlobalRef.current!.getCanvas();
+  canvas.width = 2000; canvas.height = 1000;
+  // Canvas still laid out at its last size (1000x500 CSS px, 2x pixels)…
+  canvas.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 500);
+  // …while the container has already grown to 1400x700.
+  container.getBoundingClientRect = () => new DOMRect(0, 0, 1400, 700);
+  const { context, options } = frameOptions();
+  options.videoExportSettings = { ...options.videoExportSettings, aspectRatio: '16:9', resolution: { width: 1280, height: 720 } };
+  drawExportFrame(options);
+  const [, , , , height] = context.drawImage.mock.calls[0];
+  // The 16:9 crop of a 1400x700 container is 700 CSS px tall; at 2 canvas px
+  // per CSS px that is 1400 source px. The old container-based scale
+  // (1000 / 700) read only 1000, magnifying the map 1.4x.
+  expect(height / 700).toBeCloseTo(2);
+});

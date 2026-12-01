@@ -47,6 +47,7 @@ import { OUTRO_DELAY, OUTRO_DURATION } from '@/components/playback/PlaybackProvi
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { now as maplibreNow, restoreNow, setNow } from 'maplibre-gl';
 import { drawExportFrame } from './drawExportFrame';
+import { drawPicturePopup } from './drawPicturePopup';
 import { MP4_MIME_TYPES } from './exportConfig';
 import { getDeterministicHoldFrames, getDeterministicPhaseFrames } from './exportFrameTimeline';
 import { createExportMapClock } from './exportMapClock';
@@ -271,6 +272,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
   }, [activeTrack, computedJourney, journeyDistanceProfile, segmentTimings]);
   const {
     cachedOverlayRef,
+    cachedPopupOverlayRef,
     drawElevationProgress,
     drawStatsValues,
     drawVideoFrame,
@@ -413,6 +415,8 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       recordingContextRef,
       videoExportSettings,
       cachedOverlayRef,
+      cachedPopupOverlayRef,
+      drawPicturePopup,
       drawVideoFrame,
       drawStatsValues,
       drawElevationProgress,
@@ -431,7 +435,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     if (profileStartedAt > 0) {
       markExportProfileStage('frameComposite', performance.now() - profileStartedAt);
     }
-  }, [cachedOverlayRef, drawElevationProgress, drawStatsValues, drawVideoCoverFrame, drawVideoFrame, getTrackLabel, overlayBusyRef, overlayFramesSinceRefreshRef, overlayLastUpdateRef, overlayRefreshIntervalMs, preloadSvgMarkerIcon, t, updateOverlayAsync, videoExportSettings]);
+  }, [cachedOverlayRef, cachedPopupOverlayRef, drawElevationProgress, drawStatsValues, drawVideoCoverFrame, drawVideoFrame, getTrackLabel, overlayBusyRef, overlayFramesSinceRefreshRef, overlayLastUpdateRef, overlayRefreshIntervalMs, preloadSvgMarkerIcon, t, updateOverlayAsync, videoExportSettings]);
 
   // When encoding via WebCodecs, push the freshly drawn canvas to the encoder.
   // No-op for the MediaRecorder path, which samples the canvas stream itself.
