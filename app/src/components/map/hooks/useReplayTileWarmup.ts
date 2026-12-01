@@ -243,28 +243,35 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
     } else {
       delete discoveryStyle.terrain;
     }
-    const warmupMap = new maplibregl.Map({
-      attributionControl: false,
-      container,
-      interactive: false,
-      // Match authored shots; the default 60-degree cap missed their horizon.
-      maxPitch: REPLAY_CAMERA_MAX_PITCH,
-      cancelPendingTileRequestsWhileZooming: false,
-      transformRequest: (url, resourceType) => {
-        if (resourceType === 'Tile' && waybackTemplate && params.mapStyle === 'wayback') {
-          const prefix = waybackTemplate.split(/\{[zxy]\}/)[0];
-          if (prefix && url.startsWith(prefix)) return { url: DISCOVERY_TILE };
-        }
-        return discoveryTileRequest(url, resourceType);
-      },
-      // The primary map owns decoded replay tiles. Discovery only needs a
-      // small working set; completed requests remain in the browser cache.
-      maxTileCacheSize: 128,
-      // Discovery uses CSS viewport coverage, not retina-quality output. The
-      // hidden 1920x1080 retina map was competing with playback for the GPU.
-      pixelRatio: 1,
-      style: discoveryStyle,
-    });
+    let warmupMap: maplibregl.Map;
+    try {
+      warmupMap = new maplibregl.Map({
+        attributionControl: false,
+        container,
+        interactive: false,
+        // Match authored shots; the default 60-degree cap missed their horizon.
+        maxPitch: REPLAY_CAMERA_MAX_PITCH,
+        cancelPendingTileRequestsWhileZooming: false,
+        transformRequest: (url, resourceType) => {
+          if (resourceType === 'Tile' && waybackTemplate && params.mapStyle === 'wayback') {
+            const prefix = waybackTemplate.split(/\{[zxy]\}/)[0];
+            if (prefix && url.startsWith(prefix)) return { url: DISCOVERY_TILE };
+          }
+          return discoveryTileRequest(url, resourceType);
+        },
+        // The primary map owns decoded replay tiles. Discovery only needs a
+        // small working set; completed requests remain in the browser cache.
+        maxTileCacheSize: 128,
+        // Discovery uses CSS viewport coverage, not retina-quality output. The
+        // hidden 1920x1080 retina map was competing with playback for the GPU.
+        pixelRatio: 1,
+        style: discoveryStyle,
+      });
+    } catch {
+      // No WebGL2 (or no spare context): skip warmup, playback still works.
+      container.remove();
+      return;
+    }
     warmupMapRef.current = warmupMap;
     const onInitialLoad = () => { warmupInitializedRef.current = true; };
     warmupMap.once('style.load', onInitialLoad);

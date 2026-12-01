@@ -916,6 +916,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     skipForward: 'Vorwärts springen',
   },
   map: {
+    unavailable: { title: "Dein Browser kann die Karte gerade nicht anzeigen", body: "TrailReplay zeichnet deine Route mit WebGL2, und dein Browser hat es deaktiviert. Das passiert oft nach einem Problem mit dem Grafiktreiber und lässt sich meist durch einen Neustart beheben.", stepsTitle: "So behebst du es", stepRestart: "Beende den Browser vollständig und öffne ihn erneut.", stepAcceleration: "Aktiviere die Hardwarebeschleunigung. In Chrome oder Edge: Einstellungen → System → „Grafikbeschleunigung verwenden, wenn verfügbar“.", stepOtherBrowser: "Klappt es immer noch nicht? Probiere einen aktuellen Chrome, Edge, Firefox oder Safari.", retry: "Erneut versuchen", check: "WebGL2 prüfen" },
     loading: 'Karte wird geladen...',
     preparingReplay: 'Wiedergabe wird vorbereitet…',
     preparingTerrainAndPlaces: "Gelände und Orte werden vorbereitet…",
