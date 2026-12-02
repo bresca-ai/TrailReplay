@@ -55,3 +55,37 @@ it('orders route style controls by the current journey and keeps unsequenced rou
   act(() => useAppStore.getState().reorderJourneySegments([segments[0], segments[1]]));
   expect(names()).toEqual(['First route', 'Second route', 'Third route']);
 });
+
+it('shows the route name toggle inside the marker settings card even when the marker icon is hidden', () => {
+  useAppStore.getState().setTrailStyle({ showMarker: false, showTrackLabels: true });
+  render(<AnnotationsPanel />);
+  const markerHeading = screen.getByRole('heading', { name: /^marker$/i });
+  const markerCard = markerHeading.closest('div');
+  expect(markerCard).not.toBeNull();
+  const toggle = screen.getByRole('switch', { name: /show route label/i });
+  expect(markerCard?.contains(toggle)).toBe(true);
+  expect(toggle.closest('details')).toBeNull();
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(toggle);
+  expect(useAppStore.getState().settings.trailStyle.showTrackLabels).toBe(false);
+});
+
+it('lets the user unset a custom marker color so it matches the track color again', () => {
+  const baseTrack = { points: [], activityIcon: '3d-trail-runner', totalDistance: 1000, totalTime: 0, movingTime: 0, elevationGain: 100, elevationLoss: 100, maxElevation: 100, minElevation: 0, maxSpeed: 0, avgSpeed: 0, avgMovingSpeed: 0, bounds: { minLat: 0, maxLat: 1, minLon: 0, maxLon: 1 }, visible: true };
+  useAppStore.getState().addTrack({ ...baseTrack, id: 'first', name: '10 km', color: '#55C19D' });
+  useAppStore.getState().addTrack({ ...baseTrack, id: 'second', name: '15 km', color: '#F1C75B' });
+  useAppStore.getState().setTrailStyle({ showMarker: true, markerColor: '#FFFFFF' });
+
+  render(<AnnotationsPanel />);
+  const resetButton = screen.getByRole('button', { name: /use route color/i });
+  expect(resetButton).toHaveAttribute('aria-pressed', 'false');
+
+  fireEvent.click(resetButton);
+  expect(useAppStore.getState().settings.trailStyle.markerColor).toBe('#55C19D');
+  const matchingButton = screen.getByRole('button', { name: /^route color$/i });
+  expect(matchingButton).toHaveAttribute('aria-pressed', 'true');
+
+  // Changing the active track color afterward keeps the marker color following the route.
+  act(() => useAppStore.getState().updateTrackColor('first', '#3b82f6'));
+  expect(useAppStore.getState().settings.trailStyle.markerColor).toBe('#3b82f6');
+});
