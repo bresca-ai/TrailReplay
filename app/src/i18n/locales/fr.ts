@@ -28,7 +28,7 @@ export const fr = {
   sidebar: {
     resizePanel: 'Redimensionner le menu',
     navigation: "Sections",
-    panelLoadError: 'Impossible de charger ce panneau.', panelLoadErrorHelp: 'Votre travail est toujours ouvert. Enregistrez le projet depuis l’onglet Exporter avant de recharger, puis rouvrez-le.', reloadPage: 'Recharger la page',
+    panelLoadError: 'Impossible de charger ce panneau.', panelLoadErrorHelp: 'Votre travail est toujours ouvert. Essayez de recharger ce panneau, ou enregistrez votre projet ci-dessous (également disponible dans Générer) avant de recharger la page, puis rouvrez-le.', panelLoadErrorHelpEmpty: 'Essayez de recharger ce panneau ou rechargez la page.', panelSaveError: 'Impossible d’enregistrer le fichier du projet. Réessayez ou utilisez l’onglet Générer.', retryPanel: 'Réessayer', reloadPage: 'Recharger la page',
     tabs: { map: "Carte", camera: "Caméra",
       tracks: 'Parcours',
       journey: 'Chronologie',

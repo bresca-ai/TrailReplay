@@ -30,7 +30,7 @@ export const en = {
   sidebar: {
     resizePanel: 'Resize menu',
     navigation: "Sections",
-    panelLoadError: 'This panel could not be loaded.', panelLoadErrorHelp: 'Your work is still open. Save your project from the Export tab before reloading, then reopen it.', reloadPage: 'Reload page',
+    panelLoadError: 'This panel could not be loaded.', panelLoadErrorHelp: 'Your work is still open. Try loading this panel again, or save your project below (also available under Generate) before reloading, then reopen it.', panelLoadErrorHelpEmpty: 'Try loading this panel again, or reload the page.', panelSaveError: 'Could not save the project file. Try again or use the Generate tab.', retryPanel: 'Try again', reloadPage: 'Reload page',
     tabs: { map: "Map", camera: "Camera",
       tracks: 'Routes',
       journey: 'Timeline',
