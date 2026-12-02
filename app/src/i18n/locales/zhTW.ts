@@ -24,7 +24,7 @@ export const zhTW = {
   sidebar: {
     resizePanel: '調整選單大小',
     navigation: "功能區",
-    panelLoadError: '無法載入此面板。', panelLoadErrorHelp: '您的作品仍然開啟中。請先從匯出分頁儲存專案，再重新載入並開啟專案。', reloadPage: '重新載入頁面',
+    panelLoadError: '無法載入此面板。', panelLoadErrorHelp: '您的作品仍然開啟中。請再試一次載入此面板，或在重新載入前先於下方儲存專案（也可在「製作輸出」分頁儲存），之後再重新開啟。', panelLoadErrorHelpEmpty: '請再試一次載入此面板，或重新載入頁面。', panelSaveError: '無法儲存專案檔案。請再試一次，或改用「製作輸出」分頁。', retryPanel: '再試一次', reloadPage: '重新載入頁面',
     tabs: { map: "地圖", camera: "鏡頭", tracks: '路線', journey: '時間軸', annotations: '樣式', pictures: '媒體', export: '製作輸出', settings: '地圖與鏡頭' },
     preferencesTitle: '偏好設定', footerTitle: 'Trail Replay', footerSubtitle: 'GPX 與 KML 軌跡視覺化',
     footerGithub: '在 GitHub 上查看', saveProject: '儲存專案',

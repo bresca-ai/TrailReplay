@@ -28,7 +28,7 @@ export const ca = {
   sidebar: {
     resizePanel: 'Canvia la mida del menú',
     navigation: "Seccions",
-    panelLoadError: 'No s’ha pogut carregar aquest tauler.', panelLoadErrorHelp: 'El teu treball continua obert. Desa el projecte des de la pestanya Crea abans de tornar a carregar i torna’l a obrir.', reloadPage: 'Torna a carregar la pàgina',
+    panelLoadError: 'No s’ha pogut carregar aquest tauler.', panelLoadErrorHelp: 'El teu treball continua obert. Prova de tornar a carregar aquest tauler o desa el projecte aquí sota (també disponible a Generar) abans de recarregar i torna’l a obrir.', panelLoadErrorHelpEmpty: 'Prova de tornar a carregar aquest tauler o torna a carregar la pàgina.', panelSaveError: 'No s’ha pogut desar el fitxer del projecte. Torna-ho a provar o fes servir la pestanya Generar.', retryPanel: 'Torna-ho a provar', reloadPage: 'Torna a carregar la pàgina',
     tabs: { map: "Mapa", camera: "Càmera",
       tracks: 'Rutes',
       journey: 'Cronologia',
