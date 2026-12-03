@@ -13,7 +13,7 @@ const siteUrl = 'https://trailreplay.com';
 const localizedHelp = ['es', 'ca', 'de', 'fr', 'zh-tw'].flatMap((language) =>
   ['releases', 'tutorial', 'gpx-download-guide', 'agents'].map((slug) => ({ path: `/${language}/${slug}` })),
 );
-const germanLandings = ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera'].map((slug) => ({ path: `/de/${slug}` }));
+const germanLandings = ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera', 'relive-alternative'].map((slug) => ({ path: `/de/${slug}` }));
 const requestedLandings = ['es', 'ca', 'fr', 'zh-tw'].flatMap((language) =>
   ['gpx-animation', 'strava-to-video'].map((slug) => ({ path: `/${language}/${slug}` })),
 );

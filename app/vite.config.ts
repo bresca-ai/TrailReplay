@@ -92,6 +92,7 @@ export default defineConfig(({ command, mode }) => {
         cyclingRouteAnimation: path.resolve(import.meta.dirname, 'cycling-route-animation.html'),
         runningRouteAnimation: path.resolve(import.meta.dirname, 'running-route-animation.html'),
         cinematicCamera: path.resolve(import.meta.dirname, 'cinematic-camera.html'),
+        reliveAlternative: path.resolve(import.meta.dirname, 'relive-alternative.html'),
       },
       output: {
         manualChunks(id) {
