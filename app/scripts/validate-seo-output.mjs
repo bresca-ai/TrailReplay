@@ -91,7 +91,7 @@ for (const { file, canonical } of requiredDocuments) {
     failures.push(`${file} has only ${words} prerendered words (minimum ${MIN_PRERENDERED_WORDS})`);
   }
 
-  if (file.includes('-to-video') || file.includes('route-animation') || file === 'gpx-animation.html') {
+  if (file.includes('-to-video') || file.includes('route-animation') || file === 'gpx-animation.html' || file === 'relive-alternative.html') {
     if (!html.includes('application/ld+json')) failures.push(`${file} is missing structured data`);
   }
 }
@@ -107,6 +107,7 @@ for (const locale of ['es', 'ca', 'de', 'fr', 'zh-tw']) {
     const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
     if (!html.includes(`hreflang="${code}" href="https://trailreplay.com${prefix}/"`)) failures.push(`${file} is missing ${code} alternate`);
   }
+  if (!html.includes('hreflang="x-default" href="https://trailreplay.com/"')) failures.push(`${file} is missing x-default alternate`);
 }
 
 // Every published help translation must have its own language, canonical and reciprocal alternates.
@@ -125,11 +126,12 @@ for (const locale of ['es', 'ca', 'de', 'fr', 'zh-tw']) {
       const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
       if (!html.includes(`hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}"`)) failures.push(`${file} is missing ${code} alternate`);
     }
+    if (!html.includes(`hreflang="x-default" href="https://trailreplay.com/${slug}"`)) failures.push(`${file} is missing x-default alternate`);
     if (!/<h1[\s>]/.test(html) || html.includes('<div id="root"></div>')) failures.push(`${file} is not prerendered`);
   }
 }
 
-for (const slug of ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera']) {
+for (const slug of ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera', 'relive-alternative']) {
   const file = `de/${slug}.html`;
   const html = await readFile(path.join(distRoot, file), 'utf8');
   if (!html.includes('<html lang="de">')) failures.push(`${file} has incorrect language`);
@@ -138,6 +140,7 @@ for (const slug of ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycl
     const prefix = code === 'en' ? '' : '/de';
     if (!html.includes(`hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}"`)) failures.push(`${file} is missing ${code} alternate`);
   }
+  if (!html.includes(`hreflang="x-default" href="https://trailreplay.com/${slug}"`)) failures.push(`${file} is missing x-default alternate`);
   if (!/<h1[\s>]/.test(html) || html.includes('<div id="root"></div>')) failures.push(`${file} is not prerendered`);
 }
 
@@ -153,6 +156,7 @@ for (const slug of ['gpx-animation', 'strava-to-video']) {
       const pathPrefix = code === 'en' ? '' : `${code.toLowerCase()}/`;
       if (!html.includes(`hreflang="${code}" href="https://trailreplay.com/${pathPrefix}${slug}"`)) failures.push(`${file} is missing ${code} alternate`);
     }
+    if (!html.includes(`hreflang="x-default" href="https://trailreplay.com/${slug}"`)) failures.push(`${file} is missing x-default alternate`);
     if (!/<h1[\s>]/.test(html) || html.includes('<div id="root"></div>')) failures.push(`${file} is not prerendered`);
   }
 }

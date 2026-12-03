@@ -35,7 +35,7 @@ try {
 
 const locales = ['en', 'es', 'ca', 'de', 'fr', 'zh-TW'];
 const helpSlugs = ['releases', 'tutorial', 'gpx-download-guide', 'agents'];
-const landingSlugs = ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera'];
+const landingSlugs = ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera', 'relive-alternative'];
 const templates = new Map();
 for (const file of Object.keys(rendered)) {
   const base = file.split('/').at(-1);
@@ -55,10 +55,13 @@ for (const [file, markup] of Object.entries(rendered)) {
   if (!html.includes(ROOT_DIV)) throw new Error(`prerender: no empty #root mount point found in ${template}`);
 
   if (slug === 'index') {
-    const alternates = locales.map((code) => {
-      const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
-      return `<link rel="alternate" hreflang="${code}" href="https://trailreplay.com${prefix}/" />`;
-    }).join('\n    ');
+    const alternates = [
+      ...locales.map((code) => {
+        const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
+        return `<link rel="alternate" hreflang="${code}" href="https://trailreplay.com${prefix}/" />`;
+      }),
+      `<link rel="alternate" hreflang="x-default" href="https://trailreplay.com/" />`,
+    ].join('\n    ');
     html = html.replace('</head>', `    ${alternates}\n  </head>`);
     if (localized) {
       const metadata = localizedHomeMetadata(language);
@@ -80,10 +83,13 @@ for (const [file, markup] of Object.entries(rendered)) {
   }
   if (helpSlugs.includes(slug) || landingSlugs.includes(slug)) {
     const pageLocales = helpSlugs.includes(slug) || ['gpx-animation', 'strava-to-video'].includes(slug) ? locales : ['en', 'de'];
-    const alternates = pageLocales.map((code) => {
-      const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
-      return `<link rel="alternate" hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}" />`;
-    }).join('\n    ');
+    const alternates = [
+      ...pageLocales.map((code) => {
+        const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
+        return `<link rel="alternate" hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}" />`;
+      }),
+      `<link rel="alternate" hreflang="x-default" href="https://trailreplay.com/${slug}" />`,
+    ].join('\n    ');
     html = html.replace('</head>', `    ${alternates}\n  </head>`);
     if (localized) {
       const metadata = helpSlugs.includes(slug) ? localizedHelpMetadata(language, slug) : localizedLandingMetadata(language, slug);

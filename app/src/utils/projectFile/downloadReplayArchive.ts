@@ -6,7 +6,7 @@ export function slugifyProjectFileName(name: string): string {
   return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'project';
 }
 
-export type SaveProjectSource = 'sidebar' | 'feedback_popup_blocked';
+export type SaveProjectSource = 'sidebar' | 'feedback_popup_blocked' | 'panel_error';
 
 const REPLAY_FILE_TYPES: SaveFilePickerAcceptType[] = [
   { description: 'TrailReplay project', accept: { 'application/zip': ['.replay'] } },

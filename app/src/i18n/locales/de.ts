@@ -28,7 +28,7 @@ export const de = {
   sidebar: {
     resizePanel: 'Menügröße ändern',
     navigation: "Bereiche",
-    panelLoadError: 'Dieser Bereich konnte nicht geladen werden.', panelLoadErrorHelp: 'Deine Arbeit ist noch geöffnet. Speichere das Projekt vor dem Neuladen im Export-Tab und öffne es danach erneut.', reloadPage: 'Seite neu laden',
+    panelLoadError: 'Dieser Bereich konnte nicht geladen werden.', panelLoadErrorHelp: 'Deine Arbeit ist noch geöffnet. Versuche erneut, diesen Bereich zu laden, oder speichere dein Projekt unten (auch unter Erstellen verfügbar) vor dem Neuladen und öffne es danach erneut.', panelLoadErrorHelpEmpty: 'Versuche erneut, diesen Bereich zu laden, oder lade die Seite neu.', panelSaveError: 'Die Projektdatei konnte nicht gespeichert werden. Versuche es erneut oder nutze den Tab „Erstellen“.', retryPanel: 'Erneut versuchen', reloadPage: 'Seite neu laden',
     tabs: { map: "Karte", camera: "Kamera",
       tracks: 'Routen',
       journey: 'Zeitleiste',

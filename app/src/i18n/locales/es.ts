@@ -28,7 +28,7 @@ export const es = {
   sidebar: {
     resizePanel: 'Cambiar tamaño del menú',
     navigation: "Secciones",
-    panelLoadError: 'No se ha podido cargar este panel.', panelLoadErrorHelp: 'Tu trabajo sigue abierto. Guarda el proyecto desde la pestaña Crear antes de recargar y vuelve a abrirlo.', reloadPage: 'Recargar página',
+    panelLoadError: 'No se ha podido cargar este panel.', panelLoadErrorHelp: 'Tu trabajo sigue abierto. Intenta cargar este panel de nuevo o guarda el proyecto aquí abajo (también disponible en Generar) antes de recargar y vuelve a abrirlo.', panelLoadErrorHelpEmpty: 'Intenta cargar este panel de nuevo o recarga la página.', panelSaveError: 'No se ha podido guardar el archivo del proyecto. Inténtalo de nuevo o usa la pestaña Generar.', retryPanel: 'Reintentar', reloadPage: 'Recargar página',
     tabs: { map: "Mapa", camera: "Cámara",
       tracks: 'Rutas',
       journey: 'Cronología',

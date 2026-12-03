@@ -36,6 +36,10 @@ export const VIDEO_PAGES = [
     videos: [{ title: 'Garmin Activity Animated as a 3D Route Video', description: 'See a Garmin Connect activity GPX animated on a 3D terrain map with live distance, elevation, and pace statistics, exported straight from the browser.', ...HERO_VIDEO }],
   },
   {
+    path: '/relive-alternative',
+    videos: [{ title: 'TrailReplay 3D Route Video Export – Free Relive Alternative', description: 'See a GPS track animated on a 3D terrain map with live distance, elevation, and pace statistics, exported directly from the browser without a subscription.', ...HERO_VIDEO }],
+  },
+  {
     path: '/gpx-download-guide',
     videos: [ROUTE_IMPORT_VIDEO],
   },

@@ -67,6 +67,14 @@ describe('translations', () => {
       }
     }
   });
+
+  it('keeps panel error recovery copy aligned with the localized Generate tab label', () => {
+    for (const [language, locale] of Object.entries(translations)) {
+      const exportTabLabel = locale.sidebar.tabs.export;
+      expect(locale.sidebar.panelLoadErrorHelp, `${language}:panelLoadErrorHelp`).toContain(exportTabLabel);
+      expect(locale.sidebar.panelSaveError, `${language}:panelSaveError`).toContain(exportTabLabel);
+    }
+  });
 });
 
 describe('initial language selection', () => {

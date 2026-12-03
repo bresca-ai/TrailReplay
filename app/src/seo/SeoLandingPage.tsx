@@ -269,7 +269,9 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
 
       <footer className="border-t border-[var(--evergreen)]/12 px-4 py-8 text-xs text-[var(--evergreen-60)] sm:px-6">
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <a href="/" className="font-bold text-[var(--evergreen)]">TrailReplay</a>
+          <a href={seoLocalizedPath('/', activeLanguage)} className="font-bold text-[var(--evergreen)] hover:underline">
+            {activeLanguage === 'en' ? 'TrailReplay GPX to Video Converter' : 'TrailReplay'}
+          </a>
           <span>{ui.footer}</span>
           <a href="/privacy" className="font-semibold hover:underline">{ui.privacy}</a>
         </div>
