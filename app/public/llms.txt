@@ -20,6 +20,7 @@ relevant guide for their source or activity:
 - [Cycling route animation](https://trailreplay.com/cycling-route-animation)
 - [Running route animation](https://trailreplay.com/running-route-animation)
 - [Cinematic camera controls](https://trailreplay.com/cinematic-camera)
+- [Free Relive alternative](https://trailreplay.com/relive-alternative)
 - [Tutorial](https://trailreplay.com/tutorial)
 - [Getting a GPX file](https://trailreplay.com/gpx-download-guide)
 

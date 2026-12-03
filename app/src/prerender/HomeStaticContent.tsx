@@ -7,7 +7,7 @@ import { SEO_LANDING_PAGES, type SeoLandingSlug } from '@/seo/seoPages';
 
 const HELP_LINKS = [
   { href: '/releases', label: 'What’s new in TrailReplay', body: 'Explore release notes, new features and fixes.' },
-  { href: '/tutorial', label: 'How to turn a GPX file into a video', body: 'The full TrailReplay workflow, from import to a finished export.' },
+  { href: '/tutorial', label: 'TrailReplay tutorial & workflow', body: 'The full TrailReplay workflow, from import to a finished export.' },
   { href: '/gpx-download-guide', label: 'How to import a route', body: 'Use one bookmark for Strava and Wikiloc, or follow the manual GPX steps for other platforms.' },
 ];
 
@@ -21,7 +21,7 @@ const HELP_LINKS = [
 export function HomeStaticContent({ language = 'en' }: { language?: LanguageCode }) {
   if (language !== 'en') {
     const copy = HOME_TRANSLATIONS[language];
-    return <main className="mx-auto max-w-3xl px-6 py-16 text-[var(--evergreen)]">
+    return <div className="h-[100svh] overflow-hidden"><main className="mx-auto max-w-3xl px-6 py-16 text-[var(--evergreen)]">
       <h1 className="text-3xl font-bold">{copy.title}</h1>
       <p className="mt-4 leading-7">{copy.description}</p><p className="mt-4 leading-7">{copy.privacy}</p>
       <h2 className="mt-10 text-xl font-bold">{copy.how}</h2><ol>{copy.steps.map((step) => <li key={step}>{step}</li>)}</ol>
@@ -33,19 +33,21 @@ export function HomeStaticContent({ language = 'en' }: { language?: LanguageCode
       <h2 className="mt-10 text-xl font-bold">{copy.landing}</h2><ul>
         {Object.values(SEO_LANDING_PAGES).map((page, index) => <li key={page.slug}><a href={seoLocalizedPath(`/${page.slug}`, landingLanguage(page.slug, language))}>{copy.pageTitles[index]}</a></li>)}
       </ul>
-    </main>;
+    </main></div>;
   }
   const landingPages = Object.keys(SEO_LANDING_PAGES) as SeoLandingSlug[];
 
   return (
+    <div className="h-[100svh] overflow-hidden">
     <main className="mx-auto max-w-3xl px-6 py-16 text-[var(--evergreen)]">
       <h1 className="text-3xl font-bold tracking-[-0.04em]">
-        Turn a GPX File Into a 3D Route Video
+        GPX to Video Converter — Turn a GPX File Into a 3D Route Video
       </h1>
       <p className="mt-4 leading-7">
-        TrailReplay is a free, open-source studio for runners, cyclists, hikers, and outdoor
-        creators. Import a GPX or KML track, replay it on a 3D map with terrain, and export the
-        animation as a video with distance, pace, elevation, photos, and annotations.
+        TrailReplay is a free, open-source GPX to video converter for runners, cyclists, hikers, and
+        outdoor creators. Import a GPX, KML, or FIT track, replay it on a 3D map with terrain, and
+        export the animation as an MP4 or WebM video with distance, pace, elevation, photos, and
+        annotations.
       </p>
       <p className="mt-4 leading-7">
         Routes are parsed locally in your browser — no account, no upload, and no installation.
@@ -92,5 +94,6 @@ export function HomeStaticContent({ language = 'en' }: { language?: LanguageCode
         <a href="https://github.com/bresca-ai/TrailReplay" className="underline">Source on GitHub</a>
       </p>
     </main>
+    </div>
   );
 }
