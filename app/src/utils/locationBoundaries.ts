@@ -83,12 +83,20 @@ export function loadBoundaryLayer(country: CountryFeature, level: LocationLevel)
     pending = (async () => {
       const metadata = await json(`${API}/${iso}/${levelCode(level)}/`) as Record<string, unknown>;
       const url = new URL(String(metadata.simplifiedGeometryGeoJSON));
-      if (url.protocol !== 'https:' || url.hostname !== 'github.com' || !url.pathname.startsWith('/wmgeolab/geoBoundaries/')) throw new Error('Invalid boundary source');
+      const code = levelCode(level);
+      const snapshotPath = `/data/snapshots/`;
+      let geometryUrl: string;
+      if (url.protocol === 'https:' && url.host === 'www.geoboundaries.org' && !url.search && !url.hash
+        && new RegExp(`^${snapshotPath}[0-9a-f]{64}/gbOpen/${iso}/${code}/geoBoundaries-${iso}-${code}_simplified\\.geojson$`).test(url.pathname)) {
+        geometryUrl = url.href;
+      } else {
       // GitHub's redirect lacks CORS headers. The equivalent media URL serves
       // the same commit-pinned Git LFS content with a browser CORS header.
-      const path = url.pathname.match(/^\/wmgeolab\/geoBoundaries\/raw\/([0-9a-f]{7,40})\/(releaseData\/gbOpen\/.*\.geojson)$/);
-      if (!path) throw new Error('Invalid boundary source');
-      const collection = await json(`https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/${path[1]}/${path[2]}`) as FeatureCollection<LocationGeometry, Record<string, string>>;
+        const path = url.pathname.match(/^\/wmgeolab\/geoBoundaries\/raw\/([0-9a-f]{7,40})\/(releaseData\/gbOpen\/.*\.geojson)$/);
+        if (url.protocol !== 'https:' || url.host !== 'github.com' || url.search || url.hash || !path) throw new Error('Invalid boundary source');
+        geometryUrl = `https://media.githubusercontent.com/media/wmgeolab/geoBoundaries/${path[1]}/${path[2]}`;
+      }
+      const collection = await json(geometryUrl) as FeatureCollection<LocationGeometry, Record<string, string>>;
       if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw new Error('Invalid boundary data');
       return collection.features.filter(feature => feature.geometry?.type === 'Polygon' || feature.geometry?.type === 'MultiPolygon').map((feature, index) => ({
         type: 'Feature' as const, geometry: feature.geometry,

@@ -38,6 +38,27 @@ it('loads the requested country layer from the pinned media URL and reuses it', 
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('loads the current geoBoundaries snapshot and rejects untrusted snapshot URLs', async () => {
+  const { vi } = await import('vitest');
+  vi.resetModules();
+  const { loadBoundaryLayer } = await import('./locationBoundaries');
+  const country = { ...feature, properties: { name: 'Spain', iso2: 'ES', iso3: 'ESP' } };
+  const snapshot = `https://www.geoboundaries.org/data/snapshots/${'a'.repeat(64)}/gbOpen/ESP/ADM1/geoBoundaries-ESP-ADM1_simplified.geojson`;
+  let geometryUrl = snapshot;
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes('/api/')) return { ok: true, json: async () => ({ simplifiedGeometryGeoJSON: geometryUrl }) };
+    if (url === snapshot) return { ok: true, json: async () => ({ type: 'FeatureCollection', features: [{ ...feature, properties: { shapeName: 'Region' } }] }) };
+    throw new Error(`Unexpected URL ${url}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  try {
+    expect((await loadBoundaryLayer(country, 'region'))[0].properties.name).toBe('Region');
+    expect(fetchMock).toHaveBeenCalledWith(snapshot, expect.anything());
+    geometryUrl = snapshot.replace('/ADM1/', '/ADM2/');
+    await expect(loadBoundaryLayer(country, 'adm2')).rejects.toThrow('Invalid boundary source');
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('loads available local levels even when another country has no data', async () => {
   const { vi } = await import('vitest');
   vi.resetModules();
