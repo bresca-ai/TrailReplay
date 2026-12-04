@@ -109,6 +109,22 @@ function reconcileComparisonMode(state: AppState) {
   state.error = translate(state.settings.language, `journey.editor.${issue}`);
 }
 
+function syncMarkerColorWithTrack(
+  trailStyle: { markerColor: string; trailColor: string },
+  previousTrackColor: string | null | undefined,
+  nextColor: string,
+) {
+  const markerColor = trailStyle.markerColor.toLowerCase();
+  const previousTrailColor = trailStyle.trailColor.toLowerCase();
+  const matchesPrevious =
+    markerColor === previousTrailColor
+    || (!!previousTrackColor && markerColor === previousTrackColor.toLowerCase());
+  trailStyle.trailColor = nextColor;
+  if (matchesPrevious) {
+    trailStyle.markerColor = nextColor;
+  }
+}
+
 export const createTracksSlice: AppSliceCreator<TracksSlice> = (set) => ({
   tracks: [],
   activeTrackId: null,
@@ -134,6 +150,7 @@ export const createTracksSlice: AppSliceCreator<TracksSlice> = (set) => ({
 
   removeTrack: (trackId) =>
     set((state) => {
+      const removedTrack = state.tracks.find((track) => track.id === trackId);
       delete state.trackTrimOriginals[trackId];
       if (state.trackTrimPreview?.trackId === trackId) state.trackTrimPreview = null;
       state.tracks = state.tracks.filter((track) => track.id !== trackId);
@@ -145,7 +162,7 @@ export const createTracksSlice: AppSliceCreator<TracksSlice> = (set) => ({
         const nextActiveTrack = state.tracks[0] ?? null;
         state.activeTrackId = nextActiveTrack?.id || null;
         if (nextActiveTrack) {
-          state.settings.trailStyle.trailColor = nextActiveTrack.color;
+          syncMarkerColorWithTrack(state.settings.trailStyle, removedTrack?.color, nextActiveTrack.color);
           state.settings.trailStyle.currentIcon = nextActiveTrack.activityIcon;
         }
       }
@@ -153,15 +170,12 @@ export const createTracksSlice: AppSliceCreator<TracksSlice> = (set) => ({
 
   setActiveTrack: (trackId) =>
     set((state) => {
+      const previousActiveTrack = state.tracks.find((track) => track.id === state.activeTrackId);
       state.activeTrackId = trackId;
       const activeTrack = state.tracks.find((track) => track.id === trackId);
       if (activeTrack) {
-        const previousTrailColor = state.settings.trailStyle.trailColor;
-        state.settings.trailStyle.trailColor = activeTrack.color;
+        syncMarkerColorWithTrack(state.settings.trailStyle, previousActiveTrack?.color, activeTrack.color);
         state.settings.trailStyle.currentIcon = activeTrack.activityIcon;
-        if (state.settings.trailStyle.markerColor === previousTrailColor) {
-          state.settings.trailStyle.markerColor = activeTrack.color;
-        }
       }
     }),
 
@@ -170,13 +184,10 @@ export const createTracksSlice: AppSliceCreator<TracksSlice> = (set) => ({
       const track = state.tracks.find((entry) => entry.id === trackId);
       if (!track) return;
 
+      const previousTrackColor = track.color;
       track.color = color;
       if (state.activeTrackId === trackId) {
-        const previousTrailColor = state.settings.trailStyle.trailColor;
-        state.settings.trailStyle.trailColor = color;
-        if (state.settings.trailStyle.markerColor === previousTrailColor) {
-          state.settings.trailStyle.markerColor = color;
-        }
+        syncMarkerColorWithTrack(state.settings.trailStyle, previousTrackColor, color);
       }
     }),
 
