@@ -244,6 +244,10 @@ export function AnnotationsPanel() {
   const currentIconColor = resolvePlaybackMarkerColor(
     trailStyle.markerColor, activeTrack?.color, markerTrack?.color,
   );
+  const markerTrackColor = activeTrack?.color ?? trailStyle.trailColor;
+  const markerMatchesTrackColor =
+    trailStyle.markerColor.toLowerCase() === markerTrackColor.toLowerCase();
+  const routeSwatchColor = markerTrack?.color ?? markerTrackColor;
 
   return (
     <div className="space-y-5">
@@ -479,38 +483,59 @@ export function AnnotationsPanel() {
               </div>
 
               <div className="space-y-2">
-                <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <Label className="text-xs text-[var(--evergreen)]">{t('annotations.markerColor')}</Label>
-                  <div className="flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={markerMatchesTrackColor}
+                    onClick={() => setTrailStyle({ markerColor: markerTrackColor })}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      markerMatchesTrackColor
+                        ? 'border-[var(--evergreen)] bg-[var(--evergreen)] text-[var(--canvas)]'
+                        : 'border-[var(--evergreen)]/25 bg-white/60 text-[var(--evergreen)] hover:border-[var(--trail-orange)] hover:text-[var(--trail-orange)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/70"
+                      style={{ backgroundColor: routeSwatchColor }}
+                    />
+                    {markerMatchesTrackColor
+                      ? t('annotations.markerColorMatchingTrack')
+                      : t('annotations.markerColorUseTrack')}
+                  </button>
+                </div>
+                <div className="flex min-w-0 items-center gap-1.5">
                   <input
                     type="color"
-                    value={trailStyle.markerColor}
+                    value={currentIconColor}
                     aria-label={t('annotations.markerColor')}
                     onChange={(e) => setTrailStyle({ markerColor: e.target.value })}
                     className="h-7 w-7 rounded cursor-pointer border border-[var(--evergreen)]/20 shrink-0"
                   />
                   <div className="flex min-w-0 flex-wrap gap-x-0.5 gap-y-1">
-                    {COLOR_PRESETS.map(({ color: preset, labelKey }) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        aria-label={t(labelKey)}
-                        aria-pressed={trailStyle.markerColor === preset}
-                        onClick={() => setTrailStyle({ markerColor: preset })}
-                        title={t(labelKey)}
-                        className={`w-[18px] h-[18px] rounded-full border-2 transition-all ${
-                          trailStyle.markerColor === preset
-                            ? 'border-[var(--evergreen)] scale-110'
-                            : 'border-transparent hover:scale-105'
-                        }`}
-                        style={{ backgroundColor: preset }}
-                      />
-                    ))}
-                  </div>
+                    {COLOR_PRESETS.map(({ color: preset, labelKey }) => {
+                      const isSelected = !markerMatchesTrackColor
+                        && trailStyle.markerColor.toLowerCase() === preset.toLowerCase();
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          aria-label={t(labelKey)}
+                          aria-pressed={isSelected}
+                          onClick={() => setTrailStyle({ markerColor: preset })}
+                          title={t(labelKey)}
+                          className={`w-[18px] h-[18px] rounded-full border-2 transition-all ${
+                            isSelected
+                              ? 'border-[var(--evergreen)] scale-110'
+                              : 'border-transparent hover:scale-105'
+                          }`}
+                          style={{ backgroundColor: preset }}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
-
-
               </div>
 
               {trailStyle.markerType === 'icon' && (
@@ -524,48 +549,49 @@ export function AnnotationsPanel() {
               )}
             </>
           )}
+
+          <div className="space-y-1.5 border-t border-[var(--evergreen)]/10 pt-3">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="show-track-labels" className="text-sm text-[var(--evergreen)]">
+                {t('annotations.showMarkerTitle')}
+              </Label>
+              <Switch
+                id="show-track-labels"
+                checked={trailStyle.showTrackLabels}
+                onCheckedChange={(checked) => setTrailStyle({ showTrackLabels: checked })}
+              />
+            </div>
+            {trailStyle.showTrackLabels && (
+              <p className="text-xs text-[var(--evergreen-60)]">
+                {t('annotations.labelsHint')}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
       <details className="group rounded-xl border border-[var(--evergreen)]/15 bg-white/20">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-3 text-[11px] font-bold text-[var(--evergreen)] transition-colors hover:text-[var(--trail-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]">
           <Type className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="flex-1">{t('annotations.labelsAndText')}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          <span className="flex-1">{t('annotations.typographyTitle')}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
         </summary>
-        <div className="space-y-4 border-t border-[var(--evergreen)]/10 p-3">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="text-sm text-[var(--evergreen)]">{t('annotations.showOnMap')}</Label>
-          <Switch
-            checked={trailStyle.showTrackLabels}
-            onCheckedChange={(checked) => setTrailStyle({ showTrackLabels: checked })}
-          />
-        </div>
-        {trailStyle.showTrackLabels && (
-          <p className="text-xs text-[var(--evergreen-60)]">
-            {t('annotations.labelsHint')}
+        <div className="space-y-3 border-t border-[var(--evergreen)]/10 p-3">
+          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2">
+            <Label htmlFor="overlay-font" className="text-sm text-[var(--evergreen)]">
+              {t('annotations.fontLabel')}
+            </Label>
+            <OverlayFontPicker
+              id="overlay-font"
+              value={trailStyle.overlayFont}
+              onChange={(overlayFont) => {
+                setTrailStyle({ overlayFont });
+                trackEvent('settings_changed', { setting_name: 'overlay_font', setting_value: overlayFont });
+              }}
+            />
+          </div>
+          <p className="text-[11px] text-[var(--evergreen-60)]">
+            {t('annotations.typographyHint')} {t('annotations.typographyOpenSource')}
           </p>
-        )}
-      </div>
-
-      {/* ── Overlay typography ──────────────────────────────────── */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2">
-          <Label htmlFor="overlay-font" className="text-sm text-[var(--evergreen)]">
-            {t('annotations.fontLabel')}
-          </Label>
-          <OverlayFontPicker
-            id="overlay-font"
-            value={trailStyle.overlayFont}
-            onChange={(overlayFont) => {
-              setTrailStyle({ overlayFont });
-              trackEvent('settings_changed', { setting_name: 'overlay_font', setting_value: overlayFont });
-            }}
-          />
-        </div>
-        <details className="text-[11px] text-[var(--evergreen-60)]"><summary className="cursor-pointer">{t('annotations.typographyTitle')}</summary><p className="mt-1">{t('annotations.typographyHint')} {t('annotations.typographyOpenSource')}</p></details>
-      </div>
-
         </div>
       </details>
 
