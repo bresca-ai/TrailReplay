@@ -10,5 +10,6 @@ export const SEO_PAGES = [
   { path: '/cycling-route-animation', file: 'cycling-route-animation.html' },
   { path: '/running-route-animation', file: 'running-route-animation.html' },
   { path: '/cinematic-camera', file: 'cinematic-camera.html' },
+  { path: '/relive-alternative', file: 'relive-alternative.html' },
   { path: '/acknowledgments', file: 'acknowledgments.html' },
 ];

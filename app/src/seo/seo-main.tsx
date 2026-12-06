@@ -1,4 +1,4 @@
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import '../index.css';
 import { captureLeadAttribution, initAnalytics } from '@/utils/analytics';
 import { startWebVitalsTracking } from '@/utils/performance';
@@ -20,5 +20,11 @@ if (!isSeoLandingSlug(slug)) {
   void initAnalytics({ page_type: page.analyticsPageType, page_group: 'seo' });
   void captureLeadAttribution();
   void startWebVitalsTracking(page.analyticsPageType);
-  createRoot(document.getElementById('root')!).render(<SeoLandingPage page={page} />);
+  const rootElement = document.getElementById('root')!;
+  const element = <SeoLandingPage page={page} />;
+  if (rootElement.hasChildNodes()) {
+    hydrateRoot(rootElement, element);
+  } else {
+    createRoot(rootElement).render(element);
+  }
 }

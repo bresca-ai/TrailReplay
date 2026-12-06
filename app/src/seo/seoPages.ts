@@ -25,7 +25,8 @@ export type SeoLandingSlug =
   | 'gpx-animation'
   | 'cycling-route-animation'
   | 'running-route-animation'
-  | 'cinematic-camera';
+  | 'cinematic-camera'
+  | 'relive-alternative';
 
 interface SeoStep {
   title: string;
@@ -40,7 +41,7 @@ interface SeoFeature {
 
 export interface SeoLandingPageConfig {
   slug: SeoLandingSlug;
-  analyticsPageType: 'strava_to_video' | 'garmin_to_video' | 'gpx_animation' | 'cycling_route_animation' | 'running_route_animation' | 'cinematic_camera';
+  analyticsPageType: 'strava_to_video' | 'garmin_to_video' | 'gpx_animation' | 'cycling_route_animation' | 'running_route_animation' | 'cinematic_camera' | 'relive_alternative';
   eyebrow: string;
   title: string;
   description: string;
@@ -265,6 +266,42 @@ export const SEO_LANDING_PAGES: Record<SeoLandingSlug, SeoLandingPageConfig> = {
       { question: 'Can I make a marathon route animation?', answer: 'Yes. Import the race activity GPX, customize the replay, and export it as video.' },
       { question: 'Does it work for trail running and ultras?', answer: 'Yes. 3D terrain, elevation, journey segments, and photos are especially useful for longer trail events.' },
       { question: 'Can I create a vertical running video?', answer: 'Yes. Preview and record a 9:16 crop for Reels, Shorts, and TikTok.' },
+    ],
+  },
+  'relive-alternative': {
+    slug: 'relive-alternative',
+    analyticsPageType: 'relive_alternative',
+    eyebrow: 'Free Relive alternative',
+    title: 'A Free, Open-Source Relive Alternative in Your Browser',
+    description: 'Turn any GPX, KML, or FIT track into a 3D flyover video without a subscription, account, or mobile-only paywall — with full control over camera, terrain, stats, and aspect ratio.',
+    proof: 'Free, open source, and browser-based: no subscription required for HD exports, multi-day journeys, or custom camera angles.',
+    heroMedia: 'product-video',
+    stepsTitle: 'How to make a 3D route video without Relive',
+    stepsIntro: 'Drop any GPS file from Strava, Garmin, Coros, Suunto, or Wikiloc directly into TrailReplay and customize every detail before exporting.',
+    steps: [
+      { title: 'Bring any GPX, KML, or FIT file', body: 'Import single activities, combine multi-day journeys, or compare two routes side by side — all parsed locally in your browser.' },
+      { title: 'Pick terrain and map style', body: 'Switch between satellite, topographic, winter Sentinel imagery, street maps, 3D terrain relief, and slope or ski overlays.' },
+      { title: 'Direct the camera and story', body: 'Use automatic follow modes or set cinematic camera keyframes, then add photos, silent clips, aid-station notes, and live stats.' },
+      { title: 'Export in any format', body: 'Download MP4 or WebM videos in 16:9 landscape, 9:16 vertical, 4:5 portrait, or 1:1 square with no subscription lock.' },
+    ],
+    featuresTitle: 'Why athletes and creators switch from Relive to TrailReplay',
+    features: [
+      { icon: Sparkles, title: 'No subscription or account wall', body: 'TrailReplay is free and open source. Export HD videos, multi-day trips, and custom styles without paying a monthly fee.' },
+      { icon: Film, title: 'Cinematic camera keyframes', body: 'Instead of a single preset flyover, aim and keyframe your own camera shots so switchbacks and ridge lines look intentional.' },
+      { icon: Map, title: 'Richer basemaps and winter layers', body: 'Go beyond one default map with Esri Clarity, topo, historical Wayback imagery, 3D buildings, and ski or slope overlays.' },
+      { icon: FileVideo2, title: 'Built for desktop editing and social', body: 'Export clean 16:9 clips for YouTube and Premiere, or 9:16 and 4:5 reels with custom covers for Instagram and TikTok.' },
+    ],
+    detailTitle: 'TrailReplay vs. Relive: what changes in practice',
+    detailParagraphs: [
+      'Relive popularized quick mobile flyovers, but many runners, cyclists, hikers, and ski tourers hit paywalls as soon as they want HD exports, multi-day routes, custom music-free clips, or editing control over the camera and overlays.',
+      'TrailReplay takes a studio approach in the browser. Your GPX, KML, or FIT files are parsed locally on your device, and you control the basemap, 3D exaggeration, elevation profile, live stats, photo timing, and exact crop frame before recording.',
+      'Whether you want a fast Strava or Garmin recap or a polished race preview for a trail running event, you can save reusable .replay project files and re-export in multiple aspect ratios anytime.',
+    ],
+    faq: [
+      { question: 'Is TrailReplay completely free compared to Relive Club?', answer: 'Yes. TrailReplay is free and open source with no subscription tier locking HD resolution, multi-track journeys, or editing controls.' },
+      { question: 'Does TrailReplay work with Strava, Garmin, and Wikiloc?', answer: 'Yes. You can import exported GPX, KML, or FIT files from any GPS watch or platform, or use the optional Send to TrailReplay bookmark on Strava and Wikiloc.' },
+      { question: 'Can I combine a multi-day hike or bikepacking trip into one video?', answer: 'Yes. Import multiple tracks into a single journey, add overnight stops or place reveals, and export one continuous 3D route video.' },
+      { question: 'Do I need to install an app or create an account?', answer: 'No. TrailReplay runs directly in modern desktop and mobile browsers with no sign-up required.' },
     ],
   },
 };
