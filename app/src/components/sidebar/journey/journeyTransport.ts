@@ -2,7 +2,7 @@ import type { TransportMode } from '@/types';
 import { createElement } from 'react';
 import { is3DActivityIcon, renderActivityIcon, SVG_ACTIVITY_ICON_VALUES } from '@/utils/activityIcons';
 import { TRANSPORT_MARKERS } from '@/utils/journeyUtils';
-import { Car, Bus, Train, Plane, Bike, Ship, Footprints, Camera } from 'lucide-react';
+import { Car, Bus, Train, Plane, Bike, Ship, Footprints, Camera, CableCar } from 'lucide-react';
 
 export const TRANSPORT_MODES: { mode: TransportMode; icon: typeof Car; labelKey: string; color: string }[] = [
   { mode: 'car', icon: Car, labelKey: 'stats.transportLabels.car', color: '#3B82F6' },
@@ -12,6 +12,8 @@ export const TRANSPORT_MODES: { mode: TransportMode; icon: typeof Car; labelKey:
   { mode: 'bike', icon: Bike, labelKey: 'stats.transportLabels.bike', color: '#F59E0B' },
   { mode: 'walk', icon: Footprints, labelKey: 'stats.transportLabels.walk', color: '#EC4899' },
   { mode: 'camera', icon: Camera, labelKey: 'stats.transportLabels.camera', color: '#6366F1' },
+  { mode: 'ski-lift', icon: CableCar, labelKey: 'snowMarkers.ski-lift', color: '#6366F1' },
+  { mode: 'snowboard-lift', icon: CableCar, labelKey: 'snowMarkers.snowboard-lift', color: '#6366F1' },
   { mode: 'ferry', icon: Ship, labelKey: 'stats.transportLabels.ferry', color: '#6366F1' },
 ];
 

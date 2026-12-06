@@ -48,7 +48,7 @@ export interface GPXTrack {
   visible: boolean;
 }
 
-export type TransportMode = 'car' | 'bus' | 'train' | 'plane' | 'bike' | 'walk' | 'ferry' | 'camera';
+export type TransportMode = 'car' | 'bus' | 'train' | 'plane' | 'bike' | 'walk' | 'ferry' | 'ski-lift' | 'snowboard-lift' | 'camera';
 
 export interface TransportSegment {
   id: string;

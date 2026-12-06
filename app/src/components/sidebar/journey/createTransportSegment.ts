@@ -11,6 +11,8 @@ const TRANSPORT_SPEEDS: Record<TransportMode, number> = {
   bike: 15,
   walk: 4,
   ferry: 25,
+  'ski-lift': 12,
+  'snowboard-lift': 12,
   camera: 0,
 };
 

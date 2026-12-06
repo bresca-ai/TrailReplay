@@ -18,6 +18,7 @@ import {
   getSegmentAtProgress,
   getAllJourneyCoordinates,
   TRANSPORT_MARKERS,
+  resolveSnowMarker,
   type ComputedJourney,
   type JourneyDistanceProfile,
   type JourneyPoint,
@@ -461,11 +462,11 @@ export function useComputedJourney() {
     if (currentSegment?.segment.type === 'transport') {
       return TRANSPORT_MARKERS[currentSegment.segment.transportMode || 'car'] || '🚗';
     }
-    if (currentSegment?.segment.type === 'track' && currentSegment.segment.trackId) {
-      return tracks.find((track) => track.id === currentSegment.segment.trackId)?.activityIcon || DEFAULT_ACTIVITY_ICON;
-    }
-    return activeTrack?.activityIcon || DEFAULT_ACTIVITY_ICON;
-  }, [activeTrack, currentSegment, tracks]);
+    const track = currentSegment?.segment.trackId
+      ? tracks.find((entry) => entry.id === currentSegment.segment.trackId)
+      : activeTrack;
+    return resolveSnowMarker(track?.activityIcon || DEFAULT_ACTIVITY_ICON, track, currentPosition);
+  }, [activeTrack, currentSegment, currentPosition, tracks]);
 
   // Is currently in a transport segment?
   const isInTransport = currentSegment?.segment.type === 'transport';

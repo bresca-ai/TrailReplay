@@ -14,6 +14,8 @@ const TRANSPORT_SPEEDS: Record<string, number> = {
   bike: 15,
   walk: 4,
   ferry: 25,
+  'ski-lift': 12,
+  'snowboard-lift': 12,
 };
 
 // Transport mode icons
@@ -25,6 +27,8 @@ export const TRANSPORT_ICONS: Record<string, string> = {
   bike: '🚲',
   walk: '🚶',
   ferry: '⛴️',
+  'ski-lift': '🚠',
+  'snowboard-lift': '🚠',
 };
 
 // Moving map markers can use 3D models; text overlays still use emoji.
@@ -37,7 +41,29 @@ export const TRANSPORT_MARKERS: Record<string, string> = {
   train: '3d-train',
   plane: '3d-plane',
   ferry: '3d-sailboat',
+  'ski-lift': '3d-ski-lift',
+  'snowboard-lift': '3d-snowboard-lift',
 };
+
+/** Choose the matching snow marker from the local elevation trend. Flat or missing data keeps the selected variant. */
+export function resolveSnowMarker(icon: string, track: GPXTrack | undefined, point: GPXPoint | null): string {
+  const match = /^(3d-(?:skimo|split|alpine|free))-(up|down)$/.exec(icon);
+  if (!match || !track || !point || track.points.length < 2 || !Number.isFinite(point.distance)) return icon;
+  const points = track.points;
+  const atDistance = (distance: number) => {
+    let low = 0, high = points.length - 1;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (points[middle].distance < distance) low = middle + 1; else high = middle;
+    }
+    return points[low];
+  };
+  const before = atDistance(Math.max(0, point.distance - 30));
+  const after = atDistance(point.distance + 30);
+  const change = after.elevation - before.elevation;
+  if (!Number.isFinite(change) || Math.abs(change) < 1) return icon;
+  return `${match[1]}-${change > 0 ? 'up' : 'down'}`;
+}
 
 /**
  * Represents a point in the flattened journey coordinate array
