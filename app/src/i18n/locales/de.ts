@@ -457,6 +457,7 @@ export const de = {
     red: 'Rot',
     purple: 'Lila',
   },
+  snowMarkers: { 'ski': 'Alpinski', 'snowboard': 'Snowboard', 'skimo-up': 'Skimo bergauf', 'skimo-down': 'Skimo bergab', 'split-up': 'Splitboard bergauf', 'split-down': 'Splitboard bergab', 'alpine-up': 'Alpinist bergauf', 'alpine-down': 'Alpinist bergab', 'free-up': 'Freerider bergauf', 'free-down': 'Freerider bergab', 'ski-lift': 'Skifahrer im Sessellift', 'snowboard-lift': 'Snowboarder im Sessellift' },
   activities: {
     running: 'Läuft',
     runner: 'Läufer',
