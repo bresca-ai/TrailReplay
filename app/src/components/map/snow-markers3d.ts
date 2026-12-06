@@ -672,11 +672,14 @@ function makeAthlete() {
   renderer.setPixelRatio(1); renderer.setSize(256, 256, false);
   const scene = new THREE.Scene();
   const { root, pose } = makeAthlete(); scene.add(root);
-  const camera = new THREE.OrthographicCamera(-1.75, 1.75, 2.6, -0.9, 0.1, 100);
+  const lift = variant === 'ski-lift' || variant === 'snowboard-lift';
+  const camera = lift
+    ? new THREE.OrthographicCamera(-4.2, 4.2, 5.05, -3.35, 0.1, 100)
+    : new THREE.OrthographicCamera(-1.75, 1.75, 2.6, -0.9, 0.1, 100);
   let previewFramed = false;
   function render(timeMs, heading, mapBearing, pitch, color, preview = false) {
     if (preview && !previewFramed) {
-      const extent = 2.25;
+      const extent = lift ? 4.2 : 2.25;
       camera.left = -extent; camera.right = extent;
       camera.bottom = -extent + 0.45; camera.top = extent + 0.45;
       camera.updateProjectionMatrix();
