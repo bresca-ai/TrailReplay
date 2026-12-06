@@ -15,6 +15,18 @@ export type MarkerTransitionGroup = 'foot' | 'ride' | 'climb' | 'swim' | 'glide'
 
 /** Choreography group per 3D marker; models without an entry never transition. */
 export const MARKER_TRANSITION_GROUPS: Record<string, MarkerTransitionGroup> = {
+  '3d-ski': 'foot',
+  '3d-snowboard': 'foot',
+  '3d-skimo-up': 'foot',
+  '3d-skimo-down': 'foot',
+  '3d-split-up': 'foot',
+  '3d-split-down': 'foot',
+  '3d-alpine-up': 'foot',
+  '3d-alpine-down': 'foot',
+  '3d-free-up': 'foot',
+  '3d-free-down': 'foot',
+  '3d-ski-lift': 'foot',
+  '3d-snowboard-lift': 'foot',
   '3d-runner': 'foot', '3d-road-runner': 'foot', '3d-trail-runner': 'foot', '3d-hiker': 'foot',
   '3d-road-bike': 'ride', '3d-gravel-bike': 'ride', '3d-mountain-bike': 'ride',
   '3d-motorbike': 'ride', '3d-race-motorbike': 'ride', '3d-motocross': 'ride',
