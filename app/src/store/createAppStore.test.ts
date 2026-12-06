@@ -267,6 +267,25 @@ describe('createAppStore', () => {
     expect(state.settings.trailStyle.markerColor).toBe('#111111');
   });
 
+  it('keeps marker color synced with the active track across color edits, switches, and removals regardless of hex case', () => {
+    const useStore = createAppStore();
+    const first = createTrack({ id: 'track-1', color: '#55C19D' });
+    const second = createTrack({ id: 'track-2', color: '#F1C75B' });
+
+    useStore.getState().addTrack(first);
+    useStore.getState().addTrack(second);
+    useStore.getState().setTrailStyle({ markerColor: '#55c19d' });
+
+    useStore.getState().updateTrackColor(first.id, '#3B82F6');
+    expect(useStore.getState().settings.trailStyle.markerColor).toBe('#3B82F6');
+
+    useStore.getState().setActiveTrack(second.id);
+    expect(useStore.getState().settings.trailStyle.markerColor).toBe('#F1C75B');
+
+    useStore.getState().removeTrack(second.id);
+    expect(useStore.getState().settings.trailStyle.markerColor).toBe('#3B82F6');
+  });
+
   it('updates the active icon when the active track icon changes', () => {
     const useStore = createAppStore();
     const track = createTrack();
