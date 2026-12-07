@@ -13,7 +13,6 @@ import { getAerialFollowBearing, resolveReplayCameraMode } from '@/utils/replayC
 import { effectiveTerrainExaggeration } from '@/utils/terrainExaggeration';
 import { useSuggestedFollowBehindDistance } from '@/components/map/hooks/useSuggestedFollowBehindDistance';
 import { MapElevationProfile } from './MapElevationProfile';
-import { MapBuildingAttribution } from './MapBuildingAttribution';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import { ComparisonLeaderboard } from './ComparisonLeaderboard';
 import { LocationChapterLabel } from './LocationChapterLabel';
@@ -643,7 +642,6 @@ export function TrailMap(_props: TrailMapProps) {
       data-aerial-trailing-bearing={import.meta.env.DEV && cameraPathCoordinates.length > 1 ? trailingFlightBearing(cameraPathCoordinates, playback.progress).toFixed(1) : undefined}
       data-aerial-planned-bearing={import.meta.env.DEV && matchingTerrainPlan?.plan ? terrainPlanBearing(matchingTerrainPlan.plan, playback.progress).toFixed(1) : undefined}>
       <div ref={mapContainer} className="w-full h-full" style={{ backgroundColor: DEFAULT_SKY_COLOR }} />
-      {(settings.show3DBuildings || (settings.mapStyle === 'sentinel-winter' && settings.winterImageryDate)) && <MapBuildingAttribution key={`${!!settings.show3DBuildings}:${settings.mapStyle === 'sentinel-winter' ? settings.winterImageryDate : ''}`} includeBuildings={!!settings.show3DBuildings} winterDate={settings.mapStyle === 'sentinel-winter' ? settings.winterImageryDate : null} />}
       {settings.mapStyle === 'sentinel-winter' && winterStatus !== 'ready' && !isExporting && <div role="status" className="absolute bottom-6 left-2 z-10 rounded bg-black/75 px-2 py-1 text-[10px] text-white">{t(winterStatus === 'loading' ? 'settings.winterLoading' : 'settings.winterUnavailable')}</div>}
       {showCartoLabels(settings) && <div className="absolute bottom-1 right-1 z-10 rounded bg-black/75 px-1 text-[10px] text-white">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · © <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a></div>}
 

@@ -1,8 +1,7 @@
 import { resolveSharedRouteMoments } from '@/utils/sharedRouteMoments';
 import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
-import { MenuFeedback } from '@/components/sidebar/MenuFeedback';
-import { MENU_DESIGN_KEY, MenuDesignContext, savedMenuDesign, type MenuDesign } from '@/components/sidebar/menuDesign';
+import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
@@ -95,7 +94,7 @@ interface StatsResizeGuide {
 
 function App() {
   const editHistory = useEditHistory();
-  const [menuDesign, setMenuDesign] = useState<MenuDesign>(savedMenuDesign);
+  const menuDesign: MenuDesign = 'new';
   const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -136,13 +135,6 @@ function App() {
   const tracks = useAppStore((state) => state.tracks);
   const showSidebar = useAppStore((state) => state.isSidebarOpen);
   const setShowSidebar = useAppStore((state) => state.setSidebarOpen);
-  const switchMenu = (design: MenuDesign) => {
-    if (useAppStore.getState().isExporting || design === menuDesign) return;
-    if (design === 'previous' && useAppStore.getState().activePanel === 'camera') useAppStore.getState().setActivePanel('settings');
-    setShowSidebar(true);
-    setMenuDesign(design);
-    try { localStorage.setItem(MENU_DESIGN_KEY, design); } catch { /* keep this session's choice */ }
-  };
   const exploreMode = useAppStore((state) => state.exploreMode);
   const setExploreMode = useAppStore((state) => state.setExploreMode);
   const animationPhase = useAppStore((state) => state.animationPhase);
@@ -644,8 +636,6 @@ function App() {
           onToggleSidebar={() => setShowSidebar(!showSidebar)}
           history={editHistory}
           menuDesign={menuDesign}
-          onSwitchMenu={() => switchMenu(menuDesign === 'new' ? 'previous' : 'new')}
-          menuSwitchDisabled={isExporting}
         />
         
         {/* Main Content */}
@@ -673,7 +663,6 @@ function App() {
                   exportFrame={activeExportCropMetrics}
                 />
               </Suspense>
-              <MenuFeedback design={menuDesign} onSwitch={switchMenu} />
 
 
               {localizedScreenAnnotation && <ScreenAnnotation exportPixelRatio={isExporting ? exportResolution.width / Math.max(1, annotationFrame?.frameWidth ?? annotationContainerSize.width) : undefined} annotation={localizedScreenAnnotation} font={settings.trailStyle.overlayFont} size={Math.max(0.5, Math.min(2, settings.annotationTextScale ?? settings.annotationScale ?? 1))} maxWidth={annotationWidth} maxHeight={Math.max(40, (annotationFrame?.frameHeight ?? annotationContainerSize.height) - annotationBottom - 24)} style={{ right: (annotationFrame?.right ?? 0) + 20, bottom: (annotationFrame?.bottom ?? 0) + annotationBottom }} />}

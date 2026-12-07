@@ -4,6 +4,7 @@ import { Github, Instagram } from '@/components/icons/brandIcons';
 import { X, MessageSquare, Heart, ExternalLink, Shield, FileText, BookOpen, Download, Sparkles, Building2, History } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
+import { useAppStore } from '@/store/useAppStore';
 
 interface InfoPanelProps {
   onClose: () => void;
@@ -11,6 +12,7 @@ interface InfoPanelProps {
 
 export function InfoPanel({ onClose }: InfoPanelProps) {
   const { t, language } = useI18n();
+  const winterDate = useAppStore(state => state.settings.mapStyle === 'sentinel-winter' ? state.settings.winterImageryDate : null);
   return (
     <div className="h-full bg-[var(--canvas)] border-l-2 border-[var(--evergreen)] flex flex-col">
       {/* Header */}
@@ -86,6 +88,12 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
             {t('info.mapSources')}
           </h3>
           <div className="space-y-3 text-xs text-[var(--evergreen-60)]">
+            {winterDate && <div>Contains modified Copernicus Sentinel data {winterDate.slice(0, 4)} · {winterDate}</div>}
+            <div>
+              <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--trail-orange)]">OpenFreeMap</a>
+              {' · © '}<a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--trail-orange)]">OpenMapTiles</a>
+              {' · © '}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline hover:text-[var(--trail-orange)]">OpenStreetMap contributors</a>
+            </div>
             <div>
               <a href="https://www.esri.com/en-us/arcgis/products/arcgis-online" target="_blank" rel="noopener noreferrer"
                 className="font-medium text-[var(--evergreen)] hover:text-[var(--trail-orange)] underline">
