@@ -482,52 +482,51 @@ export function AnnotationsPanel() {
                 <span className="text-xs text-[var(--evergreen-60)] tabular-nums">{trailStyle.markerSize.toFixed(1)}x</span>
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs text-[var(--evergreen)]">{t('annotations.markerColor')}</Label>
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label={t('annotations.markerColorMatchingTrack')}
-                    aria-pressed={markerMatchesTrackColor}
-                    onClick={() => setTrailStyle({ markerColor: markerTrackColor })}
-                    title={t('annotations.markerColorMatchingTrack')}
-                    className={`h-[18px] w-[18px] shrink-0 rounded-full border-2 transition-all ${
-                      markerMatchesTrackColor
-                        ? 'border-[var(--evergreen)] scale-110'
-                        : 'border-transparent hover:scale-105'
-                    }`}
-                    style={{ backgroundColor: routeSwatchColor }}
-                  />
-                  <input
-                    type="color"
-                    value={currentIconColor}
-                    aria-label={t('annotations.markerColor')}
-                    onChange={(e) => setTrailStyle({ markerColor: e.target.value })}
-                    className="h-7 w-7 rounded cursor-pointer border border-[var(--evergreen)]/20 shrink-0"
-                  />
-                  <div className="flex min-w-0 flex-wrap gap-x-0.5 gap-y-1">
-                    {COLOR_PRESETS.map(({ color: preset, labelKey }) => {
-                      const isSelected = !markerMatchesTrackColor
-                        && trailStyle.markerColor.toLowerCase() === preset.toLowerCase();
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          aria-label={t(labelKey)}
-                          aria-pressed={isSelected}
-                          onClick={() => setTrailStyle({ markerColor: preset })}
-                          title={t(labelKey)}
-                          className={`w-[18px] h-[18px] rounded-full border-2 transition-all ${
-                            isSelected
-                              ? 'border-[var(--evergreen)] scale-110'
-                              : 'border-transparent hover:scale-105'
-                          }`}
-                          style={{ backgroundColor: preset }}
-                        />
-                      );
-                    })}
-                  </div>
+              <div role="group" aria-label={t('annotations.markerColor')} className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label={t('annotations.markerColorMatchingTrack')}
+                  aria-pressed={markerMatchesTrackColor}
+                  onClick={() => setTrailStyle({ markerColor: markerTrackColor })}
+                  title={t('annotations.markerColorMatchingTrack')}
+                  className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-all ${
+                    markerMatchesTrackColor
+                      ? 'border-[var(--evergreen)] scale-110'
+                      : 'border-transparent hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: routeSwatchColor }}
+                >
+                  <Route aria-hidden="true" className="size-3 text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.8)]" />
+                </button>
+                <div className="flex min-w-0 items-center gap-0.5">
+                  {COLOR_PRESETS.map(({ color: preset, labelKey }) => {
+                    const isSelected = !markerMatchesTrackColor
+                      && trailStyle.markerColor.toLowerCase() === preset.toLowerCase();
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-label={t(labelKey)}
+                        aria-pressed={isSelected}
+                        onClick={() => setTrailStyle({ markerColor: preset })}
+                        title={t(labelKey)}
+                        className={`w-[18px] h-[18px] shrink-0 rounded-full border-2 transition-all ${
+                          isSelected
+                            ? 'border-[var(--evergreen)] scale-110'
+                            : 'border-transparent hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: preset }}
+                      />
+                    );
+                  })}
                 </div>
+                <input
+                  type="color"
+                  value={currentIconColor}
+                  aria-label={t('annotations.markerColor')}
+                  onChange={(e) => setTrailStyle({ markerColor: e.target.value })}
+                  className="h-7 w-7 shrink-0 cursor-pointer rounded border border-[var(--evergreen)]/20"
+                />
               </div>
 
               {trailStyle.markerType === 'icon' && (
