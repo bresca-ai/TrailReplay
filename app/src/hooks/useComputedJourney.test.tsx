@@ -57,6 +57,21 @@ describe('useComputedJourney', () => {
     },
   );
 
+  it('applies scheduled skier and chairlift marker changes while scrubbing', () => {
+    const skiTrack = { ...track(), activityIcon: '3d-ski' };
+    useAppStore.getState().addTrack(skiTrack);
+    useAppStore.getState().addIconChange({ id: 'lift', progress: 0.3, icon: '3d-ski-lift' });
+    useAppStore.getState().addIconChange({ id: 'ski', progress: 0.7, icon: '3d-ski' });
+    const { result } = renderHook(() => useComputedJourney());
+    expect(result.current.currentIcon).toBe('3d-ski');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.5 }));
+    expect(result.current.currentIcon).toBe('3d-ski-lift');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.8 }));
+    expect(result.current.currentIcon).toBe('3d-ski');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.1 }));
+    expect(result.current.currentIcon).toBe('3d-ski');
+  });
+
   it('honours a seven-second transport between one-minute routes in uniform mode', () => {
     const first = track();
     const second = { ...track(), id: 'second', points: track().points.map(point => ({ ...point, lon: point.lon + 0.011 })) };

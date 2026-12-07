@@ -198,6 +198,7 @@ function getCachedCameraPath(
 export function useComputedJourney() {
   const tracks = useAppStore((state) => state.tracks);
   const journeySegments = useAppStore((state) => state.journeySegments);
+  const iconChanges = useAppStore((state) => state.iconChanges);
   const activeTrackId = useAppStore((state) => state.activeTrackId);
   const storedPlayback = useAppStore((state) => state.playback);
   const comparisonMode = useAppStore((state) => state.comparisonMode);
@@ -465,8 +466,10 @@ export function useComputedJourney() {
     const track = currentSegment?.segment.trackId
       ? tracks.find((entry) => entry.id === currentSegment.segment.trackId)
       : activeTrack;
-    return resolveSnowMarker(track?.activityIcon || DEFAULT_ACTIVITY_ICON, track, currentPosition);
-  }, [activeTrack, currentSegment, currentPosition, tracks]);
+    const change = iconChanges.reduce<typeof iconChanges[number] | null>((latest, item) =>
+      item.progress <= playback.progress && (!latest || item.progress >= latest.progress) ? item : latest, null);
+    return resolveSnowMarker(change?.icon || track?.activityIcon || DEFAULT_ACTIVITY_ICON, track, currentPosition);
+  }, [activeTrack, currentSegment, currentPosition, iconChanges, playback.progress, tracks]);
 
   // Is currently in a transport segment?
   const isInTransport = currentSegment?.segment.type === 'transport';
