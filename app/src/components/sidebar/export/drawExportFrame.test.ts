@@ -80,7 +80,7 @@ describe('opaque sky in replay exports', () => {
     expect(fills[1]).toBeLessThan(maps[1]);
   });
 
-  it('fills transparent horizon gaps with the enhanced sky horizon color', () => {
+  it('uses the same clear background with enhanced terrain enabled', () => {
     const original = useAppStore.getState().settings;
     try {
       useAppStore.getState().setSettings({ show3DTerrain: true, enhancedTerrain: true });

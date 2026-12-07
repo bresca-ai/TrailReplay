@@ -13,13 +13,7 @@ export const DEFAULT_MAP_SKY = {
   'atmosphere-blend': 0,
 } satisfies SkySpecification;
 
-/** Optional softer sky used by the mobile cinematic terrain presentation. */
-export const ENHANCED_TERRAIN_SKY = {
-  'sky-color': '#3F7FC0',
-  'horizon-color': '#D3E4F1',
-  'fog-color': '#DCE7EE',
-  'sky-horizon-blend': 0.62,
-  'horizon-fog-blend': 0.72,
-  'fog-ground-blend': 0.78,
-  'atmosphere-blend': 0,
-} satisfies SkySpecification;
+// Keep enhanced relief independent of atmospheric fog. A single clear sky
+// colour also matches the map container and export canvas behind transparent
+// horizon pixels, so preview and exported frames use the same background.
+export const ENHANCED_TERRAIN_SKY = { ...DEFAULT_MAP_SKY } satisfies SkySpecification;

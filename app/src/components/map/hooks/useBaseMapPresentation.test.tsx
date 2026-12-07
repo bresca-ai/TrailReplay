@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Map } from 'maplibre-gl';
 import { createDefaultSettings } from '@/store/defaults';
+import { DEFAULT_MAP_SKY } from '@/components/map/mapSky';
 import { useBaseMapPresentation } from './useBaseMapPresentation';
 
 describe('terrain presentation', () => {
@@ -32,6 +33,15 @@ describe('terrain presentation', () => {
     expect(visibility).toHaveBeenLastCalledWith('terrain-relief', 'visibility', 'visible');
     rerender({ value: { ...settings, enhancedTerrain: true, show3DTerrain: false } });
     expect(visibility).toHaveBeenLastCalledWith('terrain-relief', 'visibility', 'none');
+  });
+
+  it('uses the same clear sky without terrain fog for enhanced relief', () => {
+    const setSky = vi.fn();
+    const map = { getLayer: () => null, getSource: () => null, setTerrain: vi.fn(), setSky } as unknown as Map;
+    const settings = { ...createDefaultSettings(), show3DTerrain: true, enhancedTerrain: true };
+    renderHook(() => useBaseMapPresentation({ currentTrackColor: null, isMapLoaded: true, mapRef: { current: map }, settings, trailStyle: settings.trailStyle }));
+    expect(setSky).toHaveBeenLastCalledWith(DEFAULT_MAP_SKY);
+    expect(DEFAULT_MAP_SKY['fog-ground-blend']).toBe(1);
   });
 
   it('uses the satellite fallback at distant zooms and fades in winter imagery when supported', () => {
