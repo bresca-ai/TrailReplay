@@ -57,8 +57,15 @@ describe('useComputedJourney', () => {
     },
   );
 
+  it('automatically selects the chairlift on an uphill alpine ski track', () => {
+    useAppStore.getState().addTrack({ ...track(), activityIcon: '3d-ski' });
+    useAppStore.getState().setPlayback({ progress: 0.5 });
+    const { result } = renderHook(() => useComputedJourney());
+    expect(result.current.currentIcon).toBe('3d-ski-lift');
+  });
+
   it('applies scheduled skier and chairlift marker changes while scrubbing', () => {
-    const skiTrack = { ...track(), activityIcon: '3d-ski' };
+    const skiTrack = { ...track(), activityIcon: '3d-ski', points: track().points.map((point, index) => ({ ...point, elevation: 120 - index * 20 })) };
     useAppStore.getState().addTrack(skiTrack);
     useAppStore.getState().addIconChange({ id: 'lift', progress: 0.3, icon: '3d-ski-lift' });
     useAppStore.getState().addIconChange({ id: 'ski', progress: 0.7, icon: '3d-ski' });

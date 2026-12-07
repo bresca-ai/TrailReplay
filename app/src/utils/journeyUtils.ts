@@ -48,7 +48,7 @@ export const TRANSPORT_MARKERS: Record<string, string> = {
 /** Choose the matching snow marker from the local elevation trend. Flat or missing data keeps the selected variant. */
 export function resolveSnowMarker(icon: string, track: GPXTrack | undefined, point: GPXPoint | null): string {
   const match = /^(3d-(?:skimo|split|alpine|free))-(up|down)$/.exec(icon);
-  if (!match || !track || !point || track.points.length < 2 || !Number.isFinite(point.distance)) return icon;
+  if ((!match && icon !== '3d-ski') || !track || !point || track.points.length < 2 || !Number.isFinite(point.distance)) return icon;
   const points = track.points;
   const atDistance = (distance: number) => {
     let low = 0, high = points.length - 1;
@@ -56,13 +56,19 @@ export function resolveSnowMarker(icon: string, track: GPXTrack | undefined, poi
       const middle = Math.floor((low + high) / 2);
       if (points[middle].distance < distance) low = middle + 1; else high = middle;
     }
-    return points[low];
+    const upper = points[low];
+    const lower = points[Math.max(0, low - 1)];
+    const span = upper.distance - lower.distance;
+    if (span <= 0) return upper.elevation;
+    const fraction = Math.max(0, Math.min(1, (distance - lower.distance) / span));
+    return lower.elevation + (upper.elevation - lower.elevation) * fraction;
   };
   const before = atDistance(Math.max(0, point.distance - 30));
   const after = atDistance(point.distance + 30);
-  const change = after.elevation - before.elevation;
+  const change = after - before;
   if (!Number.isFinite(change) || Math.abs(change) < 1) return icon;
-  return `${match[1]}-${change > 0 ? 'up' : 'down'}`;
+  if (icon === '3d-ski') return change > 0 ? '3d-ski-lift' : '3d-ski';
+  return `${match![1]}-${change > 0 ? 'up' : 'down'}`;
 }
 
 /**
