@@ -19,6 +19,17 @@ describe('snow marker selection', () => {
     expect(resolveSnowMarker(icon, { points: points([10, 10, 10]) } as GPXTrack, uphill[1])).toBe(icon);
     expect(resolveSnowMarker(icon, undefined, null)).toBe(icon);
   });
+  it.each([['3d-ski', '3d-ski-lift'], ['3d-snowboard', '3d-snowboard-lift'], ['3d-skimo-down', '3d-skimo-up'], ['3d-split-down', '3d-split-up'], ['3d-alpine-down', '3d-alpine-up'], ['3d-free-down', '3d-free-up']])(
+    'ignores small uphill bumps for %s but switches for a real climb', (icon, uphillIcon) => {
+      const route = points([120, 110, 100, 105, 99, 90, 100, 110, 100, 90]);
+      const track = { points: route } as GPXTrack;
+      expect(resolveSnowMarker(icon, track, route[3])).toBe(icon);
+      expect(resolveSnowMarker(icon, track, route[6])).toBe(uphillIcon);
+      expect(resolveSnowMarker(icon, track, route[9])).toBe(icon);
+      // Seeking backwards must produce the same result.
+      expect(resolveSnowMarker(icon, track, route[3])).toBe(icon);
+    },
+  );
   it('keeps the selection for flat or missing elevation and maps both lift modes', () => {
     const flat = points([10, 10, 10]);
     expect(resolveSnowMarker('3d-skimo-up', { points: flat } as GPXTrack, flat[1])).toBe('3d-skimo-up');
