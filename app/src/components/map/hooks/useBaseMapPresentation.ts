@@ -10,6 +10,7 @@ import { effectiveTerrainExaggeration } from '@/utils/terrainExaggeration';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import {
   BASEMAP_FALLBACK_MAX_ZOOM,
+  WINTER_IMAGERY_MIN_ZOOM,
 } from '@/components/map/mapStyle';
 
 interface UseBaseMapPresentationOptions {
@@ -146,9 +147,12 @@ export function useBaseMapPresentation({
     const api = import.meta.env.DEV ? 'https://trailreplay.com' : '';
     map.addSource('sentinel-winter', {
       type: 'raster', tiles: [`${api}/api/sentinel?date=${date}&z={z}&x={x}&y={y}&v=2`],
-      tileSize: 256, maxzoom: 16, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}`,
+      tileSize: 256, minzoom: WINTER_IMAGERY_MIN_ZOOM, maxzoom: 16, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}`,
     });
-    map.addLayer({ id: 'sentinel-winter', type: 'raster', source: 'sentinel-winter', paint: { 'raster-fade-duration': 0 } }, 'buildings-3d');
+    map.addLayer({
+      id: 'sentinel-winter', type: 'raster', source: 'sentinel-winter', minzoom: WINTER_IMAGERY_MIN_ZOOM,
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 1, 1] },
+    }, 'buildings-3d');
   }, [isMapLoaded, mapRef, settings.mapStyle, settings.winterImageryDate]);
 
   // Declared after the wayback effect so it also paints the layers that effect

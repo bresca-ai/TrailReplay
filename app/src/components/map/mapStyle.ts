@@ -7,6 +7,8 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 // A coarse, low-zoom parent layer covers the distant horizon with a small
 // number of requests, while the full-resolution layer fills in above it.
 export const BASEMAP_FALLBACK_MAX_ZOOM = 8;
+// Sentinel's WMS rejects very coarse requests with an image containing an error.
+export const WINTER_IMAGERY_MIN_ZOOM = 7;
 
 export const BASEMAP_PRESENTATIONS: Record<string, {
   fallbackLayerId: string;

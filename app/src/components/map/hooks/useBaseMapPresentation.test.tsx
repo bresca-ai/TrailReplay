@@ -34,4 +34,13 @@ describe('terrain presentation', () => {
     expect(visibility).toHaveBeenLastCalledWith('terrain-relief', 'visibility', 'none');
   });
 
+  it('uses the satellite fallback at distant zooms and fades in winter imagery when supported', () => {
+    const addSource = vi.fn(), addLayer = vi.fn();
+    const map = { getLayer: () => null, getSource: (id: string) => id === 'terrain-dem' ? {} : null, setTerrain: vi.fn(), addSource, addLayer } as unknown as Map;
+    const settings = { ...createDefaultSettings(), mapStyle: 'sentinel-winter' as const, winterImageryDate: '2026-04-14' };
+    renderHook(() => useBaseMapPresentation({ currentTrackColor: null, isMapLoaded: true, mapRef: { current: map }, settings, trailStyle: settings.trailStyle }));
+    expect(addSource).toHaveBeenCalledWith('sentinel-winter', expect.objectContaining({ minzoom: 7 }));
+    expect(addLayer).toHaveBeenCalledWith(expect.objectContaining({ minzoom: 7, paint: expect.objectContaining({ 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 8, 1] }) }), 'buildings-3d');
+  });
+
 });
