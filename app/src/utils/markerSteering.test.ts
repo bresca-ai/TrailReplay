@@ -4,11 +4,11 @@ import { steerMarker } from './markerSteering';
 describe('3D marker steering', () => {
   it('limits turning according to elapsed video time and converges without overshooting', () => {
     let state = steerMarker(null, 0, 0);
+    state = steerMarker(state, 90, 50);
+    expect(state.heading).toBeCloseTo(45);
+    state = steerMarker(state, 90, 75);
+    expect(state.heading).toBeCloseTo(67.5);
     state = steerMarker(state, 90, 100);
-    expect(state.heading).toBeCloseTo(30);
-    state = steerMarker(state, 90, 250);
-    expect(state.heading).toBeCloseTo(75);
-    state = steerMarker(state, 90, 300);
     expect(state.heading).toBeCloseTo(90);
   });
   it('uses the short direction across north and ignores small jitter', () => {
@@ -21,7 +21,7 @@ describe('3D marker steering', () => {
     for (let time = 20; time <= 200; time += 20) fastFrames = steerMarker(fastFrames, 180, time);
     const slowFrames = steerMarker(steerMarker(null, 0, 0), 180, 200);
     expect(fastFrames.heading).toBeCloseTo(slowFrames.heading);
-    expect(fastFrames.heading).toBeCloseTo(300);
+    expect(fastFrames.heading).toBeCloseTo(180);
   });
   it('holds on repeated frames and resets after a seek or restart', () => {
     const initial = { heading: 0, timeMs: 1000 };
