@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store/useAppStore';
-import { drawBuildingsAttribution, drawCartoAttribution, drawWinterAttribution } from './mapAttribution';
+import { drawBuildingsAttribution, drawCartoAttribution } from './mapAttribution';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import type { SocialShareAspectRatio, SocialSharePhotoSlot, SocialShareSettings } from '@/types';
 import { getCropRegion } from '@/utils/crop';
@@ -553,7 +553,6 @@ function drawMapFirst(ctx: CanvasRenderingContext2D, w: number, h: number, input
     }
   }
   drawCustomStats(ctx, w, h, input);
-  if (mapCanvas && useAppStore.getState().settings.mapStyle === 'sentinel-winter' && useAppStore.getState().settings.winterImageryDate) drawWinterAttribution(ctx, w, useAppStore.getState().settings.winterImageryDate!);
   if (mapCanvas && useAppStore.getState().settings.show3DBuildings) drawBuildingsAttribution(ctx, w, h);
   if (mapCanvas && showCartoLabels(useAppStore.getState().settings)) drawCartoAttribution(ctx, w, h);
 }
@@ -735,7 +734,6 @@ function drawSplit(ctx: CanvasRenderingContext2D, w: number, h: number, input: R
   }
   drawCustomStats(ctx, w, h, input);
   drawBrandMark(ctx, w, h, input);
-  if (mapCanvas && useAppStore.getState().settings.mapStyle === 'sentinel-winter' && useAppStore.getState().settings.winterImageryDate) drawWinterAttribution(ctx, w, useAppStore.getState().settings.winterImageryDate!);
   if (mapCanvas && useAppStore.getState().settings.show3DBuildings) drawBuildingsAttribution(ctx, w, h);
   if (mapCanvas && showCartoLabels(useAppStore.getState().settings)) drawCartoAttribution(ctx, w, h);
 }

@@ -28,19 +28,3 @@ export function drawCartoAttribution(ctx: CanvasRenderingContext2D, width: numbe
   ctx.fillText(text, width - padding, height - padding);
   ctx.restore();
 }
-
-/** Sentinel attribution must be burned into exports, where DOM credits are absent. */
-export function drawWinterAttribution(ctx: CanvasRenderingContext2D, width: number, date: string) {
-  const size = Math.max(12, Math.round(width * 0.012));
-  const text = `Contains modified Copernicus Sentinel data ${date.slice(0, 4)} · ${date}`;
-  const padding = size * 0.35;
-  ctx.save();
-  ctx.font = `${size}px sans-serif`;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(width - ctx.measureText(text).width - padding * 2, 0, ctx.measureText(text).width + padding * 2, size + padding * 2);
-  ctx.fillStyle = '#fff';
-  ctx.fillText(text, width - padding, padding);
-  ctx.restore();
-}
