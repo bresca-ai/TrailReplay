@@ -77,7 +77,7 @@ it('lets the user unset a custom marker color so it matches the track color agai
   useAppStore.getState().setTrailStyle({ showMarker: true, markerColor: '#FFFFFF' });
 
   render(<AnnotationsPanel />);
-  const resetButton = screen.getByRole('button', { name: /use route color/i });
+  const resetButton = screen.getByRole('button', { name: /^route color$/i });
   expect(resetButton).toHaveAttribute('aria-pressed', 'false');
 
   fireEvent.click(resetButton);

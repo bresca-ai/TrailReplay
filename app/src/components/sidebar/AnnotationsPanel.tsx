@@ -483,29 +483,21 @@ export function AnnotationsPanel() {
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs text-[var(--evergreen)]">{t('annotations.markerColor')}</Label>
+                <Label className="text-xs text-[var(--evergreen)]">{t('annotations.markerColor')}</Label>
+                <div className="flex min-w-0 items-center gap-1.5">
                   <button
                     type="button"
+                    aria-label={t('annotations.markerColorMatchingTrack')}
                     aria-pressed={markerMatchesTrackColor}
                     onClick={() => setTrailStyle({ markerColor: markerTrackColor })}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                    title={t('annotations.markerColorMatchingTrack')}
+                    className={`h-[18px] w-[18px] shrink-0 rounded-full border-2 transition-all ${
                       markerMatchesTrackColor
-                        ? 'border-[var(--evergreen)] bg-[var(--evergreen)] text-[var(--canvas)]'
-                        : 'border-[var(--evergreen)]/25 bg-white/60 text-[var(--evergreen)] hover:border-[var(--trail-orange)] hover:text-[var(--trail-orange)]'
+                        ? 'border-[var(--evergreen)] scale-110'
+                        : 'border-transparent hover:scale-105'
                     }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/70"
-                      style={{ backgroundColor: routeSwatchColor }}
-                    />
-                    {markerMatchesTrackColor
-                      ? t('annotations.markerColorMatchingTrack')
-                      : t('annotations.markerColorUseTrack')}
-                  </button>
-                </div>
-                <div className="flex min-w-0 items-center gap-1.5">
+                    style={{ backgroundColor: routeSwatchColor }}
+                  />
                   <input
                     type="color"
                     value={currentIconColor}
