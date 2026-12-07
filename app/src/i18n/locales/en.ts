@@ -183,7 +183,10 @@ export const en = {
       mono: 'Black & white',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Enhanced terrain shading',
+    winterLoading: 'Finding winter imagery…',
+    winterUnavailable: 'Winter imagery unavailable for this route; showing satellite.',
+    mapStyles: { winter: 'Winter satellite',
       satellite: 'Satellite',
       topo: 'Topographic',
       street: 'Streets',

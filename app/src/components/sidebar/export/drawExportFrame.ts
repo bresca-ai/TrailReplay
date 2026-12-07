@@ -1,5 +1,5 @@
 import { customAnimationByKey } from '@/utils/customMarker';
-import { drawBuildingsAttribution, drawCartoAttribution } from './mapAttribution';
+import { drawBuildingsAttribution, drawCartoAttribution, drawWinterAttribution } from './mapAttribution';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import { getVideoLogoBox, VIDEO_LOGO_OPACITY } from './videoExportBrand';
 import type { RefObject } from 'react';
@@ -457,6 +457,7 @@ export function drawExportFrame({
       context.restore();
     }
 
+    if (currentState.settings.mapStyle === 'sentinel-winter' && currentState.settings.winterImageryDate) drawWinterAttribution(context, recordW, currentState.settings.winterImageryDate);
     if (currentState.settings.show3DBuildings) drawBuildingsAttribution(context, recordW, recordH);
     if (showCartoLabels(currentState.settings)) drawCartoAttribution(context, recordW, recordH);
 

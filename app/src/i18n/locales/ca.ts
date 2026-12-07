@@ -172,7 +172,10 @@ export const ca = {
       mono: 'Blanc i negre',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Ombrejat millorat del terreny',
+    winterLoading: 'Cercant imatges hivernals…',
+    winterUnavailable: 'No hi ha imatges hivernals disponibles per a aquesta ruta; es mostra el satèl·lit.',
+    mapStyles: { winter: 'Satèl·lit hivernal',
       satellite: 'Satèl·lit',
       topo: 'Topogràfic',
       street: 'Carrers',

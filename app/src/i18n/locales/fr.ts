@@ -172,7 +172,10 @@ export const fr = {
       mono: 'Noir et blanc',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Ombrage du terrain amélioré',
+    winterLoading: 'Recherche des images hivernales…',
+    winterUnavailable: 'Images hivernales indisponibles pour cet itinéraire ; affichage satellite.',
+    mapStyles: { winter: 'Satellite hivernal',
       satellite: 'Satellite',
       topo: 'Topographique',
       street: 'Rues',

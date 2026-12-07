@@ -34,6 +34,7 @@ const MAP_STYLES: { id: MapStyle; nameKey: string }[] = [
   { id: 'street', nameKey: 'settings.mapStyles.street' },
   { id: 'esri-clarity', nameKey: 'settings.mapStyles.esri' },
   { id: 'wayback', nameKey: 'settings.mapStyles.wayback' },
+  { id: 'sentinel-winter', nameKey: 'settings.mapStyles.winter' },
   ...(import.meta.env.VITE_MAPBOX_TOKEN
     ? [{ id: 'mapbox-streets' as MapStyle, nameKey: 'settings.mapStyles.mapboxStreets' }]
     : []),
@@ -358,7 +359,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
               return <button key={style.id} type="button" onClick={() => selectMapStyle(style.id)} aria-pressed={displayedMapStyle === style.id}
                 aria-hidden={!visible || undefined} tabIndex={visible ? 0 : -1} style={{ flex: '0 0 min(90px, calc((100% - 1rem) / 3))' }}
                 className={`min-w-0 rounded-lg border-2 p-1 text-center text-xs font-medium text-[var(--evergreen)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--trail-orange)] ${displayedMapStyle === style.id ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]' : 'border-[var(--evergreen)]/20 hover:border-[var(--trail-orange)]/50'}`}>
-                <img src={`/media/images/map-previews/${style.id === 'satellite' || style.id === 'esri-clarity' || style.id === 'wayback' ? 'satellite.jpg' : style.id === 'mapbox-streets' ? 'street.png' : `${style.id}.png`}`} alt="" className="h-14 w-full rounded object-cover" />
+                <img src={`/media/images/map-previews/${style.id === 'satellite' || style.id === 'sentinel-winter' || style.id === 'esri-clarity' || style.id === 'wayback' ? 'satellite.jpg' : style.id === 'mapbox-streets' ? 'street.png' : `${style.id}.png`}`} alt="" className="h-14 w-full rounded object-cover" />
                 <span className="block py-1 break-words">{t(style.nameKey)}</span>
               </button>;
             })}
@@ -369,7 +370,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
             {displayedMapStyle === 'mapbox-streets' && <>© <a className="underline" href="https://www.mapbox.com/about/maps/" target="_blank" rel="noreferrer">Mapbox</a> · </>}
             © <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>
             {displayedMapStyle === 'topo' && <> · © <a className="underline" href="https://opentopomap.org/about" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC-BY-SA)</>}
-          </> : <>© Esri</>}
+          </> : displayedMapStyle === 'sentinel-winter' ? <>Contains modified Copernicus Sentinel data{settings.winterImageryDate ? ` ${settings.winterImageryDate.slice(0, 4)} · ${settings.winterImageryDate}` : ''}</> : <>© Esri</>}
         </p>
 
         {/* Wayback options — date selector */}
@@ -538,6 +539,10 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
             }}
             className="w-5 h-5 accent-[var(--trail-orange)]"
           />
+        </label>
+        <label className="mt-3 flex items-center justify-between gap-3 text-sm text-[var(--evergreen)]">
+          <span>{t('settings.enhancedTerrain')}</span>
+          <input type="checkbox" checked={!!settings.enhancedTerrain} disabled={!settings.show3DTerrain} onChange={(e) => setSettings({ enhancedTerrain: e.target.checked })} className="w-5 h-5 accent-[var(--trail-orange)] disabled:opacity-40" />
         </label>
         <div className="mt-3 p-3 bg-[var(--evergreen)]/5 rounded-lg">
           <div className="flex justify-between">

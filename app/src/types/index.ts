@@ -238,7 +238,7 @@ export interface PlaybackState {
   routeTimingMode: RouteTimingMode;
 }
 
-export type MapStyle = 'satellite' | 'topo' | 'street' | 'outdoor' | 'esri-clarity' | 'wayback' | 'mapbox-streets';
+export type MapStyle = 'satellite' | 'topo' | 'street' | 'outdoor' | 'esri-clarity' | 'wayback' | 'mapbox-streets' | 'sentinel-winter';
 /**
  * Color treatment applied to the basemap imagery only. The route, markers and
  * landmark labels keep their own colors so they stand out against a muted or
@@ -490,6 +490,8 @@ export interface AppSettings {
   mapFilter: MapFilter;
   mapOverlays: MapOverlays;
   show3DTerrain: boolean;
+  enhancedTerrain?: boolean;
+  winterImageryDate?: string | null;
   terrainExaggeration: number;
   recordedElevationPrototype: boolean;
   show3DBuildings?: boolean;

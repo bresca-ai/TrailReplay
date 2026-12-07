@@ -26,6 +26,8 @@ export function createDefaultSettings(): AppSettings {
     mapStyle: 'esri-clarity',
     mapFilter: 'none',
     show3DTerrain: true,
+    enhancedTerrain: false,
+    winterImageryDate: null,
     terrainExaggeration: 1,
     recordedElevationPrototype: false,
     locationChapters: { level: 'off', color: '#ffbd66', width: 3, fill: false, showName: true, showFlag: true, zoomToPlace: true, durationSeconds: 4.5 },

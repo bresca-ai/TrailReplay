@@ -12,3 +12,14 @@ export const DEFAULT_MAP_SKY = {
   'fog-ground-blend': 1,
   'atmosphere-blend': 0,
 } satisfies SkySpecification;
+
+/** Optional softer sky used by the mobile cinematic terrain presentation. */
+export const ENHANCED_TERRAIN_SKY = {
+  'sky-color': '#3F7FC0',
+  'horizon-color': '#D3E4F1',
+  'fog-color': '#DCE7EE',
+  'sky-horizon-blend': 0.62,
+  'horizon-fog-blend': 0.72,
+  'fog-ground-blend': 0.78,
+  'atmosphere-blend': 0,
+} satisfies SkySpecification;

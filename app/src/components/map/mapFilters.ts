@@ -29,6 +29,7 @@ export const FILTERABLE_BASEMAP_LAYER_IDS = [
   ...STATIC_FALLBACK_LAYER_IDS,
   'wayback',
   'fallback-wayback',
+  'sentinel-winter',
   'enhanced-hillshade',
 ] as const;
 
