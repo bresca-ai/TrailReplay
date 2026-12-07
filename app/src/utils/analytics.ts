@@ -52,6 +52,7 @@ export type AnalyticsPageType =
   | 'cycling_route_animation'
   | 'running_route_animation'
   | 'cinematic_camera'
+  | 'relive_alternative'
   | 'agents';
 export type AnalyticsPageGroup = 'product' | 'help' | 'seo';
 

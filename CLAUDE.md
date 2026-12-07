@@ -4,16 +4,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-All root scripts delegate to `app/`:
-
-```bash
-npm run dev          # start dev server (Vite)
-npm run build        # typecheck + build + asset size check
-npm run lint         # ESLint
-npm run test         # vitest watch mode
-npm --prefix app run test:run   # run tests once (CI mode)
-```
-
 To run a single test file:
 ```bash
 cd app && npx vitest run src/utils/units.test.ts
@@ -26,7 +16,7 @@ The build also runs `scripts/check-pages-asset-sizes.mjs` against `app/dist/` to
 ### Project layout
 
 - `app/` — the entire frontend (React 19 + TypeScript + Vite). All active development happens here.
-- `functions/api/contact.js` — single Cloudflare Pages Function for feedback submissions.
+- `functions/api/` — Cloudflare Pages API handlers.
 - `wrangler.toml` — Cloudflare Pages config.
 
 ### State management (`app/src/store/`)

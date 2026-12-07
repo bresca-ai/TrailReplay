@@ -169,9 +169,9 @@ export async function createMp4CanvasEncoder(
       // metadata at the front; otherwise this remains a regular, seekable MP4
       // with moov at the end.
       fastStart,
-      // Deterministic exports own their media clock and must begin at zero. Strict
-      // mode catches timeline regressions instead of hiding them in the muxer.
-      firstTimestampBehavior: 'strict',
+      // Some encoders return a nonzero first timestamp even when we submit
+      // frame zero. Start the MP4 at zero and preserve the spacing between chunks.
+      firstTimestampBehavior: 'offset',
     });
   } catch (error) {
     if (stream) await stream.abort().catch(() => undefined);
