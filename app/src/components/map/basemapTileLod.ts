@@ -22,8 +22,8 @@ export function applyConsistentBasemapTileLod(
     if (!map.getSource(sourceId)) continue;
     try {
       map.setSourceTileLodParams(
-        BASEMAP_MAX_TILE_ZOOM_LEVELS,
-        BASEMAP_TILE_COUNT_RATIO,
+        sourceId === 'sentinel-winter' ? 1 : BASEMAP_MAX_TILE_ZOOM_LEVELS,
+        sourceId === 'sentinel-winter' ? 3 : BASEMAP_TILE_COUNT_RATIO,
         sourceId,
       );
       appliedSourceIds.push(sourceId);

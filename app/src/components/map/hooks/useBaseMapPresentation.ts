@@ -140,19 +140,23 @@ export function useBaseMapPresentation({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
-    if (map.getLayer('sentinel-winter')) map.removeLayer('sentinel-winter');
-    if (map.getSource('sentinel-winter')) map.removeSource('sentinel-winter');
+    for (const id of ['sentinel-winter', 'fallback-sentinel-winter']) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
     const date = settings.winterImageryDate;
     if (settings.mapStyle !== 'sentinel-winter' || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     const api = import.meta.env.DEV ? 'https://trailreplay.com' : '';
-    map.addSource('sentinel-winter', {
-      type: 'raster', tiles: [`${api}/api/sentinel?date=${date}&z={z}&x={x}&y={y}&v=2`],
-      tileSize: 256, minzoom: WINTER_IMAGERY_MIN_ZOOM, maxzoom: 16, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}`,
-    });
-    map.addLayer({
-      id: 'sentinel-winter', type: 'raster', source: 'sentinel-winter', minzoom: WINTER_IMAGERY_MIN_ZOOM,
-      paint: { 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 1, 1] },
-    }, 'buildings-3d');
+    const tiles = [`${api}/api/sentinel?date=${date}&z={z}&x={x}&y={y}&v=2`];
+    const source = { type: 'raster' as const, tiles, tileSize: 256, minzoom: WINTER_IMAGERY_MIN_ZOOM, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}` };
+    // Keep a sharper, same-date winter layer underneath while detail tiles load.
+    map.addSource('fallback-sentinel-winter', { ...source, maxzoom: 11 });
+    map.addSource('sentinel-winter', { ...source, maxzoom: 16 });
+    const opacity: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 1, 1];
+    for (const id of ['fallback-sentinel-winter', 'sentinel-winter']) {
+      map.addLayer({ id, type: 'raster', source: id, minzoom: WINTER_IMAGERY_MIN_ZOOM,
+        paint: { 'raster-fade-duration': 0, 'raster-opacity': opacity } }, 'buildings-3d');
+    }
   }, [isMapLoaded, mapRef, settings.mapStyle, settings.winterImageryDate]);
 
   // Declared after the wayback effect so it also paints the layers that effect
