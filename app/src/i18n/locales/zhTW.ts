@@ -173,7 +173,7 @@ export const zhTW = {
   },
   common: { name: '名稱', color: '顏色', cancel: '取消', save: '儲存', done: '完成', close: '關閉', remove: '移除', clickRename: '點選以重新命名', secondsShort: '秒', processing: '處理中…' },
   colors: { trailOrange: '山徑橘', stravaOrange: 'Strava 橘', stravaGreen: 'Strava 綠', green: '綠色', teal: '藍綠色', blue: '藍色', red: '紅色', purple: '紫色' },
-  snowMarkers: { 'ski': '高山滑雪', 'snowboard': '單板滑雪', 'skimo-up': '競速登山滑雪：上坡', 'skimo-down': '競速登山滑雪：下坡', 'split-up': '分離式雪板：上坡', 'split-down': '分離式雪板：下坡', 'alpine-up': '登山滑雪：上坡', 'alpine-down': '登山滑雪：下坡', 'free-up': '野雪滑行：上坡', 'free-down': '野雪滑行：下坡', 'ski-lift': '雙板滑雪者搭乘纜椅', 'snowboard-lift': '單板滑雪者搭乘纜椅' },
+  snowMarkers: { 'skimo': '競速登山滑雪', 'split': '分離式雪板', 'alpine': '登山滑雪', 'free': '野雪滑行', 'ski': '高山滑雪', 'snowboard': '單板滑雪', 'skimo-up': '競速登山滑雪：上坡', 'skimo-down': '競速登山滑雪：下坡', 'split-up': '分離式雪板：上坡', 'split-down': '分離式雪板：下坡', 'alpine-up': '登山滑雪：上坡', 'alpine-down': '登山滑雪：下坡', 'free-up': '野雪滑行：上坡', 'free-down': '野雪滑行：下坡', 'ski-lift': '雙板滑雪者搭乘纜椅', 'snowboard-lift': '單板滑雪者搭乘纜椅' },
   activities: { running: '跑步', runner: '跑者', cycling: '騎自行車', cyclist: '自行車騎士', hiking: '健行', walking: '步行', walker: '行人', skiing: '滑雪', swimming: '游泳', climbing: '攀登', horse: '騎馬', kayak: '獨木舟', skate: '溜冰', ski: '雙板滑雪', snowboard: '單板滑雪', car: '汽車', motorcycle: '機車', plane: '飛機', train: '火車' },
   annotations: {
     waypointImportTitle: "匯入 GPX 航點", waypointImportDescription: "這條路線包含 {count} 個有名稱的航點。你想如何新增？", waypointImportDiscard: "捨棄航點",

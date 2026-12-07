@@ -468,7 +468,7 @@ export const en = {
     red: 'Red',
     purple: 'Purple',
   },
-  snowMarkers: { 'ski': 'Alpine ski', 'snowboard': 'Snowboard', 'skimo-up': 'Skimo uphill', 'skimo-down': 'Skimo downhill', 'split-up': 'Splitboard uphill', 'split-down': 'Splitboard downhill', 'alpine-up': 'Alpinist uphill', 'alpine-down': 'Alpinist downhill', 'free-up': 'Freerider uphill', 'free-down': 'Freerider downhill', 'ski-lift': 'Skier chairlift', 'snowboard-lift': 'Snowboarder chairlift' },
+  snowMarkers: { 'skimo': 'Skimo', 'split': 'Splitboard', 'alpine': 'Ski mountaineer', 'free': 'Freerider', 'ski': 'Alpine ski', 'snowboard': 'Snowboard', 'skimo-up': 'Skimo uphill', 'skimo-down': 'Skimo downhill', 'split-up': 'Splitboard uphill', 'split-down': 'Splitboard downhill', 'alpine-up': 'Alpinist uphill', 'alpine-down': 'Alpinist downhill', 'free-up': 'Freerider uphill', 'free-down': 'Freerider downhill', 'ski-lift': 'Skier chairlift', 'snowboard-lift': 'Snowboarder chairlift' },
   activities: {
     running: 'Running',
     runner: 'Runner',

@@ -457,7 +457,7 @@ export const ca = {
     red: 'Vermell',
     purple: 'Lila',
   },
-  snowMarkers: { 'ski': 'Esquí alpí', 'snowboard': 'Surf de neu', 'skimo-up': 'Esquí de muntanya de competició: pujada', 'skimo-down': 'Esquí de muntanya de competició: baixada', 'split-up': 'Splitboard: pujada', 'split-down': 'Splitboard: baixada', 'alpine-up': 'Alpinista: pujada', 'alpine-down': 'Alpinista: baixada', 'free-up': 'Freeride: pujada', 'free-down': 'Freeride: baixada', 'ski-lift': 'Esquiador al telecadira', 'snowboard-lift': 'Surfista de neu al telecadira' },
+  snowMarkers: { 'skimo': 'Esquí de muntanya de competició', 'split': 'Splitboard', 'alpine': 'Alpinista', 'free': 'Freeride', 'ski': 'Esquí alpí', 'snowboard': 'Surf de neu', 'skimo-up': 'Esquí de muntanya de competició: pujada', 'skimo-down': 'Esquí de muntanya de competició: baixada', 'split-up': 'Splitboard: pujada', 'split-down': 'Splitboard: baixada', 'alpine-up': 'Alpinista: pujada', 'alpine-down': 'Alpinista: baixada', 'free-up': 'Freeride: pujada', 'free-down': 'Freeride: baixada', 'ski-lift': 'Esquiador al telecadira', 'snowboard-lift': 'Surfista de neu al telecadira' },
   activities: {
     running: 'Córrer',
     runner: 'Corredor',

@@ -6,6 +6,9 @@ import { bytesToBase64, CUSTOM_ANIMATION_PREFIX, CUSTOM_MODEL_PREFIX, MAX_CUSTOM
 import { useI18n } from '@/i18n/useI18n';
 import { ACTIVITY_ICONS, getActivityIconOption, is3DActivityIcon, isSingleEmoji, renderActivityIcon } from '@/utils/activityIcons';
 
+const snowPair = /^(3d-(?:skimo|split|alpine|free))-(up|down)$/;
+const pickerValue = (value: string) => value.replace(snowPair, '$1-up');
+
 type Category = 'emoji' | 'svg' | 'animated' | '3d' | 'upload';
 const copy = {
   en: ['Emojis', 'Icons', 'Animated', 'Custom', 'Enter or paste any emoji', 'Use emoji', 'Choose a PNG image', 'Choose a valid PNG image under 5 MB.', 'The image could not be loaded.'],
@@ -46,19 +49,20 @@ export function ActivityIconPicker({ value, color, onSelect, onClose }: {
   const initial = isCustom(value) ? 'upload' : ACTIVITY_ICONS.find((icon) => icon.value === value)?.kind ?? 'emoji';
   const [category, setCategory] = useState<Category>(initial);
   const [emoji, setEmoji] = useState('');
-  const [selected, setSelected] = useState(value);
+  const [selected, setSelected] = useState(() => pickerValue(value));
   const [uploaded, setUploaded] = useState(isCustom(value) ? value : '');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
   const categories: Category[] = ['emoji', 'svg', 'animated', '3d', 'upload'];
-  const categoryItems = ACTIVITY_ICONS.filter(icon => icon.kind === category);
+  const categoryItems = ACTIVITY_ICONS.filter(icon => icon.kind === category && !/^(3d-(?:skimo|split|alpine|free))-down$/.test(icon.value))
+    .map(icon => snowPair.test(icon.value) ? { ...icon, labelKey: `snowMarkers.${icon.value.slice(3).replace(/-up$/, '')}` } : icon);
   const choices = category === 'emoji' && isSingleEmoji(selected) && !categoryItems.some(icon => icon.value === selected)
     ? [...categoryItems, { value: selected, labelKey: '', kind: 'emoji' as const, content: selected }]
     : categoryItems;
   const selectedIndex = choices.findIndex(icon => icon.value === selected);
   const firstVisible = Math.max(0, Math.min(Math.max(0, choices.length - 5), Math.max(0, selectedIndex - 2)));
   const visibleChoices = choices.slice(firstVisible, firstVisible + 5);
-  const selectedOption = getActivityIconOption(selected);
+  const selectedOption = categoryItems.find(icon => icon.value === selected) ?? getActivityIconOption(selected);
   const canApply = !processing && (category === 'upload' ? !!uploaded && selected === uploaded : selectedIndex >= 0);
   const selectedName = category === 'upload' ? labels[3] : selectedOption ? (selectedOption.label ?? t(selectedOption.labelKey)) : selected;
   function chooseCategory(next: Category) {
@@ -137,7 +141,7 @@ export function ActivityIconPicker({ value, color, onSelect, onClose }: {
         <section role="tabpanel" className="min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 sm:py-6">
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-[var(--evergreen)]/10 pb-3">
             <h4 className="text-base font-bold text-[var(--evergreen)] sm:text-lg">{category === '3d' ? '3D' : labels[categories.indexOf(category) > 3 ? categories.indexOf(category) - 1 : categories.indexOf(category)]}</h4>
-            {category !== 'upload' && <span className="rounded-full bg-[var(--evergreen)]/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[var(--evergreen)]/65">{ACTIVITY_ICONS.filter(icon => icon.kind === category).length}</span>}
+            {category !== 'upload' && <span className="rounded-full bg-[var(--evergreen)]/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[var(--evergreen)]/65">{categoryItems.length}</span>}
           </div>
           <div className="relative flex min-h-[205px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-[var(--evergreen)]/10 bg-gradient-to-b from-white/80 to-[#e9e7dc] px-4 py-4 sm:min-h-[250px]">
             <div aria-hidden="true" className="absolute bottom-7 h-3 w-32 rounded-[100%] bg-[var(--evergreen)]/10 blur-sm" />
