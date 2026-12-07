@@ -11,13 +11,13 @@ describe('snow marker selection', () => {
     expect(resolveSnowMarker(`3d-${sport}-down`, { points: uphill } as GPXTrack, uphill[1])).toBe(`3d-${sport}-up`);
     expect(resolveSnowMarker(`3d-${sport}-up`, { points: downhill } as GPXTrack, downhill[1])).toBe(`3d-${sport}-down`);
   });
-  it('uses the chairlift uphill and the skier downhill for alpine skiing', () => {
+  it.each([['3d-ski', '3d-ski-lift'], ['3d-snowboard', '3d-snowboard-lift']])('uses the chairlift uphill and %s downhill', (icon, lift) => {
     const uphill = points([0, 10, 20]);
     const downhill = points([20, 10, 0]);
-    expect(resolveSnowMarker('3d-ski', { points: uphill } as GPXTrack, uphill[1])).toBe('3d-ski-lift');
-    expect(resolveSnowMarker('3d-ski', { points: downhill } as GPXTrack, downhill[1])).toBe('3d-ski');
-    expect(resolveSnowMarker('3d-ski', { points: points([10, 10, 10]) } as GPXTrack, uphill[1])).toBe('3d-ski');
-    expect(resolveSnowMarker('3d-ski', undefined, null)).toBe('3d-ski');
+    expect(resolveSnowMarker(icon, { points: uphill } as GPXTrack, uphill[1])).toBe(lift);
+    expect(resolveSnowMarker(icon, { points: downhill } as GPXTrack, downhill[1])).toBe(icon);
+    expect(resolveSnowMarker(icon, { points: points([10, 10, 10]) } as GPXTrack, uphill[1])).toBe(icon);
+    expect(resolveSnowMarker(icon, undefined, null)).toBe(icon);
   });
   it('keeps the selection for flat or missing elevation and maps both lift modes', () => {
     const flat = points([10, 10, 10]);
