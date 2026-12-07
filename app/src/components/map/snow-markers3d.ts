@@ -675,11 +675,11 @@ function makeAthlete() {
   const lift = variant === 'ski-lift' || variant === 'snowboard-lift';
   const camera = lift
     ? new THREE.OrthographicCamera(-4.2, 4.2, 5.05, -3.35, 0.1, 100)
-    : new THREE.OrthographicCamera(-1.75, 1.75, 2.6, -0.9, 0.1, 100);
+    : new THREE.OrthographicCamera(-3.2, 3.2, 4.05, -2.35, 0.1, 100);
   let previewFramed = false;
   function render(timeMs, heading, mapBearing, pitch, color, preview = false) {
     if (preview && !previewFramed) {
-      const extent = lift ? 4.2 : 2.25;
+      const extent = lift ? 4.2 : 3.2;
       camera.left = -extent; camera.right = extent;
       camera.bottom = -extent + 0.45; camera.top = extent + 0.45;
       camera.updateProjectionMatrix();
