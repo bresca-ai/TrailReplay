@@ -14,3 +14,11 @@ it('shows the building credits before collapsing and lets the user reopen them',
   fireEvent.click(screen.getByRole('button', { name: 'Map data credits' }));
   expect(screen.getByRole('link', { name: 'OpenMapTiles' })).toBeVisible();
 });
+
+
+it('keeps winter credits behind the information button until opened', () => {
+  render(<MapBuildingAttribution includeBuildings={false} winterDate="2026-04-14" />);
+  expect(screen.queryByText(/Contains modified Copernicus/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Map data credits' }));
+  expect(screen.getByText('Contains modified Copernicus Sentinel data 2026 · 2026-04-14')).toBeVisible();
+});

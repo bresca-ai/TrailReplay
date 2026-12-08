@@ -71,6 +71,16 @@ describe('exportOverlay', () => {
     expect(rect.drawY).toBe(27);
   });
 
+  it('preserves custom stats positions at and beyond the export edges', () => {
+    const rect = getStatsOverlayDrawRect({
+      captureCanvas: { width: 200, height: 80 }, scaleToRecording: 1,
+      recordW: 1080, recordH: 1920, margin: 27,
+      elementRect: { left: 970, top: -10 }, containerRect: { left: 0, top: 0 }, cropX: 0, cropY: 0,
+    });
+    expect(rect.drawX).toBe(970);
+    expect(rect.drawY).toBe(-10);
+  });
+
   it('honors the user-selected stats scale in exported frames', () => {
     const normal = getStatsOverlayDrawRect({
       captureCanvas: { width: 300, height: 100 },

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import type { AppSettings, TrailStyleSettings } from '@/types';
+import { DEFAULT_MAP_SKY, ENHANCED_TERRAIN_SKY } from '@/components/map/mapSky';
 import { satelliteRoofs } from '@/components/map/satelliteRoofs';
 import { applyBasemapFilter } from '@/components/map/mapFilters';
 import { applyBasemapVisibility } from '@/components/map/basemapVisibility';
@@ -9,6 +10,7 @@ import { effectiveTerrainExaggeration } from '@/utils/terrainExaggeration';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import {
   BASEMAP_FALLBACK_MAX_ZOOM,
+  WINTER_IMAGERY_MIN_ZOOM,
 } from '@/components/map/mapStyle';
 
 interface UseBaseMapPresentationOptions {
@@ -32,6 +34,9 @@ export function useBaseMapPresentation({
 
     applyBasemapVisibility(map, settings.mapStyle);
     if (map.getLayer('enhanced-hillshade')) map.setLayoutProperty('enhanced-hillshade', 'visibility', 'none');
+
+    if (map.getLayer('terrain-relief')) map.setLayoutProperty('terrain-relief', 'visibility', settings.show3DTerrain && settings.enhancedTerrain ? 'visible' : 'none');
+    if (typeof map.setSky === 'function') map.setSky(settings.show3DTerrain && settings.enhancedTerrain ? ENHANCED_TERRAIN_SKY : DEFAULT_MAP_SKY);
 
     if (map.getLayer('buildings-3d')) {
       map.setLayoutProperty('buildings-3d', 'visibility', settings.show3DBuildings ? 'visible' : 'none');
@@ -62,6 +67,8 @@ export function useBaseMapPresentation({
     settings.mapOverlays?.slopeOverlay,
     settings.mapStyle,
     settings.show3DBuildings,
+    settings.show3DTerrain,
+    settings.enhancedTerrain,
   ]);
 
   useEffect(() => {
@@ -77,7 +84,7 @@ export function useBaseMapPresentation({
     if (!template) return;
     map.addLayer(satelliteRoofs(map, template, settings.mapFilter ?? 'none'), 'carto-labels');
     return () => { if (map.getLayer('satellite-building-roofs')) map.removeLayer('satellite-building-roofs'); };
-  }, [isMapLoaded, mapRef, settings.show3DBuildings, settings.paint3DBuildings, settings.mapStyle, settings.waybackItemURL]);
+  }, [isMapLoaded, mapRef, settings.show3DBuildings, settings.paint3DBuildings, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -129,6 +136,29 @@ export function useBaseMapPresentation({
     );
   }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL]);
 
+  // The scene date is route-specific; replace the raster when it changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapLoaded) return;
+    for (const id of ['sentinel-winter', 'fallback-sentinel-winter']) {
+      if (map.getLayer(id)) map.removeLayer(id);
+      if (map.getSource(id)) map.removeSource(id);
+    }
+    const date = settings.winterImageryDate;
+    if (settings.mapStyle !== 'sentinel-winter' || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const api = import.meta.env.DEV ? 'https://trailreplay.com' : '';
+    const tiles = [`${api}/api/sentinel?date=${date}&z={z}&x={x}&y={y}&v=2`];
+    const source = { type: 'raster' as const, tiles, tileSize: 256, minzoom: WINTER_IMAGERY_MIN_ZOOM, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}` };
+    // Keep a sharper, same-date winter layer underneath while detail tiles load.
+    map.addSource('fallback-sentinel-winter', { ...source, maxzoom: 11 });
+    map.addSource('sentinel-winter', { ...source, maxzoom: 16 });
+    const opacity: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 1, 1];
+    for (const id of ['fallback-sentinel-winter', 'sentinel-winter']) {
+      map.addLayer({ id, type: 'raster', source: id, minzoom: WINTER_IMAGERY_MIN_ZOOM,
+        paint: { 'raster-fade-duration': 0, 'raster-opacity': opacity } }, 'buildings-3d');
+    }
+  }, [isMapLoaded, mapRef, settings.mapStyle, settings.winterImageryDate]);
+
   // Declared after the wayback effect so it also paints the layers that effect
   // re-creates: swapping the wayback date rebuilds them with default paint.
   useEffect(() => {
@@ -136,7 +166,7 @@ export function useBaseMapPresentation({
     if (!map || !isMapLoaded) return;
 
     applyBasemapFilter(map, settings.mapFilter ?? 'none');
-  }, [isMapLoaded, mapRef, settings.mapFilter, settings.mapStyle, settings.waybackItemURL]);
+  }, [isMapLoaded, mapRef, settings.mapFilter, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
 
   // Keep one imagery zoom across pitched frames in preview, playback, and all
   // export modes. Declared after dynamic Wayback source creation so it covers
@@ -146,7 +176,7 @@ export function useBaseMapPresentation({
     if (!map || !isMapLoaded) return;
 
     applyConsistentBasemapTileLod(map, settings.mapStyle);
-  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL]);
+  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
 
   useEffect(() => {
     const map = mapRef.current;

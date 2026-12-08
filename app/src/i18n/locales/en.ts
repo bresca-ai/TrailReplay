@@ -183,7 +183,10 @@ export const en = {
       mono: 'Black & white',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Enhanced terrain shading',
+    winterLoading: 'Finding winter imagery…',
+    winterUnavailable: 'Winter imagery unavailable for this route; showing satellite.',
+    mapStyles: { winter: 'Winter satellite',
       satellite: 'Satellite',
       topo: 'Topographic',
       street: 'Streets',
@@ -468,6 +471,7 @@ export const en = {
     red: 'Red',
     purple: 'Purple',
   },
+  snowMarkers: { 'skimo': 'Skimo', 'split': 'Splitboard', 'alpine': 'Ski mountaineer', 'free': 'Freerider', 'ski': 'Alpine ski', 'snowboard': 'Snowboard', 'skimo-up': 'Skimo uphill', 'skimo-down': 'Skimo downhill', 'split-up': 'Splitboard uphill', 'split-down': 'Splitboard downhill', 'alpine-up': 'Alpinist uphill', 'alpine-down': 'Alpinist downhill', 'free-up': 'Freerider uphill', 'free-down': 'Freerider downhill', 'ski-lift': 'Skier chairlift', 'snowboard-lift': 'Snowboarder chairlift' },
   activities: {
     running: 'Running',
     runner: 'Runner',

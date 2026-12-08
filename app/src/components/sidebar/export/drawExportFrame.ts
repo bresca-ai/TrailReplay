@@ -5,7 +5,7 @@ import { getVideoLogoBox, VIDEO_LOGO_OPACITY } from './videoExportBrand';
 import type { RefObject } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { mapGlobalRef } from '@/utils/mapRef';
-import { DEFAULT_SKY_COLOR } from '@/components/map/mapSky';
+import { DEFAULT_SKY_COLOR, ENHANCED_TERRAIN_SKY } from '@/components/map/mapSky';
 import { getVideoCropRegion } from '@/utils/crop';
 import type { VideoExportSettings } from '@/types';
 import { markerIconContrastFilter } from '@/utils/activityIcons';
@@ -198,7 +198,10 @@ export function drawExportFrame({
 
     // Transparent map pixels must never retain terrain, labels or a cover from
     // a previous frame. This also supplies sky while the map is loading.
-    context.fillStyle = DEFAULT_SKY_COLOR;
+    const currentState = useAppStore.getState();
+    context.fillStyle = currentState.settings.show3DTerrain && currentState.settings.enhancedTerrain
+      ? ENHANCED_TERRAIN_SKY['horizon-color']
+      : DEFAULT_SKY_COLOR;
     context.fillRect(0, 0, recordW, recordH);
 
     if (!mapCanvas || !container) return;
@@ -231,7 +234,6 @@ export function drawExportFrame({
       recordH,
     );
 
-    const currentState = useAppStore.getState();
     const scaleX = recordW / cropW;
     const scaleY = recordH / cropH;
 

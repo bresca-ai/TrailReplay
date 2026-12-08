@@ -29,6 +29,18 @@ const BIKE_R = { lean: -0.97, L: [{ f: 0.85, a: 0.08, k: 1.35, n: -0.25 }, { f: 
 const BIKE_P = { s: 0.857, legK: 1.93, torsoK: 1.5, armK: 1.9 };
 const JETTY = { into: 'step', prop: 'jetty' };
 export const MODEL_STAGING = {
+  '3d-ski': { group: 'foot', noun: 'ski', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-snowboard': { group: 'foot', noun: 'snowboard', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-skimo-up': { group: 'foot', noun: 'skimo-up', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-skimo-down': { group: 'foot', noun: 'skimo-down', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-split-up': { group: 'foot', noun: 'split-up', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-split-down': { group: 'foot', noun: 'split-down', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-alpine-up': { group: 'foot', noun: 'alpine-up', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-alpine-down': { group: 'foot', noun: 'alpine-down', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-free-up': { group: 'foot', noun: 'free-up', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-free-down': { group: 'foot', noun: 'free-down', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-ski-lift': { group: 'foot', noun: 'ski-lift', T: 1.1, gaitA: 0.5, person: { s: 1 } },
+  '3d-snowboard-lift': { group: 'foot', noun: 'snowboard-lift', T: 1.1, gaitA: 0.5, person: { s: 1 } },
   '3d-runner': { group: 'foot', noun: 'runner', T: 0.64, person: { s: 1 } },
   '3d-trail-runner': { group: 'foot', noun: 'trail runner', T: 0.68, person: { s: 1 } },
   '3d-road-runner': { group: 'foot', noun: 'road runner', T: 0.58, person: { s: 1 } },
@@ -63,6 +75,18 @@ export const MODEL_STAGING = {
 };
 // Each model's own marker framing (orthographic frustum + look-at height), copied from its renderer.
 const FRAMES = {
+  '3d-ski': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-snowboard': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-skimo-up': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-skimo-down': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-split-up': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-split-down': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-alpine-up': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-alpine-down': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-free-up': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-free-down': [-2.7, 2.7, 3.55, -1.85, 1],
+  '3d-ski-lift': [-4.2, 4.2, 5.05, -3.35, 1],
+  '3d-snowboard-lift': [-4.2, 4.2, 5.05, -3.35, 1],
   '3d-runner': [-1.75, 1.75, 2.6, -0.9, 1], '3d-trail-runner': [-1.75, 1.75, 2.6, -0.9, 1], '3d-road-runner': [-1.75, 1.75, 2.6, -0.9, 1], '3d-hiker': [-1.75, 1.75, 2.6, -0.9, 1],
   '3d-road-bike': [-3.3, 3.3, 4.15, -2.45, 1], '3d-gravel-bike': [-3.3, 3.3, 4.15, -2.45, 1], '3d-mountain-bike': [-3.3, 3.3, 4.15, -2.45, 1],
   '3d-motorbike': [-2.9, 2.9, 3.75, -2.05, 1], '3d-motocross': [-2.9, 2.9, 3.75, -2.05, 1], '3d-race-motorbike': [-2.9, 2.9, 3.75, -2.05, 1],

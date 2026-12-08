@@ -172,7 +172,10 @@ export const es = {
       mono: 'Blanco y negro',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Sombreado mejorado del terreno',
+    winterLoading: 'Buscando imágenes invernales…',
+    winterUnavailable: 'No hay imágenes invernales disponibles para esta ruta; se muestra el satélite.',
+    mapStyles: { winter: 'Satélite invernal',
       satellite: 'Satélite',
       topo: 'Topográfico',
       street: 'Calles',
@@ -457,6 +460,7 @@ export const es = {
     red: 'Rojo',
     purple: 'Morado',
   },
+  snowMarkers: { 'skimo': 'Esquí de montaña de competición', 'split': 'Splitboard', 'alpine': 'Alpinista', 'free': 'Freeride', 'ski': 'Esquí alpino', 'snowboard': 'Snowboard', 'skimo-up': 'Esquí de montaña de competición: subida', 'skimo-down': 'Esquí de montaña de competición: bajada', 'split-up': 'Splitboard: subida', 'split-down': 'Splitboard: bajada', 'alpine-up': 'Alpinista: subida', 'alpine-down': 'Alpinista: bajada', 'free-up': 'Freeride: subida', 'free-down': 'Freeride: bajada', 'ski-lift': 'Esquiador en telesilla', 'snowboard-lift': 'Snowboarder en telesilla' },
   activities: {
     running: 'Correr',
     runner: 'Corredor',

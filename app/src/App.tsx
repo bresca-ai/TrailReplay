@@ -1,8 +1,7 @@
 import { resolveSharedRouteMoments } from '@/utils/sharedRouteMoments';
 import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
-import { MenuFeedback } from '@/components/sidebar/MenuFeedback';
-import { MENU_DESIGN_KEY, MenuDesignContext, savedMenuDesign, type MenuDesign } from '@/components/sidebar/menuDesign';
+import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
@@ -33,7 +32,7 @@ import { RouteOverview } from '@/components/map/RouteOverview';
 import { localizedAnnotation } from '@/utils/annotationTranslations';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
-import { constrainOverlayToFrame, getCropPreviewMetrics, getVideoCropPreviewMetrics, type CropPreviewMetrics } from '@/utils/crop';
+import { getCropPreviewMetrics, getVideoCropPreviewMetrics, type CropPreviewMetrics } from '@/utils/crop';
 import { getActivePlaybackAnnotationId } from '@/utils/playbackAnnotations';
 import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
@@ -95,7 +94,7 @@ interface StatsResizeGuide {
 
 function App() {
   const editHistory = useEditHistory();
-  const [menuDesign, setMenuDesign] = useState<MenuDesign>(savedMenuDesign);
+  const menuDesign: MenuDesign = 'new';
   const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -122,7 +121,6 @@ function App() {
   const [exportCropMetrics, setExportCropMetrics] = useState<CropPreviewMetrics | null>(null);
   const [annotationCropMetrics, setAnnotationCropMetrics] = useState<CropPreviewMetrics | null>(null);
   const [annotationContainerSize, setAnnotationContainerSize] = useState({ width: 340, height: 600 });
-  const [statsOverlaySize, setStatsOverlaySize] = useState({ width: 0, height: 0 });
 
   const { parseFiles } = useGPX();
   // Installed once for the whole page, not per panel: the click that moves
@@ -136,13 +134,6 @@ function App() {
   const tracks = useAppStore((state) => state.tracks);
   const showSidebar = useAppStore((state) => state.isSidebarOpen);
   const setShowSidebar = useAppStore((state) => state.setSidebarOpen);
-  const switchMenu = (design: MenuDesign) => {
-    if (useAppStore.getState().isExporting || design === menuDesign) return;
-    if (design === 'previous' && useAppStore.getState().activePanel === 'camera') useAppStore.getState().setActivePanel('settings');
-    setShowSidebar(true);
-    setMenuDesign(design);
-    try { localStorage.setItem(MENU_DESIGN_KEY, design); } catch { /* keep this session's choice */ }
-  };
   const exploreMode = useAppStore((state) => state.exploreMode);
   const setExploreMode = useAppStore((state) => state.setExploreMode);
   const animationPhase = useAppStore((state) => state.animationPhase);
@@ -365,12 +356,9 @@ function App() {
   const statsOverlayStyle = (() => {
     if (settings.statsPosition) {
       const { x, y } = settings.statsPosition;
-      const constrained = activeExportCropMetrics && constrainOverlayToFrame({ x, y }, annotationContainerSize, activeExportCropMetrics, {
-        width: statsOverlaySize.width * settings.statsScale, height: statsOverlaySize.height * settings.statsScale,
-      });
       return {
-        top: constrained?.top ?? `${y * 100}%`,
-        left: constrained?.left ?? `${x * 100}%`,
+        top: `${y * 100}%`,
+        left: `${x * 100}%`,
         width: 'auto',
         maxWidth: isNarrowScreen ? 'min(calc(100% - 24px), 312px)' : 'min(calc(100% - 32px), 408px)',
       } satisfies CSSProperties;
@@ -450,8 +438,8 @@ function App() {
     // panel's visible top-left corner stable.
     setSettings({
       statsPosition: {
-        x: Math.max(0, Math.min(1, (rect.left - containerRect.left) / containerRect.width)),
-        y: Math.max(0, Math.min(1, (rect.top - containerRect.top) / containerRect.height)),
+        x: (rect.left - containerRect.left) / containerRect.width,
+        y: (rect.top - containerRect.top) / containerRect.height,
       },
     });
     statsResizeStartRef.current = {
@@ -491,8 +479,8 @@ function App() {
       const rect = container.getBoundingClientRect();
       const dx = (e.clientX - statsDragStartRef.current.mouseX) / rect.width;
       const dy = (e.clientY - statsDragStartRef.current.mouseY) / rect.height;
-      let x = Math.max(0, Math.min(0.92, statsDragStartRef.current.startX + dx));
-      let y = Math.max(0, Math.min(0.92, statsDragStartRef.current.startY + dy));
+      let x = statsDragStartRef.current.startX + dx;
+      let y = statsDragStartRef.current.startY + dy;
 
       // Centring the stats by eye is guesswork, and in the export it is
       // guesswork against a frame whose edges are not the window's. The box
@@ -558,8 +546,8 @@ function App() {
         statsLayout: 'auto',
         statsColumns: columns,
         statsPosition: {
-          x: Math.max(0, Math.min(0.98, left / containerRect.width)),
-          y: Math.max(0, Math.min(0.98, top / containerRect.height)),
+          x: left / containerRect.width,
+          y: top / containerRect.height,
         },
       });
     };
@@ -598,20 +586,6 @@ function App() {
   const hasTracks = tracks.length > 0;
 
   useEffect(() => {
-    const wrapper = statsScaleWrapperRef.current;
-    if (!wrapper) return;
-    const measure = () => {
-      const width = wrapper.offsetWidth;
-      const height = wrapper.offsetHeight;
-      setStatsOverlaySize(previous => previous.width === width && previous.height === height ? previous : { width, height });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(wrapper);
-    return () => observer.disconnect();
-  }, [hasTracks]);
-
-  useEffect(() => {
     const updateViewport = () => {
       setIsNarrowScreen(window.innerWidth < 900);
     };
@@ -644,8 +618,6 @@ function App() {
           onToggleSidebar={() => setShowSidebar(!showSidebar)}
           history={editHistory}
           menuDesign={menuDesign}
-          onSwitchMenu={() => switchMenu(menuDesign === 'new' ? 'previous' : 'new')}
-          menuSwitchDisabled={isExporting}
         />
         
         {/* Main Content */}
@@ -673,7 +645,6 @@ function App() {
                   exportFrame={activeExportCropMetrics}
                 />
               </Suspense>
-              <MenuFeedback design={menuDesign} onSwitch={switchMenu} />
 
 
               {localizedScreenAnnotation && <ScreenAnnotation exportPixelRatio={isExporting ? exportResolution.width / Math.max(1, annotationFrame?.frameWidth ?? annotationContainerSize.width) : undefined} annotation={localizedScreenAnnotation} font={settings.trailStyle.overlayFont} size={Math.max(0.5, Math.min(2, settings.annotationTextScale ?? settings.annotationScale ?? 1))} maxWidth={annotationWidth} maxHeight={Math.max(40, (annotationFrame?.frameHeight ?? annotationContainerSize.height) - annotationBottom - 24)} style={{ right: (annotationFrame?.right ?? 0) + 20, bottom: (annotationFrame?.bottom ?? 0) + annotationBottom }} />}

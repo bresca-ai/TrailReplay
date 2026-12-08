@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { mapGlobalRef } from '@/utils/mapRef';
-import { DEFAULT_SKY_COLOR } from '@/components/map/mapSky';
+import { DEFAULT_SKY_COLOR, ENHANCED_TERRAIN_SKY } from '@/components/map/mapSky';
 import { MAP_STYLE } from '@/components/map/mapStyle';
 import { drawExportFrame } from './drawExportFrame';
 import { createDefaultVideoExportSettings } from '@/store/defaults';
@@ -78,6 +78,19 @@ describe('opaque sky in replay exports', () => {
     expect(fills[0]).toBeLessThan(maps[0]);
     expect(maps[0]).toBeLessThan(fills[1]);
     expect(fills[1]).toBeLessThan(maps[1]);
+  });
+
+  it('uses the same clear background with enhanced terrain enabled', () => {
+    const original = useAppStore.getState().settings;
+    try {
+      useAppStore.getState().setSettings({ show3DTerrain: true, enhancedTerrain: true });
+      const { context, options } = frameOptions();
+      drawExportFrame(options);
+      expect(context.fillStyle).toBe(ENHANCED_TERRAIN_SKY['horizon-color']);
+      expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1080, 1920);
+    } finally {
+      useAppStore.getState().setSettings(original);
+    }
   });
 
   it('uses the same blue while the map canvas is unavailable', () => {

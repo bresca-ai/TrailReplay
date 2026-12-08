@@ -13,7 +13,6 @@ import { getAerialFollowBearing, resolveReplayCameraMode } from '@/utils/replayC
 import { effectiveTerrainExaggeration } from '@/utils/terrainExaggeration';
 import { useSuggestedFollowBehindDistance } from '@/components/map/hooks/useSuggestedFollowBehindDistance';
 import { MapElevationProfile } from './MapElevationProfile';
-import { MapBuildingAttribution } from './MapBuildingAttribution';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import { ComparisonLeaderboard } from './ComparisonLeaderboard';
 import { LocationChapterLabel } from './LocationChapterLabel';
@@ -36,6 +35,7 @@ import { useLandmarkPlacement } from './hooks/useLandmarkPlacement';
 import { useRouteLandmarks } from '@/hooks/useRouteLandmarks';
 import { useComparisonTrackLayers } from './hooks/useComparisonTrackLayers';
 import { useRouteComparisonCamera } from './hooks/useRouteComparisonCamera';
+import { useWinterImagery } from './hooks/useWinterImagery';
 import { useBaseMapPresentation } from './hooks/useBaseMapPresentation';
 import { useMapInitialization } from './hooks/useMapInitialization';
 import { MapUnavailableScreen } from './MapUnavailableScreen';
@@ -147,6 +147,8 @@ export function TrailMap(_props: TrailMapProps) {
     totalDistance,
     routeProgress,
   } = useComputedJourney();
+  const setWinterDate = useCallback((date: string | null) => useAppStore.getState().setSettings({ winterImageryDate: date }), []);
+  const winterStatus = useWinterImagery(settings.mapStyle, allCoordinates, setWinterDate);
   useStartLocationLevels(allCoordinates[0]);
 
   // Derive the current track name for the label
@@ -485,7 +487,7 @@ export function TrailMap(_props: TrailMapProps) {
     // time duplicates its tile/GPU cache and caused memory to climb into
     // gigabytes during annotation slowdowns. Unmount it for the export and let
     // the recording map own tile loading until the export completes.
-    enabled: !isExporting && settings.mapStyle !== 'street' && cameraMode !== 'overview' && cameraPathCoordinates.length >= 2
+    enabled: !isExporting && settings.mapStyle !== 'street' && settings.mapStyle !== 'sentinel-winter' && cameraMode !== 'overview' && cameraPathCoordinates.length >= 2
       && (animationPhase === 'idle' || playback.isPlaying || animationPhase === 'preloading' || animationPhase === 'intro' || animationPhase === 'outro'),
     followBehindZoomLevel,
     followBehindPitch: cameraSettings.followBehindPitch,
@@ -523,11 +525,11 @@ export function TrailMap(_props: TrailMapProps) {
     aerialTerrainPlan: matchingTerrainPlan?.plan ?? null,
     introStartOverride: locationChapter.introCamera,
     introStageOverrides,
-    backgroundWarmupReadyRef: !isExporting && cameraMode !== 'overview' ? startupWarmupReadyRef : undefined,
+    backgroundWarmupReadyRef: !isExporting && cameraMode !== 'overview' && settings.mapStyle !== 'sentinel-winter' ? startupWarmupReadyRef : undefined,
     fastWarmupRef: startupWarmupFastRef,
     // OSM's standard tile service prohibits speculative tile prefetching.
-    skipPredictivePreload: settings.mapStyle === 'street',
-    basemapIdentity: `${settings.mapStyle}:${settings.waybackItemURL ?? ''}`,
+    skipPredictivePreload: settings.mapStyle === 'street' || settings.mapStyle === 'sentinel-winter',
+    basemapIdentity: `${settings.mapStyle}:${settings.waybackItemURL ?? ''}:${settings.winterImageryDate ?? ''}`,
   });
 
   useEffect(() => {
@@ -640,7 +642,7 @@ export function TrailMap(_props: TrailMapProps) {
       data-aerial-trailing-bearing={import.meta.env.DEV && cameraPathCoordinates.length > 1 ? trailingFlightBearing(cameraPathCoordinates, playback.progress).toFixed(1) : undefined}
       data-aerial-planned-bearing={import.meta.env.DEV && matchingTerrainPlan?.plan ? terrainPlanBearing(matchingTerrainPlan.plan, playback.progress).toFixed(1) : undefined}>
       <div ref={mapContainer} className="w-full h-full" style={{ backgroundColor: DEFAULT_SKY_COLOR }} />
-      {settings.show3DBuildings && <MapBuildingAttribution />}
+      {settings.mapStyle === 'sentinel-winter' && winterStatus !== 'ready' && !isExporting && <div role="status" className="absolute bottom-6 left-2 z-10 rounded bg-black/75 px-2 py-1 text-[10px] text-white">{t(winterStatus === 'loading' ? 'settings.winterLoading' : 'settings.winterUnavailable')}</div>}
       {showCartoLabels(settings) && <div className="absolute bottom-1 right-1 z-10 rounded bg-black/75 px-1 text-[10px] text-white">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · © <a href="https://carto.com/attributions/" target="_blank" rel="noreferrer">CARTO</a></div>}
 
       <span hidden data-location-chapters-status={locationChapter.loading ? "loading" : "ready"} />

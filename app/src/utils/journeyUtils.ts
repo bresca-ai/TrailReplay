@@ -14,6 +14,8 @@ const TRANSPORT_SPEEDS: Record<string, number> = {
   bike: 15,
   walk: 4,
   ferry: 25,
+  'ski-lift': 12,
+  'snowboard-lift': 12,
 };
 
 // Transport mode icons
@@ -25,6 +27,8 @@ export const TRANSPORT_ICONS: Record<string, string> = {
   bike: '🚲',
   walk: '🚶',
   ferry: '⛴️',
+  'ski-lift': '🚠',
+  'snowboard-lift': '🚠',
 };
 
 // Moving map markers can use 3D models; text overlays still use emoji.
@@ -37,7 +41,73 @@ export const TRANSPORT_MARKERS: Record<string, string> = {
   train: '3d-train',
   plane: '3d-plane',
   ferry: '3d-sailboat',
+  'ski-lift': '3d-ski-lift',
+  'snowboard-lift': '3d-snowboard-lift',
 };
+
+// Ignore small elevation reversals caused by bumps or noisy GPX data. The
+// direction changes at the turning point once the new trend gains 10 metres.
+const SNOW_DIRECTION_CHANGE_METRES = 10;
+type SnowDirection = { start: number; uphill: boolean };
+const snowDirections = new WeakMap<GPXPoint[], SnowDirection[]>();
+
+function getSnowDirections(points: GPXPoint[]): SnowDirection[] {
+  const cached = snowDirections.get(points);
+  if (cached) return cached;
+  const valid = points.filter(p => Number.isFinite(p.distance) && Number.isFinite(p.elevation));
+  const directions: SnowDirection[] = [];
+  if (valid.length < 2) return directions;
+
+  let low = valid[0], high = valid[0];
+  let uphill: boolean | null = null;
+  for (const point of valid.slice(1)) {
+    if (uphill === null) {
+      if (point.elevation < low.elevation) low = point;
+      if (point.elevation > high.elevation) high = point;
+      if (point.elevation - low.elevation >= SNOW_DIRECTION_CHANGE_METRES) {
+        uphill = true;
+        high = point;
+        directions.push({ start: valid[0].distance, uphill: true });
+      } else if (high.elevation - point.elevation >= SNOW_DIRECTION_CHANGE_METRES) {
+        uphill = false;
+        low = point;
+        directions.push({ start: valid[0].distance, uphill: false });
+      }
+    } else if (uphill) {
+      if (point.elevation > high.elevation) high = point;
+      if (high.elevation - point.elevation >= SNOW_DIRECTION_CHANGE_METRES) {
+        directions.push({ start: high.distance, uphill: false });
+        uphill = false;
+        low = point;
+      }
+    } else {
+      if (point.elevation < low.elevation) low = point;
+      if (point.elevation - low.elevation >= SNOW_DIRECTION_CHANGE_METRES) {
+        directions.push({ start: low.distance, uphill: true });
+        uphill = true;
+        high = point;
+      }
+    }
+  }
+  snowDirections.set(points, directions);
+  return directions;
+}
+
+/** Choose the snow marker from significant elevation trends, including when seeking. */
+export function resolveSnowMarker(icon: string, track: GPXTrack | undefined, point: GPXPoint | null): string {
+  const match = /^(3d-(?:skimo|split|alpine|free))-(up|down)$/.exec(icon);
+  if ((!match && icon !== '3d-ski' && icon !== '3d-snowboard') || !track || !point || !Number.isFinite(point.distance)) return icon;
+  const directions = getSnowDirections(track.points);
+  if (!directions.length) return icon;
+  let low = 0, high = directions.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (directions[middle].start <= point.distance) low = middle; else high = middle - 1;
+  }
+  const uphill = directions[low].uphill;
+  if (icon === '3d-ski' || icon === '3d-snowboard') return uphill ? `${icon}-lift` : icon;
+  return `${match![1]}-${uphill ? 'up' : 'down'}`;
+}
 
 /**
  * Represents a point in the flattened journey coordinate array

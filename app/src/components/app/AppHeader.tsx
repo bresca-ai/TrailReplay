@@ -14,8 +14,6 @@ interface AppHeaderProps {
   onToggleSidebar: () => void;
   history: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
   menuDesign: MenuDesign;
-  onSwitchMenu: () => void;
-  menuSwitchDisabled: boolean;
 }
 
 export function AppHeader({
@@ -27,8 +25,6 @@ export function AppHeader({
   onToggleSidebar,
   history,
   menuDesign,
-  onSwitchMenu,
-  menuSwitchDisabled,
 }: AppHeaderProps) {
   const { t, language } = useI18n();
   const modifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -63,9 +59,6 @@ export function AppHeader({
 
       <div className="ml-2 flex shrink-0 items-center gap-1 sm:gap-2">
         <SupportButton />
-        <button type="button" onClick={onSwitchMenu} disabled={menuSwitchDisabled} className="hidden rounded-lg px-2.5 py-2 text-[11px] font-semibold text-white/85 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40 lg:inline-flex">
-          {t(menuDesign === 'new' ? 'menuFeedback.tryPrevious' : 'menuFeedback.tryNew')}
-        </button>
         <a
           href={localizedSitePath('/tutorial', language)}
           onClick={() => trackEvent('help_cta_clicked', {

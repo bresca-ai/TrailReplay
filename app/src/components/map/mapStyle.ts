@@ -7,6 +7,8 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 // A coarse, low-zoom parent layer covers the distant horizon with a small
 // number of requests, while the full-resolution layer fills in above it.
 export const BASEMAP_FALLBACK_MAX_ZOOM = 8;
+// Sentinel's WMS rejects very coarse requests with an image containing an error.
+export const WINTER_IMAGERY_MIN_ZOOM = 7;
 
 export const BASEMAP_PRESENTATIONS: Record<string, {
   fallbackLayerId: string;
@@ -20,6 +22,7 @@ export const BASEMAP_PRESENTATIONS: Record<string, {
   outdoor: { layerId: 'opentopomap', sourceId: 'opentopomap', fallbackLayerId: 'fallback-opentopomap', fallbackSourceId: 'fallback-opentopomap' },
   'esri-clarity': { layerId: 'esri-clarity', sourceId: 'esri-clarity', fallbackLayerId: 'fallback-esri-clarity', fallbackSourceId: 'fallback-esri-clarity' },
   wayback: { layerId: 'wayback', sourceId: 'wayback', fallbackLayerId: 'fallback-wayback', fallbackSourceId: 'fallback-wayback' },
+  'sentinel-winter': { layerId: 'sentinel-winter', sourceId: 'sentinel-winter', fallbackLayerId: 'fallback-esri-clarity', fallbackSourceId: 'fallback-esri-clarity' },
   'mapbox-streets': { layerId: 'mapbox-streets', sourceId: 'mapbox-streets', fallbackLayerId: 'fallback-mapbox-streets', fallbackSourceId: 'fallback-mapbox-streets' },
 };
 
@@ -129,6 +132,11 @@ export const MAP_STYLE = {
       url: 'https://tiles.openfreemap.org/planet',
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · © <a href="https://openmaptiles.org/">OpenMapTiles</a>',
     },
+    'terrain-relief-dem': {
+      type: 'raster-dem',
+      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+      tileSize: 256, encoding: 'terrarium', maxzoom: 12,
+    },
     'terrain-dem': {
       type: 'raster-dem',
       tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
@@ -153,6 +161,7 @@ export const MAP_STYLE = {
     { id: 'opentopomap', type: 'raster', source: 'opentopomap', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
     { id: 'street', type: 'raster', source: 'osm', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
     { id: 'mapbox-streets', type: 'raster', source: 'mapbox-streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
+    { id: 'terrain-relief', type: 'hillshade', source: 'terrain-relief-dem', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.26, 'hillshade-shadow-color': 'rgba(14,24,18,0.82)', 'hillshade-highlight-color': 'rgba(255,243,214,0.55)', 'hillshade-accent-color': 'rgba(94,106,82,0.35)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } },
     {
       id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings-vector', 'source-layer': 'building',
       minzoom: 13, layout: { visibility: 'none' },

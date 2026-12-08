@@ -105,8 +105,8 @@ export function getStatsOverlayDrawRect(params: {
     const drawX = (params.elementRect.left - params.containerRect.left - params.cropX) * posScale;
     const drawY = (params.elementRect.top - params.containerRect.top - params.cropY) * posScale;
     return {
-      drawX: Math.max(0, Math.min(params.recordW - drawWidth, drawX)),
-      drawY: Math.max(0, Math.min(params.recordH - drawHeight, drawY)),
+      drawX,
+      drawY,
       drawWidth,
       drawHeight,
     };

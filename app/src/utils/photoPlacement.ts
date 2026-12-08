@@ -2,6 +2,7 @@ import type { PendingPicturePlacement, PictureAnnotation } from '@/types';
 import type { NormalizedPhotoMetadata } from '@/utils/photoMetadata';
 import type { TimestampPlacementFailureReason, TimestampPlacementMatch } from '@/utils/photoTimelinePlacement';
 import type { RouteMatch } from '@/utils/routeProjection';
+import { calculateDistance } from '@/utils/gpx/trackStats';
 
 export type ProcessPhotoResult =
   | { kind: 'picture'; picture: PictureAnnotation }
@@ -127,6 +128,18 @@ export function resolvePhotoPlacement(params: {
 
   const hasGpsCoordinates = metadata.latitude !== undefined && metadata.longitude !== undefined;
 
+  // A reliable capture time chooses the correct leg where a route crosses
+  // itself. Cross-check GPS so an incorrect camera clock cannot silently
+  // move a photo to an unrelated part of the track.
+  const timestampAgreesWithGps = hasGpsCoordinates && timestampPlacement
+    && calculateDistance(metadata.latitude!, metadata.longitude!, timestampPlacement.lat, timestampPlacement.lon) <= GPS_ROUTE_MATCH_THRESHOLD_METERS;
+  if (timestampPlacement && (!hasGpsCoordinates || timestampAgreesWithGps)) {
+    return createPicture({
+      id, file, displayFile, url, timestamp, match: timestampPlacement,
+      placementSource: 'timestamp', fallbackProgress,
+    });
+  }
+
   if (hasGpsCoordinates && gpsRouteMatch && gpsRouteMatch.distanceMeters <= GPS_ROUTE_MATCH_THRESHOLD_METERS) {
     return createPicture({
       id,
@@ -140,18 +153,6 @@ export function resolvePhotoPlacement(params: {
     });
   }
 
-  if (!hasGpsCoordinates && timestampPlacement) {
-    return createPicture({
-      id,
-      file,
-      displayFile,
-      url,
-      timestamp,
-      match: timestampPlacement,
-      placementSource: 'timestamp',
-      fallbackProgress,
-    });
-  }
 
   return createPendingPlacement({
     id,

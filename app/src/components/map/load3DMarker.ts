@@ -26,7 +26,19 @@ export async function load3DModelModule(icon: string) {
 }
 
 function importModelModule(icon: string) {
-  return (icon === '3d-road-runner' ? import('./road-runner3d')
+  return (icon === '3d-ski' ? import('./skiMarker3d')
+    : icon === '3d-snowboard' ? import('./snowboardMarker3d')
+    : icon === '3d-skimo-up' ? import('./skimo-upMarker3d')
+    : icon === '3d-skimo-down' ? import('./skimo-downMarker3d')
+    : icon === '3d-split-up' ? import('./split-upMarker3d')
+    : icon === '3d-split-down' ? import('./split-downMarker3d')
+    : icon === '3d-alpine-up' ? import('./alpine-upMarker3d')
+    : icon === '3d-alpine-down' ? import('./alpine-downMarker3d')
+    : icon === '3d-free-up' ? import('./free-upMarker3d')
+    : icon === '3d-free-down' ? import('./free-downMarker3d')
+    : icon === '3d-ski-lift' ? import('./ski-liftMarker3d')
+    : icon === '3d-snowboard-lift' ? import('./snowboard-liftMarker3d')
+    : icon === '3d-road-runner' ? import('./road-runner3d')
     : icon === '3d-trail-runner' ? import('./trail-runner3d')
       : icon === '3d-hiker' ? import('./hiker3d')
       : icon === '3d-swimmer' ? import('./swimmer3d')

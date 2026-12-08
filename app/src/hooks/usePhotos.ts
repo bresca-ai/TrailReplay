@@ -70,6 +70,7 @@ export function usePhotos() {
         photo_image_file_count: imageFiles.length,
       });
       const queuedPlacements: PendingPicturePlacement[] = [];
+      const placedPictures: PictureAnnotation[] = [];
       let relinkedCount = 0;
 
       for (const file of imageFiles) {
@@ -103,12 +104,17 @@ export function usePhotos() {
         });
 
         if (result.kind === 'picture') {
-          addPicture(result.picture);
+          placedPictures.push(result.picture);
           continue;
         }
 
         queuedPlacements.push(result.pendingPlacement);
       }
+
+      // Keep newly imported photos in capture order when EXIF times exist.
+      // Untimed photos retain their relative order after the timed ones.
+      placedPictures.sort((a, b) => (a.timestamp?.getTime() ?? Infinity) - (b.timestamp?.getTime() ?? Infinity));
+      placedPictures.forEach(addPicture);
 
       queuedPlacements.forEach((pendingPlacement) => {
         queuePendingPicturePlacement(pendingPlacement);

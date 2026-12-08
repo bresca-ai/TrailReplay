@@ -23,7 +23,7 @@ type ActivityIconOption = {
 const svgIconBasePath = '/media/images/activity-icons';
 
 export const RUNNER_3D_ICON = '3d-runner';
-export const MODEL_3D_ICONS = [RUNNER_3D_ICON, '3d-motorbike', '3d-motocross', '3d-race-motorbike', '3d-paraglider', '3d-bus', '3d-plane', '3d-train', '3d-boat', '3d-sailboat', '3d-kayak', '3d-race-car', '3d-rally', '3d-road-runner', '3d-trail-runner', '3d-hiker', '3d-swimmer', '3d-road-bike', '3d-gravel-bike', '3d-mountain-bike'] as const;
+export const MODEL_3D_ICONS = [RUNNER_3D_ICON, '3d-motorbike', '3d-motocross', '3d-race-motorbike', '3d-paraglider', '3d-bus', '3d-plane', '3d-train', '3d-boat', '3d-sailboat', '3d-kayak', '3d-race-car', '3d-rally', '3d-road-runner', '3d-trail-runner', '3d-hiker', '3d-swimmer', '3d-road-bike', '3d-gravel-bike', '3d-mountain-bike', '3d-ski', '3d-snowboard', '3d-skimo-up', '3d-skimo-down', '3d-split-up', '3d-split-down', '3d-alpine-up', '3d-alpine-down', '3d-free-up', '3d-free-down', '3d-ski-lift', '3d-snowboard-lift'] as const;
 export function is3DActivityIcon(value: string): boolean { return value.startsWith(CUSTOM_MODEL_PREFIX) || (MODEL_3D_ICONS as readonly string[]).includes(value); }
 
 export const ACTIVITY_ICONS: ActivityIconOption[] = [
@@ -47,6 +47,18 @@ export const ACTIVITY_ICONS: ActivityIconOption[] = [
   { value: '3d-kayak', labelKey: 'activities.kayak', label: 'Kayak', kind: '3d', content: '/media/images/animated-markers/runner-steady.svg' },
   { value: '3d-race-car', labelKey: 'activities.car', label: 'Race car', kind: '3d', content: '/media/images/animated-markers/race-car-steady.svg' },
   { value: '3d-rally', labelKey: 'activities.car', label: 'Rally car', kind: '3d', content: '/media/images/animated-markers/rally-steady.svg' },
+  { value: '3d-ski', labelKey: 'snowMarkers.ski', kind: '3d', content: '/media/images/3d-marker-previews/ski.png' },
+  { value: '3d-snowboard', labelKey: 'snowMarkers.snowboard', kind: '3d', content: '/media/images/3d-marker-previews/snowboard.png' },
+  { value: '3d-skimo-up', labelKey: 'snowMarkers.skimo-up', kind: '3d', content: '/media/images/3d-marker-previews/skimo-up.png' },
+  { value: '3d-skimo-down', labelKey: 'snowMarkers.skimo-down', kind: '3d', content: '/media/images/3d-marker-previews/skimo-down.png' },
+  { value: '3d-split-up', labelKey: 'snowMarkers.split-up', kind: '3d', content: '/media/images/3d-marker-previews/split-up.png' },
+  { value: '3d-split-down', labelKey: 'snowMarkers.split-down', kind: '3d', content: '/media/images/3d-marker-previews/split-down.png' },
+  { value: '3d-alpine-up', labelKey: 'snowMarkers.alpine-up', kind: '3d', content: '/media/images/3d-marker-previews/alpine-up.png' },
+  { value: '3d-alpine-down', labelKey: 'snowMarkers.alpine-down', kind: '3d', content: '/media/images/3d-marker-previews/alpine-down.png' },
+  { value: '3d-free-up', labelKey: 'snowMarkers.free-up', kind: '3d', content: '/media/images/3d-marker-previews/free-up.png' },
+  { value: '3d-free-down', labelKey: 'snowMarkers.free-down', kind: '3d', content: '/media/images/3d-marker-previews/free-down.png' },
+  { value: '3d-ski-lift', labelKey: 'snowMarkers.ski-lift', kind: '3d', content: '/media/images/3d-marker-previews/ski-lift.png' },
+  { value: '3d-snowboard-lift', labelKey: 'snowMarkers.snowboard-lift', kind: '3d', content: '/media/images/3d-marker-previews/snowboard-lift.png' },
   { value: 'animated-runner-steady', labelKey: 'activities.running', label: 'Runner Steady', kind: 'animated', content: '/media/images/animated-markers/runner-steady.svg' },
   { value: 'animated-runner-tired', labelKey: 'activities.running', label: 'Runner Tired', kind: 'animated', content: '/media/images/animated-markers/runner-tired.svg' },
   { value: 'animated-runner-finish', labelKey: 'activities.running', label: 'Runner Finish', kind: 'animated', content: '/media/images/animated-markers/runner-finish.svg' },

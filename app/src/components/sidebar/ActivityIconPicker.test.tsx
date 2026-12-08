@@ -38,3 +38,15 @@ describe('character picker', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+describe('paired snow markers', () => {
+  it.each(['skimo', 'split', 'alpine', 'free'])('shows one option for %s and accepts an existing downhill selection', (sport) => {
+    const onSelect = vi.fn();
+    render(<ActivityIconPicker value={`3d-${sport}-down`} color="#c1652f" onSelect={onSelect} onClose={vi.fn()} />);
+    expect(screen.getByTestId('3d-preview').textContent).toBe(`3d-${sport}-up`);
+    expect(screen.getByRole('button', { name: `snowMarkers.${sport}` }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: `snowMarkers.${sport}-down` })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use marker' }));
+    expect(onSelect).toHaveBeenCalledWith(`3d-${sport}-up`);
+  });
+});

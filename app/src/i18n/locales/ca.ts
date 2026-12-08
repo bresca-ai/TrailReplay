@@ -172,7 +172,10 @@ export const ca = {
       mono: 'Blanc i negre',
       noir: 'Noir',
     },
-    mapStyles: {
+    enhancedTerrain: 'Ombrejat millorat del terreny',
+    winterLoading: 'Cercant imatges hivernals…',
+    winterUnavailable: 'No hi ha imatges hivernals disponibles per a aquesta ruta; es mostra el satèl·lit.',
+    mapStyles: { winter: 'Satèl·lit hivernal',
       satellite: 'Satèl·lit',
       topo: 'Topogràfic',
       street: 'Carrers',
@@ -457,6 +460,7 @@ export const ca = {
     red: 'Vermell',
     purple: 'Lila',
   },
+  snowMarkers: { 'skimo': 'Esquí de muntanya de competició', 'split': 'Splitboard', 'alpine': 'Alpinista', 'free': 'Freeride', 'ski': 'Esquí alpí', 'snowboard': 'Surf de neu', 'skimo-up': 'Esquí de muntanya de competició: pujada', 'skimo-down': 'Esquí de muntanya de competició: baixada', 'split-up': 'Splitboard: pujada', 'split-down': 'Splitboard: baixada', 'alpine-up': 'Alpinista: pujada', 'alpine-down': 'Alpinista: baixada', 'free-up': 'Freeride: pujada', 'free-down': 'Freeride: baixada', 'ski-lift': 'Esquiador al telecadira', 'snowboard-lift': 'Surfista de neu al telecadira' },
   activities: {
     running: 'Córrer',
     runner: 'Corredor',

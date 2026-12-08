@@ -12,3 +12,8 @@ export const DEFAULT_MAP_SKY = {
   'fog-ground-blend': 1,
   'atmosphere-blend': 0,
 } satisfies SkySpecification;
+
+// Keep enhanced relief independent of atmospheric fog. A single clear sky
+// colour also matches the map container and export canvas behind transparent
+// horizon pixels, so preview and exported frames use the same background.
+export const ENHANCED_TERRAIN_SKY = { ...DEFAULT_MAP_SKY } satisfies SkySpecification;

@@ -9,8 +9,7 @@ import { projectCoordinateToJourney, projectCoordinateToTracks } from '@/utils/r
 /**
  * Where a piece of media belongs on the route.
  *
- * Photos and clips answer that question the same way — GPS first, capture time
- * second — so both go through this one implementation. Anything that placed
+ * Photos and clips share the route and capture-time lookup routines. Anything that placed
  * media by re-deriving the route maths on its own would drift away from the
  * placement the rest of the app uses.
  */

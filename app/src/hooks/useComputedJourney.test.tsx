@@ -47,7 +47,7 @@ describe('useComputedJourney', () => {
     expect(result.current.computedJourney?.coordinates).toBe(initialCoordinates);
     expect(result.current.totalDuration).toBe(30_000);
   });
-  it.each([['car', '3d-race-car'], ['bike', '3d-road-bike'], ['walk', '3d-hiker'], ['bus', '3d-bus'], ['plane', '3d-plane'], ['train', '3d-train'], ['ferry', '3d-sailboat']] as const)(
+  it.each([['car', '3d-race-car'], ['bike', '3d-road-bike'], ['walk', '3d-hiker'], ['bus', '3d-bus'], ['plane', '3d-plane'], ['train', '3d-train'], ['ferry', '3d-sailboat'], ['ski-lift', '3d-ski-lift'], ['snowboard-lift', '3d-snowboard-lift']] as const)(
     'selects the default %s marker during transport', (mode, icon) => {
       useAppStore.getState().addTransportSegment({ lat: 42, lon: 1 }, { lat: 42.1, lon: 1.1 }, mode);
       useAppStore.getState().setPlayback({ progress: 0.5 });
@@ -56,6 +56,28 @@ describe('useComputedJourney', () => {
       expect(result.current.currentIcon).toBe(icon);
     },
   );
+
+  it('automatically selects the chairlift on an uphill alpine ski track', () => {
+    useAppStore.getState().addTrack({ ...track(), activityIcon: '3d-ski' });
+    useAppStore.getState().setPlayback({ progress: 0.5 });
+    const { result } = renderHook(() => useComputedJourney());
+    expect(result.current.currentIcon).toBe('3d-ski-lift');
+  });
+
+  it('applies scheduled skier and chairlift marker changes while scrubbing', () => {
+    const skiTrack = { ...track(), activityIcon: '3d-ski', points: track().points.map((point, index) => ({ ...point, elevation: 120 - index * 20 })) };
+    useAppStore.getState().addTrack(skiTrack);
+    useAppStore.getState().addIconChange({ id: 'lift', progress: 0.3, icon: '3d-ski-lift' });
+    useAppStore.getState().addIconChange({ id: 'ski', progress: 0.7, icon: '3d-ski' });
+    const { result } = renderHook(() => useComputedJourney());
+    expect(result.current.currentIcon).toBe('3d-ski');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.5 }));
+    expect(result.current.currentIcon).toBe('3d-ski-lift');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.8 }));
+    expect(result.current.currentIcon).toBe('3d-ski');
+    act(() => useAppStore.getState().setPlayback({ progress: 0.1 }));
+    expect(result.current.currentIcon).toBe('3d-ski');
+  });
 
   it('honours a seven-second transport between one-minute routes in uniform mode', () => {
     const first = track();
