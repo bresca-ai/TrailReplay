@@ -47,9 +47,9 @@ export function AppHeader({
             />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-[11px] font-bold leading-none tracking-[0.02em] sm:text-sm">
+            <p className="truncate text-[11px] font-bold leading-none tracking-[0.02em] sm:text-sm">
               {t('app.title')}
-            </h1>
+            </p>
             <p className="hidden truncate text-[10px] leading-tight opacity-70 sm:block">
               {t('app.subtitle')}
             </p>

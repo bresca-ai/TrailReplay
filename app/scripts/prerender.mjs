@@ -23,12 +23,14 @@ let rendered;
 let localizedHelpMetadata;
 let localizedLandingMetadata;
 let localizedHomeMetadata;
+let localizedStructuredData;
 try {
   const module = await vite.ssrLoadModule('/src/prerender/entry-server.tsx');
   rendered = module.renderAllPages();
   localizedHelpMetadata = module.localizedHelpMetadata;
   localizedLandingMetadata = module.localizedLandingMetadata;
   localizedHomeMetadata = module.localizedHomeMetadata;
+  localizedStructuredData = module.localizedStructuredData;
 } finally {
   await vite.close();
 }
@@ -42,6 +44,7 @@ for (const file of Object.keys(rendered)) {
   if (!templates.has(base)) templates.set(base, await readFile(path.join(distRoot, base), 'utf8'));
 }
 const escapeHtml = (text) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const serializeJsonLd = (data) => JSON.stringify(data).replaceAll('<', '\\u003c');
 
 for (const [file, markup] of Object.entries(rendered)) {
   const target = path.join(distRoot, file);
@@ -78,7 +81,8 @@ for (const [file, markup] of Object.entries(rendered)) {
         .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/, `<meta property="og:description" content="${description}" />`)
         .replace(/<meta name="twitter:title" content="[^"]*"\s*\/>/, `<meta name="twitter:title" content="${title}" />`)
         .replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/, `<meta name="twitter:description" content="${description}" />`)
-        .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '');
+        .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
+        .replace('</head>', `    <script type="application/ld+json">${serializeJsonLd(localizedStructuredData(language, 'index'))}</script>\n  </head>`);
     }
   }
   if (helpSlugs.includes(slug) || landingSlugs.includes(slug)) {
@@ -103,7 +107,8 @@ for (const [file, markup] of Object.entries(rendered)) {
         .replace(/<meta property="og:url" content="[^"]*"\s*\/>/, `<meta property="og:url" content="${url}" />`)
         .replace(/<meta property="og:title" content="[^"]*"\s*\/>/, `<meta property="og:title" content="${title}" />`)
         .replace(/<meta property="og:description" content="[^"]*"\s*\/>/, `<meta property="og:description" content="${description}" />`)
-        .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '');
+        .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
+        .replace('</head>', `    <script type="application/ld+json">${serializeJsonLd(localizedStructuredData(language, slug))}</script>\n  </head>`);
     }
   }
   await mkdir(path.dirname(target), { recursive: true });

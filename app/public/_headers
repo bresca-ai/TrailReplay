@@ -12,6 +12,24 @@
 /sitemap.xml
   Cache-Control: public, max-age=86400
 
+/sitemap-video.xml
+  Cache-Control: public, max-age=86400
+
+/strava-callback
+  X-Robots-Tag: noindex, nofollow
+
+/strava-callback.html
+  X-Robots-Tag: noindex, nofollow
+
+/app-v1
+  X-Robots-Tag: noindex, nofollow
+
+/app-v1/
+  X-Robots-Tag: noindex, nofollow
+
+/app-v1.html
+  X-Robots-Tag: noindex, nofollow
+
 /ads.txt
   Cache-Control: public, max-age=86400
 

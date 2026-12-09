@@ -102,6 +102,8 @@ for (const locale of ['es', 'ca', 'de', 'fr', 'zh-tw']) {
   const lang = locale === 'zh-tw' ? 'zh-TW' : locale;
   if (!html.includes(`<html lang="${lang}">`)) failures.push(`${file} has incorrect language`);
   if (!html.includes(`rel="canonical" href="https://trailreplay.com/${locale}/"`)) failures.push(`${file} has incorrect canonical`);
+  if (!html.includes('application/ld+json')) failures.push(`${file} is missing localized structured data`);
+  validateStructuredData(html, file);
   if (!/<h1[\s>]/.test(html) || html.includes('<div id="root"></div>')) failures.push(`${file} is not prerendered`);
   for (const code of ['en', 'es', 'ca', 'de', 'fr', 'zh-TW']) {
     const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
@@ -122,6 +124,8 @@ for (const locale of ['es', 'ca', 'de', 'fr', 'zh-tw']) {
     if (!description || !englishDescription || description[1] === englishDescription[1]) failures.push(`${file} is missing a localized description`);
     if (!html.includes(`<html lang="${lang}">`)) failures.push(`${file} has incorrect language`);
     if (!html.includes(`rel="canonical" href="https://trailreplay.com/${locale}/${slug}"`)) failures.push(`${file} has incorrect canonical`);
+    if (!html.includes('application/ld+json')) failures.push(`${file} is missing localized structured data`);
+    validateStructuredData(html, file);
     for (const code of ['en', 'es', 'ca', 'de', 'fr', 'zh-TW']) {
       const prefix = code === 'en' ? '' : `/${code.toLowerCase()}`;
       if (!html.includes(`hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}"`)) failures.push(`${file} is missing ${code} alternate`);
@@ -136,6 +140,8 @@ for (const slug of ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycl
   const html = await readFile(path.join(distRoot, file), 'utf8');
   if (!html.includes('<html lang="de">')) failures.push(`${file} has incorrect language`);
   if (!html.includes(`rel="canonical" href="https://trailreplay.com/de/${slug}"`)) failures.push(`${file} has incorrect canonical`);
+  if (!html.includes('application/ld+json')) failures.push(`${file} is missing localized structured data`);
+  validateStructuredData(html, file);
   for (const code of ['en', 'de']) {
     const prefix = code === 'en' ? '' : '/de';
     if (!html.includes(`hreflang="${code}" href="https://trailreplay.com${prefix}/${slug}"`)) failures.push(`${file} is missing ${code} alternate`);

@@ -1,4 +1,4 @@
-import { localizedSitePath } from '@/seo/seoLocale';
+import { localizedHomePath, localizedSitePath } from '@/seo/seoLocale';
 import { BookOpen, Download, FileCode2, Globe2, MapPinned } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { HelpLayout } from './HelpLayout';
@@ -84,7 +84,7 @@ export function GpxDownloadGuidePage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <a
-              href="/"
+              href={localizedHomePath(language)}
               onClick={() => trackEvent('help_cta_clicked', {
                 cta_location: 'gpx_guide',
                 target_page: 'app',
@@ -128,7 +128,7 @@ export function GpxDownloadGuidePage() {
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <a
-            href="/"
+            href={localizedHomePath(language)}
             onClick={() => trackEvent('help_cta_clicked', {
               cta_location: 'gpx_guide',
               target_page: 'app',

@@ -97,12 +97,14 @@ export default defineConfig(({ command, mode }) => {
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) return 'react-vendor';
           if (id.includes('maplibre-gl')) return 'maplibre';
+          if (id.includes('/three/')) return 'three-vendor';
           if (id.includes('mp4-muxer') || id.includes('fix-webm-duration')) return 'video-export';
+          if (id.includes('heic-to')) return 'heic-decoder';
           if (
             id.includes('exifr') ||
             id.includes('exifreader') ||
-            id.includes('heic-to') ||
             id.includes('@xmldom')
           ) return 'media-processing';
           if (id.includes('recharts')) return 'charts';

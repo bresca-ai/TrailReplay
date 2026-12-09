@@ -58,20 +58,120 @@ export function renderAllPages(): Record<string, string> {
   return result;
 }
 
+const CONCISE_AGENTS_TITLES: Record<Exclude<(typeof LANGUAGE_CODES)[number], 'en'>, string> = {
+  es: 'Agentes de IA para vídeos de rutas GPX',
+  ca: 'Agents d’IA per a vídeos de rutes GPX',
+  de: 'KI-Agenten für 3D-GPX-Routenvideos',
+  fr: 'Agents IA pour vidéos de parcours GPX',
+  'zh-TW': '用 AI 代理自動製作 3D GPX 路線影片',
+};
+
 export function localizedHelpMetadata(language: (typeof LANGUAGE_CODES)[number], slug: string) {
   if (slug === 'releases') return { title: releaseCopy[language].title, description: releaseCopy[language].metadata };
   const key = slug === 'gpx-download-guide' ? 'gpxGuide' : slug;
+  const title = slug === 'agents' && language !== 'en'
+    ? CONCISE_AGENTS_TITLES[language]
+    : translate(language, `help.${key}.title`);
   return {
-    title: translate(language, `help.${key}.title`),
+    title,
     description: translate(language, `help.${key}.description`),
   };
 }
 
 export function localizedLandingMetadata(language: (typeof LANGUAGE_CODES)[number], slug: SeoLandingSlug) {
   const page = language === 'de' ? SEO_LANDING_PAGES_DE[slug] : translateSeoCopy(SEO_LANDING_PAGES[slug], language);
-  return { title: page.title, description: page.description };
+  return { title: page.title, description: page.description, faq: page.faq };
 }
 
 export function localizedHomeMetadata(language: Exclude<(typeof LANGUAGE_CODES)[number], 'en'>) {
   return HOME_TRANSLATIONS[language];
+}
+
+export function localizedStructuredData(language: Exclude<(typeof LANGUAGE_CODES)[number], 'en'>, slug: string) {
+  const prefix = `/${language.toLowerCase()}`;
+  const homeUrl = `https://trailreplay.com${prefix}/`;
+
+  if (slug === 'index') {
+    const metadata = HOME_TRANSLATIONS[language];
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: 'TrailReplay',
+      url: homeUrl,
+      inLanguage: language,
+      description: metadata.description,
+      applicationCategory: 'MultimediaApplication',
+      operatingSystem: 'Web Browser',
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+    };
+  }
+
+  const pageUrl = `https://trailreplay.com${prefix}/${slug}`;
+
+  if (seoSlugs.includes(slug as SeoLandingSlug)) {
+    const metadata = localizedLandingMetadata(language, slug as SeoLandingSlug);
+    const graph: Record<string, unknown>[] = [
+      {
+        '@type': 'SoftwareApplication',
+        name: `TrailReplay — ${metadata.title}`,
+        url: pageUrl,
+        inLanguage: language,
+        description: metadata.description,
+        applicationCategory: 'MultimediaApplication',
+        operatingSystem: 'Web Browser',
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'TrailReplay', item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: metadata.title, item: pageUrl },
+        ],
+      },
+    ];
+    if (metadata.faq?.length) {
+      graph.push({
+        '@type': 'FAQPage',
+        inLanguage: language,
+        mainEntity: metadata.faq.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
+          },
+        })),
+      });
+    }
+    return { '@context': 'https://schema.org', '@graph': graph };
+  }
+
+  const metadata = localizedHelpMetadata(language, slug);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: metadata.title,
+        url: pageUrl,
+        inLanguage: language,
+        description: metadata.description,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'TrailReplay', item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: metadata.title, item: pageUrl },
+        ],
+      },
+    ],
+  };
 }

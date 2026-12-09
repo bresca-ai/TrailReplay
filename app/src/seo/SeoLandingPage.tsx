@@ -6,7 +6,7 @@ import { RouteImportWalkthrough } from '@/help/RouteImportWalkthrough';
 import { trackEvent } from '@/utils/analytics';
 import { SEO_LANDING_PAGES, type SeoLandingPageConfig } from './seoPages';
 import { SEO_LANDING_PAGES_DE } from './seoPages.de';
-import { seoLocalizedPath } from './seoLocale';
+import { localizedHomePath, seoLocalizedPath } from './seoLocale';
 import { landingLanguage, landingLanguages, translateSeoCopy } from './seoTranslations';
 import { languageLabels, type LanguageCode } from '@/i18n/translations';
 import { seoUi } from './seoUi';
@@ -68,21 +68,21 @@ function HeroMedia({ page, ui }: { page: SeoLandingPageConfig; ui: { [K in keyof
 
   const isRunning = page.heroMedia === 'running-photo';
   return (
-    <div
-      role="img"
-      aria-label={isRunning ? ui.runnerImage : ui.cyclistImage}
-      className="relative aspect-[2/3] overflow-hidden rounded-2xl border-2 border-white/18 bg-no-repeat shadow-[10px_10px_0_rgba(193,101,47,0.28)]"
-      style={{
-        backgroundImage: 'url(/media/images/seo/outdoor-route-stories.webp)',
-        backgroundPosition: isRunning ? 'left center' : 'right center',
-        backgroundSize: 'auto 100%',
-      }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-12 text-xs font-semibold text-white">
+    <figure className="relative aspect-[2/3] overflow-hidden rounded-2xl border-2 border-white/18 bg-[#101713] shadow-[10px_10px_0_rgba(193,101,47,0.28)]">
+      <img
+        src="/media/images/seo/outdoor-route-stories.webp"
+        alt={isRunning ? ui.runnerImage : ui.cyclistImage}
+        width={1448}
+        height={1086}
+        loading="eager"
+        fetchPriority="high"
+        className={`h-full w-full object-cover ${isRunning ? 'object-left' : 'object-right'}`}
+      />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+      <figcaption className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-12 text-xs font-semibold text-white">
         {isRunning ? ui.runnerCaption : ui.cyclistCaption}
-      </div>
-    </div>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -104,7 +104,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--evergreen)]">
       <header className="border-b border-white/10 bg-[var(--evergreen)] text-[var(--canvas)]">
         <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <a href="/" className="flex items-center gap-3" aria-label={ui.home}>
+          <a href={localizedHomePath(activeLanguage)} className="flex items-center gap-3" aria-label={ui.home}>
             <span className="rounded-md bg-white p-1"><img src="/media/images/simplelogo.png" alt="" className="h-6 w-6" /></span>
             <span className="hidden text-sm font-bold tracking-[-0.04em] text-white sm:inline">TRAILREPLAY</span>
           </a>
@@ -131,7 +131,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
             </select>
           </label>
           <a
-            href="/"
+            href={localizedHomePath(activeLanguage)}
             onClick={() => trackSeoCta(localizedPage, 'header')}
             className="tr-btn tr-btn-primary whitespace-nowrap text-xs sm:text-sm"
           >
@@ -148,7 +148,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
               <h1 className="text-4xl font-bold leading-[1.05] tracking-[-0.055em] sm:text-5xl lg:text-6xl">{localizedPage.title}</h1>
               <p className="mt-6 max-w-[62ch] text-base leading-7 text-white/80 sm:text-lg">{localizedPage.description}</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href={localizedPage.slug === 'strava-to-video' ? '#strava' : '/'} onClick={() => localizedPage.slug !== 'strava-to-video' && trackSeoCta(localizedPage, 'hero')} className="tr-btn tr-btn-primary inline-flex items-center gap-2 whitespace-nowrap">
+                <a href={localizedPage.slug === 'strava-to-video' ? '#strava' : localizedHomePath(activeLanguage)} onClick={() => localizedPage.slug !== 'strava-to-video' && trackSeoCta(localizedPage, 'hero')} className="tr-btn tr-btn-primary inline-flex items-center gap-2 whitespace-nowrap">
                   {localizedPage.slug === 'strava-to-video' ? ui.importRoute : ui.animateGpx} <ArrowRight className="h-4 w-4" />
                 </a>
                 <a href="#how-it-works" className="inline-flex items-center gap-2 rounded-md border border-white/22 px-4 py-2 font-medium text-white transition-colors hover:bg-white/10">
@@ -194,7 +194,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
           <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:py-28">
             <div className="lg:sticky lg:top-24">
               <h2 className="text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{localizedPage.featuresTitle}</h2>
-              <a href="/" onClick={() => trackSeoCta(localizedPage, 'features')} className="mt-7 inline-flex items-center gap-2 font-bold text-[var(--trail-orange)] hover:underline">
+              <a href={localizedHomePath(activeLanguage)} onClick={() => trackSeoCta(localizedPage, 'features')} className="mt-7 inline-flex items-center gap-2 font-bold text-[var(--trail-orange)] hover:underline">
                 {ui.tryRoute} <ArrowRight className="h-4 w-4" />
               </a>
             </div>
@@ -248,7 +248,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
         <section className="bg-[var(--trail-orange)] text-[var(--canvas)]">
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
             <div><h2 className="text-3xl font-bold tracking-[-0.04em]">{ui.finalTitle}</h2><p className="mt-2 text-white/78">{ui.finalDescription}</p></div>
-            <a href={localizedPage.slug === 'strava-to-video' ? '#strava' : '/'} onClick={() => localizedPage.slug !== 'strava-to-video' && trackSeoCta(localizedPage, 'final')} className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[var(--evergreen)] px-5 py-3 font-bold text-[var(--canvas)] transition-transform active:translate-y-px">
+            <a href={localizedPage.slug === 'strava-to-video' ? '#strava' : localizedHomePath(activeLanguage)} onClick={() => localizedPage.slug !== 'strava-to-video' && trackSeoCta(localizedPage, 'final')} className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[var(--evergreen)] px-5 py-3 font-bold text-[var(--canvas)] transition-transform active:translate-y-px">
               {localizedPage.slug === 'strava-to-video' ? ui.importRoute : ui.uploadGpx} <Upload className="h-4 w-4" />
             </a>
           </div>
@@ -269,7 +269,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
 
       <footer className="border-t border-[var(--evergreen)]/12 px-4 py-8 text-xs text-[var(--evergreen-60)] sm:px-6">
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <a href={seoLocalizedPath('/', activeLanguage)} className="font-bold text-[var(--evergreen)] hover:underline">
+          <a href={localizedHomePath(activeLanguage)} className="font-bold text-[var(--evergreen)] hover:underline">
             {activeLanguage === 'en' ? 'TrailReplay GPX to Video Converter' : 'TrailReplay'}
           </a>
           <span>{ui.footer}</span>
