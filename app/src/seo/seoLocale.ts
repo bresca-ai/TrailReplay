@@ -33,7 +33,7 @@ export function rememberSeoLanguage(language: LanguageCode): void {
 export function localizedSitePath(href: string, language: LanguageCode): string {
   const [path, fragment] = href.split('#', 2);
   const allLanguages = ['/releases', '/tutorial', '/gpx-download-guide', '/agents', '/gpx-animation', '/strava-to-video'];
-  const germanOnly = ['/garmin-to-video', '/cycling-route-animation', '/running-route-animation', '/cinematic-camera'];
+  const germanOnly = ['/garmin-to-video', '/cycling-route-animation', '/running-route-animation', '/cinematic-camera', '/relive-alternative'];
   const supported = allLanguages.includes(path) || (germanOnly.includes(path) && language === 'de');
   const localized = supported ? seoLocalizedPath(path, language) : path;
   return fragment === undefined ? localized : `${localized}#${fragment}`;

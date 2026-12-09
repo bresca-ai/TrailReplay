@@ -1,5 +1,3 @@
-import exifr from 'exifr';
-
 export type PhotoTimestampSource =
   | 'DateTimeOriginal'
   | 'CreateDate'
@@ -634,6 +632,7 @@ async function readExifReaderMetadata(file: File): Promise<MetadataRecord> {
 export async function readPhotoMetadata(file: File): Promise<NormalizedPhotoMetadata> {
   let metadata: MetadataRecord = {};
   let gpsMetadata: MetadataRecord = {};
+  const { default: exifr } = await import('exifr');
 
   try {
     const parsedMetadata = await exifr.parse(file, {

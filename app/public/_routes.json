@@ -1,5 +1,20 @@
 {
   "version": 1,
-  "include": ["/api/*"],
-  "exclude": []
+  "include": ["/*"],
+  "exclude": [
+    "/assets/*",
+    "/media/*",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/sitemap-video.xml",
+    "/ads.txt",
+    "/llms.txt",
+    "/replay-file.md",
+    "/make-replay.mjs",
+    "/example-recipe.json",
+    "/legal.css",
+    "/legal-i18n.js",
+    "/retained-assets.json",
+    "/mount-kenya-4-day.replay"
+  ]
 }

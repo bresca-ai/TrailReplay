@@ -38,6 +38,7 @@ import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
 import { overlayFontFamily } from '@/utils/typography';
+import { HomeOverviewContent } from '@/prerender/HomeStaticContent';
 
 const Sidebar = lazy(() => import('@/components/sidebar/Sidebar').then((module) => ({ default: module.Sidebar })));
 const FeedbackSolicitation = lazy(() => import('@/components/feedback/FeedbackSolicitation').then((module) => ({ default: module.FeedbackSolicitation })));
@@ -95,7 +96,7 @@ interface StatsResizeGuide {
 function App() {
   const editHistory = useEditHistory();
   const menuDesign: MenuDesign = 'new';
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statsScaleWrapperRef = useRef<HTMLDivElement>(null);
@@ -862,6 +863,9 @@ function App() {
           }}
         />
       </div>
+      {!isFullscreen && !isExporting && (
+        <HomeOverviewContent language={language} as="footer" />
+      )}
     </PlaybackProvider>
     </MenuDesignContext.Provider>
   );

@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink, Sparkles } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
 import { languageLabels, type LanguageCode } from '@/i18n/translations';
-import { localizedSitePath, seoLanguageFromPath, seoLocalizedPath } from '@/seo/seoLocale';
+import { localizedHomePath, localizedSitePath, seoLanguageFromPath, seoLocalizedPath } from '@/seo/seoLocale';
 
 interface HelpHeaderAction {
   href: string;
@@ -29,7 +29,7 @@ export function HelpLayout({ eyebrow, title, description, headerActions = [], ch
       <header className="sticky top-0 z-20 border-b border-[var(--evergreen)] bg-[var(--evergreen)] text-[var(--canvas)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <a
-            href="/"
+            href={localizedHomePath(language)}
             className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] shadow-sm transition-colors hover:border-white/18 hover:bg-black/20"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -83,7 +83,7 @@ export function HelpLayout({ eyebrow, title, description, headerActions = [], ch
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <a
-                  href="/"
+                  href={localizedHomePath(language)}
                   onClick={() => trackEvent('help_cta_clicked', {
                     cta_location: 'help_page',
                     target_page: 'app',
@@ -128,6 +128,8 @@ export function HelpLayout({ eyebrow, title, description, headerActions = [], ch
             <a href={localizedSitePath('/garmin-to-video', language)} className="font-semibold text-[var(--trail-orange)] hover:underline">Garmin to video</a>
             <a href={localizedSitePath('/cycling-route-animation', language)} className="font-semibold text-[var(--trail-orange)] hover:underline">Cycling animation</a>
             <a href={localizedSitePath('/running-route-animation', language)} className="font-semibold text-[var(--trail-orange)] hover:underline">Running animation</a>
+            <a href={localizedSitePath('/cinematic-camera', language)} className="font-semibold text-[var(--trail-orange)] hover:underline">Cinematic camera</a>
+            <a href={localizedSitePath('/relive-alternative', language)} className="font-semibold text-[var(--trail-orange)] hover:underline">Relive alternative</a>
           </div>
         </section>
 
