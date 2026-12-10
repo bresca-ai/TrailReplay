@@ -525,7 +525,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
         const fallbackTemplate = presentation.fallbackSourceId === 'fallback-wayback'
           ? current.waybackItemURL?.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}')
           : fallbackSource && 'tiles' in fallbackSource ? fallbackSource.tiles[0] : template;
-        for (const key of routeTileCorridor(route, BASEMAP_FALLBACK_MAX_ZOOM, 2, 256)) {
+        for (const key of routeTileCorridor(route, BASEMAP_FALLBACK_MAX_ZOOM, 1, 256)) {
           const url = getTileRequestUrl(presentation.fallbackSourceId, key, fallbackTemplate);
           if (!url) continue;
           markRouteTile(url);
