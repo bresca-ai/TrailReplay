@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   getAerialFollowBearing,
   getFlatTerrainBlend,
+  getSignedClimbBlend,
+  getSummitRevealBlend,
   getPlannedAerialBearing,
   getIntroCameraPose,
   getOpeningPreloadProgresses,
@@ -10,6 +12,7 @@ import {
   getRouteBearingAtProgress,
   getRouteCoordinateAtProgress,
   resolveReplayCameraMode,
+  speedAdaptiveAerialDistanceMeters,
 } from './replayCameraPlan';
 import { createDefaultCameraSettings, createDefaultSettings } from '@/store/defaults';
 
@@ -45,19 +48,39 @@ describe('replay camera plan', () => {
     const intro = getIntroCameraPose(input);
     const playback = getPlaybackCameraPose(input);
     expect(intro).toEqual(playback);
-    expect(playback).toMatchObject({ center: [0, 0], pitch: 50 });
+    expect(playback).toMatchObject({ center: [0, 0], pitch: 54 });
     expect(playback!.bearing).toBeCloseTo(90);
-    expect(playback!.zoom).toBeCloseTo(15.88, 1);
-    expect(getPlaybackCameraPose({ ...input, progress: 0.05 })!.pitch).toBeCloseTo(60);
-    expect(getPlaybackCameraPose({ ...input, progress: 0.10 })!.pitch).toBeCloseTo(70);
+    expect(playback!.zoom).toBeCloseTo(16.16, 1);
+    expect(getPlaybackCameraPose({ ...input, progress: 0.05 })!.pitch).toBeCloseTo(64.5);
+    expect(getPlaybackCameraPose({ ...input, progress: 0.10 })!.pitch).toBeCloseTo(75);
   });
 
-  it('keeps automatic zoom constant while adapting pitch to terrain', () => {
+  it('adapts default aerial zoom to marker ground speed and applies user zoom/tilt offsets', () => {
+    const longRoute = Array.from({ length: 101 }, (_, i) => [i * 0.01, 0]); // ~111 km
+    const slowDist = speedAdaptiveAerialDistanceMeters(longRoute, 300); // ~370 m/s
+    const fastDist = speedAdaptiveAerialDistanceMeters(longRoute, 60); // ~1850 m/s
+    expect(fastDist).toBeGreaterThan(slowDist + 400);
+
+    const common = { coordinates: longRoute, elevationData: [], followBehindZoomLevel: 50, cameraMode: 'aerial-follow' as const, progress: 0.5 };
+    const slowPose = getPlaybackCameraPose({ ...common, durationSeconds: 300 })!;
+    const fastPose = getPlaybackCameraPose({ ...common, durationSeconds: 60 })!;
+    expect(slowPose.zoom).toBeGreaterThan(fastPose.zoom + 0.4);
+
+    const offsetPose = getPlaybackCameraPose({ ...common, durationSeconds: 60, cinematicZoomOffset: 0.6, cinematicPitchOffset: -10 })!;
+    expect(offsetPose.zoom).toBeCloseTo(fastPose.zoom + 0.6, 5);
+    expect(offsetPose.pitch).toBeCloseTo(fastPose.pitch - 10, 5);
+  });
+
+  it('flies lower on flat terrain and adapts zoom smoothly without pulsing', () => {
     const route = Array.from({ length: 101 }, (_, i) => [i * 0.001, 0]);
     const flat = route.map((_, i) => ({ progress: i / 100, elevation: 100 }));
     const climb = route.map((_, i) => ({ progress: i / 100, elevation: 100 + i * 12 }));
+    const descent = route.map((_, i) => ({ progress: i / 100, elevation: 1300 - i * 12 }));
     expect(getFlatTerrainBlend(route, flat, 0.5)).toBeGreaterThan(0.9);
     expect(getFlatTerrainBlend(route, climb, 0.5)).toBeLessThan(0.1);
+    expect(getSignedClimbBlend(route, climb, 0.5)).toBeGreaterThan(0.8);
+    expect(getSignedClimbBlend(route, flat, 0.5)).toBeLessThan(0.1);
+    expect(getSignedClimbBlend(route, descent, 0.5)).toBeLessThan(0.1);
     const rolling = Array.from({ length: 1001 }, (_, i) => ({ progress: i / 1000, elevation: 100 + 35 * Math.sin(i * Math.PI / 12) }));
     expect(getFlatTerrainBlend(route, rolling, 0.5)).toBeLessThan(0.1);
     const common = { coordinates: route, followBehindZoomLevel: 50, cameraMode: 'aerial-follow' as const, progress: 0.5 };
@@ -65,14 +88,36 @@ describe('replay camera plan', () => {
     const climbPose = getPlaybackCameraPose({ ...common, elevationData: climb })!;
     for (const elevationData of [flat, climb, rolling]) {
       const zooms = Array.from({ length: 601 }, (_, i) => getPlaybackCameraPose({ ...common, elevationData, progress: i / 600 })!.zoom);
-      expect(Math.max(...zooms) - Math.min(...zooms)).toBeLessThan(1e-10);
+      const maxStep = Math.max(...zooms.slice(1).map((z, i) => Math.abs(z - zooms[i])));
+      expect(maxStep).toBeLessThan(0.01);
     }
-    expect(flatPose.zoom).toBeGreaterThanOrEqual(climbPose.zoom);
-    expect(flatPose.pitch).toBeGreaterThan(climbPose.pitch);
+    expect(flatPose.zoom).toBeGreaterThan(16.3);
+    expect(climbPose.zoom).toBeGreaterThan(16.6);
+    expect(flatPose.pitch).toBeGreaterThan(78);
+    expect(climbPose.pitch).toBeGreaterThan(78);
     const mixed = route.map((_, i) => ({ progress: i / 100, elevation: i < 50 ? 100 : 100 + (i - 50) * 12 }));
     const values = Array.from({ length: 101 }, (_, i) => getFlatTerrainBlend(route, mixed, i / 100));
     expect(Math.max(...values.slice(1).map((value, i) => Math.abs(value - values[i])))).toBeLessThan(0.3);
     expect(getFlatTerrainBlend(route, [], 0.5)).toBe(0);
+  });
+
+  it('stays low while climbing and rises + pitches down when flying over prominent summits', () => {
+    const route = Array.from({ length: 101 }, (_, i) => [i * 0.001, 0]);
+    // Climb 300 m up to a summit at 50% progress, then descend 300 m.
+    const mountain = route.map((_, i) => ({
+      progress: i / 100,
+      elevation: 200 + 300 * Math.max(0, 1 - Math.abs(i - 50) / 25),
+    }));
+    // Do not rise prematurely on the lower/mid climb.
+    expect(getSummitRevealBlend(route, mountain, 0.45)).toBeLessThan(0.05);
+    // Peak right as the marker flies over the crest.
+    expect(getSummitRevealBlend(route, mountain, 0.51)).toBeGreaterThan(0.85);
+    const common = { coordinates: route, elevationData: mountain, followBehindZoomLevel: 50, cameraMode: 'aerial-follow' as const };
+    const climbing = getPlaybackCameraPose({ ...common, progress: 0.42 })!;
+    const crestFlyover = getPlaybackCameraPose({ ...common, progress: 0.51 })!;
+    expect(climbing.pitch).toBeGreaterThan(75);
+    expect(crestFlyover.zoom).toBeLessThan(climbing.zoom - 0.25);
+    expect(crestFlyover.pitch).toBeLessThan(climbing.pitch - 8);
   });
 
   it('does not reverse the planned view just because a straight route descends', () => {

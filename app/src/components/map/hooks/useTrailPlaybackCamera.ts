@@ -127,6 +127,8 @@ interface UseTrailPlaybackCameraParams {
   exportFrame?: CropPreviewMetrics | null;
   followBehindZoomLevel: number;
   followBehindPitch?: number | null;
+  cinematicZoomOffset?: number;
+  cinematicPitchOffset?: number;
   isInTransport: boolean;
   transportModelsEnabled?: boolean;
   isMapLoaded: boolean;
@@ -266,6 +268,8 @@ export function useTrailPlaybackCamera({
   exportFrame,
   followBehindZoomLevel,
   followBehindPitch,
+  cinematicZoomOffset,
+  cinematicPitchOffset,
   isExporting,
   isPlaying,
   sharedComparisonColors,
@@ -286,6 +290,8 @@ export function useTrailPlaybackCamera({
   const smoothedCenterRef = useRef<[number, number] | null>(null);
   const smoothedElevationRef = useRef<number | null>(null);
   const smoothedZoomTargetRef = useRef<number | null>(null);
+  const smoothedZoomRef = useRef<number | null>(null);
+  const smoothedPitchRef = useRef<number | null>(null);
   const trailRevisionRef = useRef(0);
   const transitionStartRef = useRef<{ segmentIndex: number | undefined; pose: TransitionCameraPose } | null>(null);
   const chapterBasePoseRef = useRef<TransitionCameraPose | null>(null);
@@ -359,6 +365,8 @@ export function useTrailPlaybackCamera({
   // being mistaken for terrain noise by the cinematic target filter.
   useEffect(() => {
     smoothedZoomTargetRef.current = null;
+    smoothedZoomRef.current = null;
+    smoothedPitchRef.current = null;
   }, [cameraMode, followBehindZoomLevel]);
 
   useEffect(() => {
@@ -603,9 +611,15 @@ export function useTrailPlaybackCamera({
         targetBearingRef.current = pose.bearing;
         lastCameraFrameTimeRef.current = currentTimeMs;
         smoothedZoomTargetRef.current = pose.zoom;
+        smoothedZoomRef.current = pose.zoom;
+        smoothedPitchRef.current = pose.pitch;
         smoothedElevationRef.current = null;
       }
-    } else if (animationPhase === 'playing' && cameraMode !== 'overview') {
+    } else if (
+      animationPhase === 'playing'
+      && cameraMode !== 'overview'
+      && (isPlaying || isExporting || (cameraMode !== 'cinematic' && cameraMode !== 'aerial-follow'))
+    ) {
       transitionStartRef.current = null;
       // The one dial cinematic mode has, in fractions of the whole replay.
       const anchorSmoothingHalfWindow = cinematicAnchorSmoothingHalfWindow(
@@ -670,6 +684,9 @@ export function useTrailPlaybackCamera({
             progress: playbackProgress,
             // Long routes in short videos widen the automatic flight; see compressionZoomLimit.
             maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, anchorSmoothingHalfWindow),
+            durationSeconds: totalDurationMs / 1000,
+            cinematicZoomOffset,
+            cinematicPitchOffset,
           });
       if (!targetPose) return;
       if (cameraMode === 'aerial-follow' && aerialTerrainPlan?.length) {
@@ -738,7 +755,9 @@ export function useTrailPlaybackCamera({
       const hasAuthoredDistance = (cameraMode === 'aerial-follow' || cameraMode === 'cinematic')
         && (cinematicKeyframes?.some((frame) => frame.scope === 'local' && frame.zoomMode === 'custom') ?? false);
       const preserveUncomposedZoom = Boolean(cue || chapterHandoffRef.current || lastChapterStartRef.current !== null || hasAuthoredDistance);
-      const currentZoom = cameraZoomSmoothingInput(mapRef.current.getZoom(), chapterBasePoseRef.current?.zoom ?? null, preserveUncomposedZoom);
+      const currentZoom = cameraMode === 'aerial-follow' && smoothedZoomRef.current !== null
+        ? smoothedZoomRef.current
+        : cameraZoomSmoothingInput(mapRef.current.getZoom(), chapterBasePoseRef.current?.zoom ?? null, preserveUncomposedZoom);
       const stabilizedZoomTarget = smoothedZoomTargetRef.current === null || deltaMs === null
         ? targetPose.zoom
         : isRepeatedFrame ? smoothedZoomTargetRef.current : smoothZoomTarget(
@@ -756,7 +775,16 @@ export function useTrailPlaybackCamera({
         reactivity,
         frameTimeMultiplier,
       );
-      const newPitch = smoothPitch(chapterBasePoseRef.current?.pitch ?? mapRef.current.getPitch(), targetPose.pitch, undefined, undefined, reactivity, frameTimeMultiplier);
+      smoothedZoomRef.current = newZoom;
+
+      const targetCappedPitch = cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
+        ? terrainPlanPitch(aerialTerrainPlan, playbackProgress, targetPose.pitch)
+        : targetPose.pitch;
+      const currentPitch = cameraMode === 'aerial-follow' && smoothedPitchRef.current !== null
+        ? smoothedPitchRef.current
+        : (chapterBasePoseRef.current?.pitch ?? mapRef.current.getPitch());
+      const newPitch = smoothPitch(currentPitch, targetCappedPitch, undefined, undefined, reactivity, frameTimeMultiplier);
+      smoothedPitchRef.current = newPitch;
 
       // Chase the marker's exact position the same way live playback used to
       // get "for free" from re-triggering `map.easeTo({ center, duration: 100 })`
@@ -784,15 +812,21 @@ export function useTrailPlaybackCamera({
       // could never do, and which costs no lag precisely because it is
       // symmetric. The marker stays exactly on its trace and weaves inside
       // the frame; the frame itself glides. See cinematicCameraAnchor.ts.
-      const smoothedCenter = cameraMode === 'cinematic' || cameraMode === 'aerial-follow'
+      const rawSmoothedCenter = cameraMode === 'cinematic' || cameraMode === 'aerial-follow'
         ? getSmoothedCameraAnchor({
             coordinates: cameraCoordinates,
             progress: playbackProgress,
             smoothingHalfWindow: anchorSmoothingHalfWindow,
             markerPosition: targetCenter,
-            zoom: targetPose.zoom,
+            zoom: newZoom,
           })
         : chasedCenter;
+      // In automatic aerial-follow, a light 120 ms glide absorbs any residual
+      // frame-to-frame micro-wobble from the outer marker-framing guard without
+      // introducing noticeable lag.
+      const smoothedCenter = cameraMode === 'aerial-follow' && smoothedCenterRef.current && deltaMs !== null
+        ? (isRepeatedFrame ? smoothedCenterRef.current : smoothCoordinate(smoothedCenterRef.current, rawSmoothedCenter, deltaMs, 120))
+        : rawSmoothedCenter;
       smoothedCenterRef.current = smoothedCenter;
 
       // With 3D terrain the marker is drawn on the terrain surface, while the
@@ -820,16 +854,27 @@ export function useTrailPlaybackCamera({
       let elevationSum = 0;
       let elevationSamples = 0;
 
-      // Cinematic height follows a symmetric spatial average on the planned
-      // anchor path, followed by a rate limit for changing DEM tile data.
-      if (cameraMode === 'cinematic') {
-        const halfWindowSeconds = 0.15 + 0.75 * (1 - Math.max(0, Math.min(1, cameraStability)));
+      // Cinematic and automatic aerial-follow height both follow a symmetric
+      // spatial average along the route, followed by a gentle settle filter so
+      // DEM tile edges never cause vertical "tickeling" / micro-jitter.
+      const shotInfluence = cameraMode === 'aerial-follow'
+        ? localShotInfluence(localShotTimings, playbackProgress * totalDurationMs) : 0;
+      if (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') {
+        const baseHalfWindowSeconds = cameraMode === 'aerial-follow'
+          ? 0.8 + 0.75 * (1 - Math.max(0, Math.min(1, cameraStability)))
+          : 0.15 + 0.75 * (1 - Math.max(0, Math.min(1, cameraStability)));
+        // Blend into a wider spatial average during local shots in ONE single pass
+        // instead of querying the terrain mesh twice per frame.
+        const halfWindowSeconds = baseHalfWindowSeconds + (4.5 - baseHalfWindowSeconds) * shotInfluence;
         const sampled = getCinematicCenterElevation({
-          coordinates: cinematicElevationPath,
-          center: smoothedCenter,
+          coordinates: cameraMode === 'cinematic' ? cinematicElevationPath : cameraCoordinates,
+          // Sample center height on the route itself in aerial-follow so
+          // smoothedCenter cutting across jagged off-road mountain walls
+          // never pulls the camera elevation up and down.
+          center: cameraMode === 'aerial-follow' ? targetCenter : smoothedCenter,
           progress: playbackProgress,
           halfWindow: halfWindowSeconds / Math.max(1, totalDurationMs / 1000),
-          maxDeviationMeters: visibleWidthMetersAtZoom(targetPose.zoom, smoothedCenter[1]) * 0.08,
+          maxDeviationMeters: visibleWidthMetersAtZoom(newZoom, smoothedCenter[1]) * (cameraMode === 'aerial-follow' ? 0.25 : 0.08),
           readElevation: (position) => mapRef.current!.queryTerrainElevation(position),
         });
         if (sampled !== null) {
@@ -858,10 +903,20 @@ export function useTrailPlaybackCamera({
 
       let centerElevation: { elevation?: number } = {};
 
-      if (cameraMode === 'cinematic') {
+      if (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') {
+        const rawTargetElevation = elevationSamples > 0 ? elevationSum / elevationSamples : null;
+        // In aerial-follow, add a gentle exponential low-pass (220 ms) before
+        // rate-limiting so small DEM tile/mesh ripples never cause vertical bobbing.
+        const filteredElevation = cameraMode === 'aerial-follow'
+          && rawTargetElevation !== null
+          && smoothedElevationRef.current !== null
+          && deltaMs !== null
+          && deltaMs > 0
+          ? smoothedElevationRef.current + (rawTargetElevation - smoothedElevationRef.current) * (1 - Math.exp(-deltaMs / 220))
+          : rawTargetElevation;
         const settled = settleCinematicElevation(
           smoothedElevationRef.current,
-          elevationSamples > 0 ? elevationSum / elevationSamples : null,
+          filteredElevation,
           deltaMs,
           Boolean(mapRef.current.getTerrain()),
         );
@@ -880,26 +935,6 @@ export function useTrailPlaybackCamera({
         smoothedElevationRef.current = null;
       }
 
-      // A custom view can expose short terrain rises as a distracting dolly.
-      // Keep the automatic camera's own height state intact, and blend in a
-      // wider symmetric terrain average only for the duration of local shots.
-      // This is spatial (not a time lag), so seeking and export agree.
-      const shotInfluence = cameraMode === 'aerial-follow'
-        ? localShotInfluence(localShotTimings, playbackProgress * totalDurationMs) : 0;
-      if (shotInfluence > 0 && centerElevation.elevation !== undefined && !recordedElevationEnabled) {
-        const shotElevation = getCinematicCenterElevation({
-          coordinates: cameraCoordinates,
-          center: smoothedCenter,
-          progress: playbackProgress,
-          halfWindow: 4.5 / Math.max(1, totalDurationMs / 1000),
-          maxDeviationMeters: visibleWidthMetersAtZoom(targetPose.zoom, smoothedCenter[1]) * 0.08,
-          readElevation: (position) => mapRef.current!.queryTerrainElevation(position),
-        });
-        if (shotElevation !== null) {
-          centerElevation = { elevation: centerElevation.elevation + (shotElevation - centerElevation.elevation) * shotInfluence };
-        }
-      }
-
       if (recordedElevationEnabled && currentPosition && Number.isFinite(currentPosition.elevation)) {
         const terrain = mapRef.current.queryTerrainElevation([currentPosition.lon, currentPosition.lat]);
         centerElevation = { elevation: terrain == null ? currentPosition.elevation : Math.max(currentPosition.elevation, terrain + 1) };
@@ -913,13 +948,18 @@ export function useTrailPlaybackCamera({
       // export was visibly twitchier, since it was missing that lag. Now that
       // `smoothedCenter` reproduces the same lag deterministically, both
       // paths apply identical values the same way.
+      const cappedPitch = cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
+        ? terrainPlanPitch(aerialTerrainPlan, playbackProgress, newPitch)
+        : newPitch;
       const playbackPose = {
         ...targetPose,
         ...centerElevation,
         center: smoothedCenter,
         zoom: (usesRawPose ? targetPose.zoom : newZoom),
-        pitch: usesRawPose ? targetPose.pitch : newPitch,
-        bearing: usesRawPose || cameraMode === 'aerial-follow' ? targetPose.bearing : smoothBearingRef.current,
+        pitch: usesRawPose ? targetPose.pitch : cappedPitch,
+        bearing: usesRawPose || (cameraMode === 'aerial-follow' && Boolean(aerialTerrainPlan?.length))
+          ? targetPose.bearing
+          : smoothBearingRef.current,
       };
       // Pure readings of the automatic bearing and the route heading at any
       // progress, so a shot transition can keep turning one way (see
@@ -951,6 +991,8 @@ export function useTrailPlaybackCamera({
       // delta once playback resumes.
       lastCameraFrameTimeRef.current = null;
       smoothedZoomTargetRef.current = null;
+      smoothedZoomRef.current = null;
+      smoothedPitchRef.current = null;
       chapterBasePoseRef.current = null;
       chapterRenderedPoseRef.current = null;
       chapterRenderedTimeRef.current = null;
@@ -990,6 +1032,10 @@ export function useTrailPlaybackCamera({
     exportFrame,
     followBehindZoomLevel,
     followBehindPitch,
+    cinematicZoomOffset,
+    cinematicPitchOffset,
+    isExporting,
+    isPlaying,
     isInTransport,
     transportModelsEnabled,
     isMapLoaded,

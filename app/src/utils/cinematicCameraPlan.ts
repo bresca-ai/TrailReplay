@@ -394,7 +394,7 @@ export function localShotInfluence(timings: LocalShotTiming[], timeMs: number): 
 }
 
 /** Samples per transition when tracing its bearing difference; see `continuousBearingDelta`. */
-const TRANSITION_UNWRAP_STEPS = 24;
+const TRANSITION_UNWRAP_STEPS = 8;
 
 /**
  * The signed turn from one moving bearing to another at `timeMs`, followed

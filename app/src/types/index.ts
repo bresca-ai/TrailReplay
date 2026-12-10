@@ -282,6 +282,10 @@ export interface CameraSettings {
   followBehindPitch: number | null;
   /** 0 = maximally stable/smooth camera, 1 = maximally reactive/tight tracking. */
   cameraStability: number;
+  /** Overall zoom offset applied to automatic cinematic flight (-1.5 = farther, +1.5 = closer). */
+  cinematicZoomOffset?: number;
+  /** Overall tilt/pitch offset applied to automatic cinematic flight (-20 = higher view, +10 = lower to ground). */
+  cinematicPitchOffset?: number;
 }
 
 export type VideoFormat = 'webm' | 'mp4';

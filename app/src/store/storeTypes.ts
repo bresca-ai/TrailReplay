@@ -140,6 +140,7 @@ export interface AppState {
   addCinematicCameraKeyframe: (keyframe: CinematicCameraKeyframe) => void;
   updateCinematicCameraKeyframe: (keyframeId: string, updates: Partial<CinematicCameraKeyframe>) => void;
   removeCinematicCameraKeyframe: (keyframeId: string) => void;
+  clearCinematicCameraKeyframes: () => void;
   addPicture: (picture: PictureAnnotation) => void;
   queuePendingPicturePlacement: (picture: PendingPicturePlacement) => void;
   removePendingPicturePlacement: (pictureId: string) => void;

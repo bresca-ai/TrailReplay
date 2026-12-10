@@ -311,8 +311,8 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
         {/* Cinematic keyframes */}
         {displayedCameraMode === 'cinematic' && <CinematicCameraEditor />}
 
-        {/* Camera Stability */}
-        {cameraSettings.mode !== 'overview' && (
+        {/* Camera Stability (shown inline for follow modes; folded inside Automatic flight style in cinematic) */}
+        {cameraSettings.mode !== 'overview' && displayedCameraMode !== 'cinematic' && (
           <div className="mt-3 p-3 bg-[var(--evergreen)]/5 rounded-lg">
             <p className="text-xs text-[var(--evergreen-60)] mb-2">{t('settings.cameraStability.title')}</p>
             <input

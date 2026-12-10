@@ -2,6 +2,7 @@ import { REPLAY_CAMERA_MAX_PITCH } from '@/utils/cameraLimits';
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import {
+  BASEMAP_FALLBACK_MAX_ZOOM,
   BASEMAP_PRESENTATIONS,
   MAP_STYLE,
   STATIC_BASEMAP_LAYER_IDS,
@@ -227,7 +228,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
       sources: { ...MAP_STYLE.sources as unknown as maplibregl.StyleSpecification['sources'],
         ...(params.mapStyle === 'wayback' && waybackTemplate ? {
           wayback: { type: 'raster' as const, tiles: [waybackTemplate], tileSize: 256 },
-          'fallback-wayback': { type: 'raster' as const, tiles: [waybackTemplate], tileSize: 256, maxzoom: 8 },
+          'fallback-wayback': { type: 'raster' as const, tiles: [waybackTemplate], tileSize: 256, maxzoom: BASEMAP_FALLBACK_MAX_ZOOM },
         } : {}) },
       layers: [
         ...(MAP_STYLE.layers as unknown as maplibregl.LayerSpecification[]).filter(layer => staticLayers.has(layer.id)).map(layer =>
@@ -303,7 +304,9 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
       const template = sourceId === 'wayback' || sourceId === 'fallback-wayback' ? waybackTemplate : source && 'tiles' in source ? source.tiles[0] : undefined;
       const url = getTileRequestUrl(sourceId, key, template);
       if (url) {
-        const openingCritical = startupDiscoveryRef.current && discoveryOffsetRef.current <= CRITICAL_OPENING_SECONDS;
+        const openingCritical = startupDiscoveryRef.current
+          && discoveryOffsetRef.current <= CRITICAL_OPENING_SECONDS
+          && scheduler.pendingRetained() < 160;
         if (openingCritical) markRouteTile(url);
         const eventTile = (event as { tile?: { tileID?: unknown; constructor?: unknown }; coord?: unknown });
         const id = eventTile.tile?.tileID ?? eventTile.coord;
@@ -322,6 +325,9 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
             }
           }
         }
+        // Don't let high-pitch horizon discovery blow up the queue to thousands
+        // of far-off tiles and starve the visible map during playback.
+        if (!openingCritical && scheduler.snapshot().queued >= 300) return;
         const canvas = warmupMap.getCanvas();
         const viewportPriority = viewportTilePriority(key, point => warmupMap.project(point), canvas.clientWidth, canvas.clientHeight);
         scheduler.enqueue({
@@ -445,8 +451,9 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
       ) return;
 
       const viewport = current.visibleMapRef.current?.getContainer();
+      const hasLegacyAuthoredTrack = Boolean(current.cinematicKeyframes?.some((frame) => frame.scope !== 'local'));
       const startupValues = [current.allCoordinates, current.routeCoordinates, current.elevationData, current.aerialTerrainPlan,
-        current.cinematicKeyframes, current.cameraMode, current.cameraStability, current.mapStyle,
+        hasLegacyAuthoredTrack, current.cameraMode, current.cameraStability, current.mapStyle,
         current.followBehindZoomLevel, current.followBehindPitch, current.totalDurationMs,
         current.terrainExaggeration, current.locationFeatures, current.zoomToPlace,
         current.waybackItemURL, viewport?.clientWidth, viewport?.clientHeight];
@@ -509,20 +516,71 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           const pose = getReplayWarmupPose({ cameraMode: current.cameraMode, cinematicKeyframes: current.cinematicKeyframes, aerialTerrainPlan: current.aerialTerrainPlan, cameraStability: current.cameraStability, totalDurationMs: current.totalDurationMs, coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, followBehindPitch: current.followBehindPitch, progress: i / 12 });
           if (pose) { const z = Math.max(0, Math.min(19, Math.floor(pose.zoom))); zooms.add(z); zooms.add(Math.max(0, z - 1)); }
         }
-        const predictedZooms = [...zooms].sort((a, b) => b - a).slice(0, 4);
+        // Phase 1: Always warm the low-zoom fallback imagery (z11, radius 2) and
+        // coarse terrain DEM (z11, radius 1) FIRST at highest priority. That's only
+        // ~20–45 tiny tiles covering the entire route + 30 km 3D horizon, so the
+        // map shows real imagery everywhere instead of blank/solid-coloured tiles
+        // while high-zoom detail tiles stream in on top.
+        const fallbackSource = MAP_STYLE.sources[presentation.fallbackSourceId as keyof typeof MAP_STYLE.sources];
+        const fallbackTemplate = presentation.fallbackSourceId === 'fallback-wayback'
+          ? current.waybackItemURL?.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}')
+          : fallbackSource && 'tiles' in fallbackSource ? fallbackSource.tiles[0] : template;
+        for (const key of routeTileCorridor(route, BASEMAP_FALLBACK_MAX_ZOOM, 2, 256)) {
+          const url = getTileRequestUrl(presentation.fallbackSourceId, key, fallbackTemplate);
+          if (!url) continue;
+          markRouteTile(url);
+          current.diagnostics.predictTile(presentation.fallbackSourceId, key);
+          scheduler.enqueue({
+            key,
+            sourceId: presentation.fallbackSourceId,
+            url,
+            retain: true,
+            cache: true,
+            priority: discoveryScanTimeRef.current - 400,
+            neededAt: discoveryScanTimeRef.current,
+          });
+        }
+        if ((current.terrainExaggeration ?? 0) > 0) {
+          for (const key of routeTileCorridor(route, BASEMAP_FALLBACK_MAX_ZOOM, 1, 256)) {
+            const url = getTileRequestUrl('terrain-dem', key);
+            if (!url) continue;
+            markRouteTile(url);
+            current.diagnostics.predictTile('terrain-dem', key);
+            scheduler.enqueue({
+              key,
+              sourceId: 'terrain-dem',
+              url,
+              retain: true,
+              cache: true,
+              priority: discoveryScanTimeRef.current - 350,
+              neededAt: discoveryScanTimeRef.current,
+            });
+          }
+        }
+
+        // Phase 2: Warm the high-zoom detail corridor on top of the low-zoom backdrop.
+        const predictedZooms = [...zooms].sort((a, b) => b - a).slice(0, 2);
         const sources = [{ id: presentation.sourceId, template, zooms: predictedZooms, maxRingZoom: 19 },
           ...((current.terrainExaggeration ?? 0) > 0 ? [{ id: 'terrain-dem', template: undefined, zooms: [...new Set(predictedZooms.map(z => Math.min(15, z)))], maxRingZoom: 15 }] : [])];
         // Enqueue every tile touched by the track before its surrounding ring.
-        // Both classes stay ahead of the far-away viewport discoveries.
+        // Only the core route corridor (capped so long 200 km routes stay fast)
+        // blocks startup; the surrounding ring warms opportunistically in cache.
+        let retainedCorridorCount = 0;
+        const MAX_RETAINED_CORRIDOR_TILES = 120;
         for (const radius of [0, 1]) {
           for (const source of sources) for (const zoom of source.zooms) {
             if (radius === 1 && zoom > source.maxRingZoom) continue;
             for (const key of routeTileCorridor(route, zoom, radius, 256)) {
               const url = getTileRequestUrl(source.id, key, source.template);
               if (!url) continue;
-              markRouteTile(url);
+              const shouldRetain = radius === 0 && retainedCorridorCount < MAX_RETAINED_CORRIDOR_TILES;
+              if (!shouldRetain && scheduler.snapshot().queued >= 300) break;
+              if (shouldRetain) {
+                retainedCorridorCount++;
+                markRouteTile(url);
+              }
               current.diagnostics.predictTile(source.id, key);
-              scheduler.enqueue({ key, sourceId: source.id, url, retain: true,
+              scheduler.enqueue({ key, sourceId: source.id, url, retain: shouldRetain, cache: true,
                 priority: discoveryScanTimeRef.current - (radius === 0 ? 200 : 100), neededAt: discoveryScanTimeRef.current + 120 });
             }
           }
@@ -680,7 +738,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
     };
   }, [params.diagnostics, params.enabled, params.isMapLoaded, params.mapStyle, params.waybackItemURL, params.terrainExaggeration,
     params.allCoordinates, params.routeCoordinates, params.elevationData, params.aerialTerrainPlan,
-    params.cameraMode, params.cinematicKeyframes, params.cameraStability, params.followBehindZoomLevel,
+    params.cameraMode, params.cameraStability, params.followBehindZoomLevel,
     params.followBehindPitch, params.totalDurationMs, params.locationFeatures, params.zoomToPlace, scheduler]);
 
   useEffect(() => {

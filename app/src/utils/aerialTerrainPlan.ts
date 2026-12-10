@@ -1,4 +1,11 @@
-import { getAerialFollowBearing, getInterpolatedRouteCoordinate, getPlaybackCameraPose, getRouteCoordinateAtProgress } from './replayCameraPlan';
+import {
+  getAerialFollowBearing,
+  getInterpolatedRouteCoordinate,
+  getPlaybackCameraPose,
+  getRouteCoordinateAtProgress,
+  getSignedClimbBlend,
+  getSummitRevealBlend,
+} from './replayCameraPlan';
 import { compressionZoomLimit, getSmoothedCameraAnchor } from './cinematicCameraAnchor';
 import { METERS_PER_PIXEL_AT_ZOOM_0 } from './followBehindCamera';
 import { TERRAIN_SAMPLE_INDEX_OFFSETS } from '@/components/map/cameraUtils';
@@ -7,7 +14,13 @@ type Point = [number, number];
 /** Bearings remain an array for existing consumers; pitch limits travel with the same plan. */
 type TerrainBearingPlan = number[] & { pitchCaps?: number[] };
 type Elevation = (point: Point) => number | null;
-type CameraGeometry = { elevationData: Array<{ elevation: number; progress?: number }>; viewportHeight: number; durationSeconds?: number };
+type CameraGeometry = {
+  elevationData: Array<{ elevation: number; progress?: number }>;
+  viewportHeight: number;
+  durationSeconds?: number;
+  cinematicZoomOffset?: number;
+  cinematicPitchOffset?: number;
+};
 const ZOOM = 12;
 const SIZE = 256;
 const COUNT = 101;
@@ -202,7 +215,7 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     // wall, hiding the route immediately around it. Score the neighbouring
     // route as well so the shot reveals the section being travelled.
     const routeTargets: Array<{ point: Point; height: number }> = [{ point: center, height: centerHeight }];
-    for (const neighbour of [progress - 0.004, progress + 0.004]) {
+    for (const neighbour of [progress - 0.004, progress + 0.004, progress + 0.015]) {
       if (neighbour < 0 || neighbour > 1) continue;
       const point = getRouteCoordinateAtProgress(coordinates, neighbour)!;
       const height = elevation(point);
@@ -210,14 +223,29 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
       routeTargets.push({ point, height });
     }
     // Keep the approaching section visible, not just the immediate marker.
-    // A fixed ground distance works across routes of very different lengths.
-    const ahead = aerialLookAheadPoint(coordinates, progress, 500);
+    // On steep climbs, keep look-ahead tighter (220 m) so the camera stays low
+    // filming the climb from under instead of rising early to see over a distant
+    // ridge; once cresting a summit, extend look-ahead to frame the far side.
+    const climb = geometry ? getSignedClimbBlend(coordinates, geometry.elevationData, progress) : 0;
+    const summit = geometry ? getSummitRevealBlend(coordinates, geometry.elevationData, progress) : 0;
+    const lookAheadMeters = summit > 0.25 ? 500 + summit * 350 : 500 - climb * 280;
+    const ahead = aerialLookAheadPoint(coordinates, progress, lookAheadMeters);
     if (ahead) {
       const height = elevation(ahead);
       if (height === null) return null;
       routeTargets.push({ point: ahead, height });
     }
-    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
+    const pose = geometry && getPlaybackCameraPose({
+      cameraMode: 'aerial-follow',
+      coordinates,
+      elevationData: geometry.elevationData,
+      followBehindZoomLevel: 1,
+      progress,
+      maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow),
+      durationSeconds: geometry.durationSeconds,
+      cinematicZoomOffset: geometry.cinematicZoomOffset,
+      cinematicPitchOffset: geometry.cinematicPitchOffset,
+    });
     const anchor = getSmoothedCameraAnchor({ coordinates, progress, smoothingHalfWindow: halfWindow, markerPosition: center, zoom: pose?.zoom ?? 14.8 });
     const anchorHeight = elevation(anchor);
     if (anchorHeight === null) return null;
@@ -236,30 +264,109 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     const dimensions = pose && geometry ? aerialCameraDimensions(center[1], pose.zoom, pose.pitch, geometry.viewportHeight) : { radius: RADIUS, height: 380 };
     const base = getAerialFollowBearing(coordinates, progress);
     const flightAim = trailingFlightBearing(coordinates, progress, dimensions.radius);
+
+    // On climbs and descents, sample the DEM perpendicular left/right to detect
+    // an open mountain valley so the camera glides toward the opposite valley
+    // side (film uphill slopes in 3D relief, and look forward-downhill on
+    // descents instead of flipping backwards in front of the marker).
+    let valleyBearing: number | null = null;
+    let valleyStrength = 0;
+    const slopeIntensity = Math.abs(climb);
+    if (slopeIntensity > 0.1 && exaggeration > 0) {
+      const leftRad = (base - 90) * Math.PI / 180;
+      const rightRad = (base + 90) * Math.PI / 180;
+      let leftSum = 0, rightSum = 0, validSamples = 0;
+      for (const dist of [400, 800, 1200]) {
+        const leftH = elevation(offset(center, Math.sin(leftRad) * dist, Math.cos(leftRad) * dist));
+        const rightH = elevation(offset(center, Math.sin(rightRad) * dist, Math.cos(rightRad) * dist));
+        if (leftH !== null && rightH !== null) {
+          leftSum += leftH;
+          rightSum += rightH;
+          validSamples++;
+        }
+      }
+      if (validSamples > 0) {
+        const meanLeft = leftSum / validSamples;
+        const meanRight = rightSum / validSamples;
+        const sideDifference = Math.abs(meanLeft - meanRight) * exaggeration;
+        if (sideDifference >= 15) {
+          const valleyIsLeft = meanLeft < meanRight;
+          const sideAngle = climb >= 0 ? 75 : 65;
+          valleyBearing = base + (valleyIsLeft ? sideAngle : -sideAngle);
+          valleyStrength = Math.min(1, (sideDifference - 15) / 45) * slopeIntensity;
+        }
+      }
+    }
+
+    // Check whether the trailing behind-the-marker camera is obstructed by a
+    // ridge or mountain turn; if so, allow the DP to anticipate and rotate around it.
+    const trailingRad = flightAim * Math.PI / 180;
+    const trailingCam = offset(anchor, -Math.sin(trailingRad) * dimensions.radius, -Math.cos(trailingRad) * dimensions.radius);
+    let trailingMarkerObstruction = 0;
+    let trailingObstruction = 0;
+    for (let tIdx = 0; tIdx < routeTargets.length; tIdx++) {
+      const target = routeTargets[tIdx];
+      const blocked = aerialSightlineObstruction(target.point, target.height * exaggeration, trailingCam, cameraTargetHeight + dimensions.height, elevation, exaggeration);
+      if (blocked !== null) {
+        trailingObstruction = Math.max(trailingObstruction, blocked);
+        if (tIdx === 0) trailingMarkerObstruction = Math.max(trailingMarkerObstruction, blocked);
+      }
+    }
+    const trailingOccluded = trailingMarkerObstruction > 10 || (climb > 0.15 && trailingObstruction > 10);
+
     const nextCosts: number[] = [];
     const positions: Point[] = [];
     for (let j = 0; j < DIRECTIONS; j++) {
       const angle = j * 360 / DIRECTIONS;
       const rad = angle * Math.PI / 180;
-      let obstruction = 0;
+      let markerObstruction = 0;
+      let contextObstruction = 0;
       const camera = offset(anchor, -Math.sin(rad) * dimensions.radius, -Math.cos(rad) * dimensions.radius);
       positions.push(camera);
-      for (const target of routeTargets) {
+      for (let tIdx = 0; tIdx < routeTargets.length; tIdx++) {
+        const target = routeTargets[tIdx];
         const blocked = aerialSightlineObstruction(target.point, target.height * exaggeration, camera, cameraTargetHeight + dimensions.height, elevation, exaggeration);
         if (blocked === null) return null;
-        obstruction = Math.max(obstruction, blocked);
+        if (tIdx === 0) markerObstruction = Math.max(markerObstruction, blocked);
+        else contextObstruction = Math.max(contextObstruction, blocked);
       }
-      // Begin behind the track, then yield gradually to the route-wide terrain
-      // plan. Visibility can still win when the opening is obstructed.
+      // Begin behind the track looking forward where we are going, then yield
+      // gradually to the route-wide terrain plan. Never start the intro/opening
+      // looking from the front backwards at the start.
       const openingT = Math.max(0, Math.min(1, progress / 0.14));
-      const followWeight = 20 + 3 * (1 - openingT * openingT * (3 - 2 * openingT));
+      const openingLock = 1 - Math.min(1, progress / 0.08);
+      const baseFollowWeight = 20 + 3 * (1 - openingT * openingT * (3 - 2 * openingT));
+      const allowOcclusionRelax = progress >= 0.05 && trailingOccluded;
       const routeDifference = Math.abs(aerialBearingDifference(angle, base));
-      // A camera facing backwards relative to the route puts it in front of
-      // the runner. Prefer a following shot, but keep a finite cost so a
-      // blocked mountainside can still justify moving around to the front.
-      const frontPenalty = Math.max(0, routeDifference - 75) ** 2 * 0.08;
-      const viewCost = Math.max(0, obstruction) * 15 + routeDifference * 0.22 + frontPenalty
-        + Math.abs(aerialBearingDifference(angle, flightAim)) * followWeight;
+      // Only relax followWeight for side-of-valley views (<= 110°), not for
+      // flipping all the way around in front of the marker.
+      const followWeight = baseFollowWeight
+        * (1 - 0.85 * valleyStrength * openingT)
+        * (allowOcclusionRelax && routeDifference <= 110 ? 0.45 : 1);
+      // Strongly prefer behind (0°–45°) and side-valley (45°–105°) views over
+      // flying backwards in front of the marker (> 105°). On steep descents at
+      // max tilt, looking backwards from the lower valley floor has 0 obstruction
+      // while behind has minor slope obstruction — so front-facing must be costly
+      // enough (~25k at 180°) that the camera chooses the open valley side or a
+      // slight pitch cap instead of flying backwards for the whole descent.
+      const frontThreshold = allowOcclusionRelax ? 105 : 90;
+      const frontScale = allowOcclusionRelax ? 4.5 : 5.5;
+      const openingFrontPenalty = openingLock > 0
+        ? (progress <= 0.03 && routeDifference > 70 ? 1e6 : Math.max(0, routeDifference - 60) ** 2 * 200 * openingLock)
+        : 0;
+      const frontPenalty = Math.max(0, routeDifference - frontThreshold) ** 2 * frontScale + openingFrontPenalty;
+      // Smoothly escalate cost for real mountain occlusion (> 15 m) so the
+      // global DP starts pre-rotating 4–6 samples early rather than hiding the
+      // marker or relying on top-down pitch caps.
+      const markerBlockedCost = markerObstruction > 0
+        ? markerObstruction * 60 + Math.max(0, markerObstruction - 15) * 240
+        : 0;
+      const contextBlockedCost = Math.max(0, contextObstruction) * 22;
+      const valleyCost = valleyBearing !== null
+        ? Math.abs(aerialBearingDifference(angle, valleyBearing)) * 22 * valleyStrength
+        : 0;
+      const viewCost = markerBlockedCost + contextBlockedCost + routeDifference * 0.22 + frontPenalty
+        + Math.abs(aerialBearingDifference(angle, flightAim)) * followWeight + valleyCost;
       nextCosts.push(viewCost);
     }
     costs.push(nextCosts);
@@ -298,12 +405,29 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
   };
   const result = planAerialBearingIndices(costs, motionCosts, motionAcceleration).map(index => index * 360 / DIRECTIONS);
   for (let i = 1; i < result.length; i++) result[i] = result[i - 1] + aerialBearingDifference(result[i], result[i - 1]);
-  const smoothed = result.map((_, i) => {
+  const smoothed = result.map((dpBearing, i) => {
     let sum = 0, weight = 0;
     for (let j = Math.max(0, i - 3); j <= Math.min(result.length - 1, i + 3); j++) {
       const w = Math.exp(-0.5 * ((j - i) / 1.4) ** 2); sum += result[j] * w; weight += w;
     }
-    return sum / weight;
+    const candidate = sum / weight;
+    // Never let bearing smoothing cut a corner back behind a mountain spur if
+    // the DP's planned bearing kept the marker in clearer view.
+    const v = views[i], anchor = anchors[i], marker = v.targets[0];
+    const checkMarker = (bearing: number) => {
+      const rad = bearing * Math.PI / 180;
+      const cam = offset(anchor, -Math.sin(rad) * v.radius, -Math.cos(rad) * v.radius);
+      return aerialSightlineObstruction(marker.point, marker.height * exaggeration, cam, v.targetHeight + v.height, elevation, exaggeration) ?? 0;
+    };
+    const candObs = checkMarker(candidate);
+    if (candObs <= 10) return candidate;
+    const dpObs = checkMarker(dpBearing);
+    if (dpObs >= candObs - 5) return candidate;
+    for (let step = 1; step <= 4; step++) {
+      const blended = candidate + (dpBearing - candidate) * (step / 4);
+      if (checkMarker(blended) <= dpObs + 5) return blended;
+    }
+    return dpBearing;
   });
   if (!geometry) return smoothed;
 
@@ -344,7 +468,7 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
       // radius, rather than the unprojected glide candidate.
       const projected: Point = [anchor[0] + (point[0] - anchor[0]) / ratio, anchor[1] + (point[1] - anchor[1]) / ratio];
       const candidateObstruction = obstruction(projected);
-      return Number.isFinite(baseObstruction) && Number.isFinite(candidateObstruction) && candidateObstruction <= baseObstruction + 10;
+      return Number.isFinite(baseObstruction) && Number.isFinite(candidateObstruction) && candidateObstruction <= baseObstruction + 2;
     };
     let limit = 0;
     for (let step = 1; step <= 4; step++) {
@@ -359,7 +483,7 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
   }
   const secondsPerSample = Math.max(1, geometry.durationSeconds ?? 60) / (COUNT - 1);
   const weights = limitGlideWeights(limits, Math.min(1, secondsPerSample / 2.4));
-  const bearings: number[] = [];
+  const rawBearings: number[] = [];
   for (let i = 0; i < COUNT; i++) {
     const anchor = anchors[i];
     const scale = 111320 * Math.max(0.01, Math.cos(anchor[1] * Math.PI / 180));
@@ -367,44 +491,74 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     const chosen = weights[i] > 0 && checks[i](point) ? point : positions[i];
     const east = (anchor[0] - chosen[0]) * scale, north = (anchor[1] - chosen[1]) * 111320;
     const rawBearing = Math.atan2(east, north) * 180 / Math.PI;
-    bearings.push(smoothed[i] + aerialBearingDifference(rawBearing, smoothed[i]));
+    rawBearings.push(smoothed[i] + aerialBearingDifference(rawBearing, smoothed[i]));
   }
+  // One final light pass removes any micro-snap if a glide candidate was
+  // rejected at a single sample while neighbouring samples accepted it.
+  const bearings = rawBearings.map((_, i) => {
+    let sum = 0, weight = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(rawBearings.length - 1, i + 2); j++) {
+      const w = Math.exp(-0.5 * ((j - i) / 1.0) ** 2);
+      sum += rawBearings[j] * w;
+      weight += w;
+    }
+    return sum / weight;
+  });
   // Recheck the final, smoothed bearings rather than only the discrete search
   // candidates. A ridge can reappear after the path is interpolated. Plan a
   // pitch ceiling from the same DEM before playback, then spread each needed
   // adjustment across neighbouring seconds instead of correcting per frame.
   const rawCaps = bearings.map((bearing, i) => {
     const progress = i / (COUNT - 1);
-    const pose = getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
+    const pose = getPlaybackCameraPose({
+      cameraMode: 'aerial-follow',
+      coordinates,
+      elevationData: geometry.elevationData,
+      followBehindZoomLevel: 1,
+      progress,
+      maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow),
+      durationSeconds: geometry.durationSeconds,
+      cinematicZoomOffset: geometry.cinematicZoomOffset,
+      cinematicPitchOffset: geometry.cinematicPitchOffset,
+    });
     if (!pose) return 85;
     const view = views[i], anchor = anchors[i];
-    const clear = (pitch: number) => {
+    const markerTarget = view.targets[0];
+    const markerObstructionAt = (pitch: number) => {
       const dimensions = aerialCameraDimensions(anchor[1], pose.zoom, pitch, geometry.viewportHeight);
       const radians = bearing * Math.PI / 180;
       const camera = offset(anchor, -Math.sin(radians) * dimensions.radius, -Math.cos(radians) * dimensions.radius);
-      return view.targets.every(target => {
-        const obstruction = aerialSightlineObstruction(target.point, target.height * exaggeration, camera, view.targetHeight + dimensions.height, elevation, exaggeration);
-        return obstruction !== null && obstruction <= 0;
-      });
+      return aerialSightlineObstruction(markerTarget.point, markerTarget.height * exaggeration, camera, view.targetHeight + dimensions.height, elevation, exaggeration);
     };
-    if (clear(pose.pitch)) return 85;
-    for (let pitch = Math.max(0, pose.pitch - 3); pitch > 0; pitch = Math.max(0, pitch - 3)) {
-      if (clear(pitch)) return Math.max(0, pitch - 3);
+    // Reducing tilt is the last resort: only trigger when the marker is
+    // genuinely occluded (> 15 m) even after horizontal turn anticipation.
+    const initialObs = markerObstructionAt(pose.pitch);
+    if (initialObs !== null && initialObs <= 15) return 85;
+    const climbHere = getSignedClimbBlend(coordinates, geometry.elevationData, progress);
+    const minPitch = climbHere > 0.25 && (initialObs ?? 0) < 90 ? 70 : 0;
+    for (let pitch = Math.max(minPitch, pose.pitch - 2); pitch > minPitch; pitch = Math.max(minPitch, pitch - 2)) {
+      const obs = markerObstructionAt(pitch);
+      if (obs !== null && obs <= 15) return Math.max(minPitch, pitch);
     }
-    return 0;
+    return minPitch;
   });
   const planned = bearings as TerrainBearingPlan;
-  planned.pitchCaps = smoothTerrainPitchCaps(rawCaps, geometry.durationSeconds ?? 60);
+  planned.pitchCaps = smoothTerrainPitchCaps(rawCaps, geometry.durationSeconds ?? 60, 6, 0.9);
   return planned;
 }
 
 /** Anticipate obstructions and recover slowly, without oscillating at DEM edges. */
-export function smoothTerrainPitchCaps(caps: number[], durationSeconds: number): number[] {
+export function smoothTerrainPitchCaps(
+  caps: number[],
+  durationSeconds: number,
+  maxDegPerSecond = 6,
+  horizonSeconds = 1.5,
+): number[] {
   if (!caps.length) return [];
   const secondsPerSample = Math.max(1, durationSeconds) / Math.max(1, caps.length - 1);
-  const horizon = Math.max(1, Math.ceil(1.5 / secondsPerSample));
+  const horizon = Math.max(1, Math.ceil(horizonSeconds / secondsPerSample));
   const conservative = caps.map((_, i) => Math.min(...caps.slice(Math.max(0, i - horizon), Math.min(caps.length, i + horizon + 1))));
-  const limited = limitGlideWeights(conservative, 6 * secondsPerSample);
+  const limited = limitGlideWeights(conservative, maxDegPerSecond * secondsPerSample);
   // A symmetric moving average removes sharp corners. Shift down just enough
   // to keep the curve below all sampled safety ceilings.
   const radius = Math.max(1, Math.ceil(0.8 / secondsPerSample));
@@ -415,8 +569,9 @@ export function smoothTerrainPitchCaps(caps: number[], durationSeconds: number):
     }
     return sum / weight;
   });
-  const overshoot = Math.max(0, ...smooth.map((value, i) => value - conservative[i]));
-  return smooth.map(value => Math.max(0, value - overshoot));
+  // Clamp locally against the rate-limited safety curve instead of shifting the
+  // entire route down by a single worst-case overshoot.
+  return smooth.map((value, i) => Math.max(0, Math.min(value, limited[i])));
 }
 
 /** Interpolate the preplanned pitch ceiling with continuous angular velocity. */
@@ -459,7 +614,17 @@ export function terrainTileCoverage(coordinates: number[][], geometry?: CameraGe
     const progress = i / (COUNT - 1);
     const center = getRouteCoordinateAtProgress(coordinates, progress);
     if (!center) return null;
-    const pose = geometry && getPlaybackCameraPose({ cameraMode: 'aerial-follow', coordinates, elevationData: geometry.elevationData, followBehindZoomLevel: 1, progress, maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow) });
+    const pose = geometry && getPlaybackCameraPose({
+      cameraMode: 'aerial-follow',
+      coordinates,
+      elevationData: geometry.elevationData,
+      followBehindZoomLevel: 1,
+      progress,
+      maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow),
+      durationSeconds: geometry.durationSeconds,
+      cinematicZoomOffset: geometry.cinematicZoomOffset,
+      cinematicPitchOffset: geometry.cinematicPitchOffset,
+    });
     const radius = pose && geometry ? aerialCameraDimensions(center[1], pose.zoom, pose.pitch, geometry.viewportHeight).radius : RADIUS;
     const anchor = getSmoothedCameraAnchor({ coordinates, progress, smoothingHalfWindow: halfWindow, markerPosition: center, zoom: pose?.zoom ?? 14.8 });
     const lonScale = 111320 * Math.max(0.01, Math.cos(center[1] * Math.PI / 180));
