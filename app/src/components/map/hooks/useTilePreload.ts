@@ -120,7 +120,12 @@ export function useTilePreload({
     let activeTimeout: ReturnType<typeof setTimeout> | null = null;
     let pendingAdvance: (() => void) | null = null;
     const originalPadding = cameraMode === 'aerial-follow' ? map.getPadding() : null;
-    const visibleKey = [map, allCoordinates, elevationData, cinematicKeyframes, aerialTerrainPlan, cameraMode, cameraStability, followBehindZoomLevel, followBehindPitch, totalDurationMs, introStartOverride, introStageOverrides, basemapIdentity, map.getCanvas?.().clientWidth, map.getCanvas?.().clientHeight];
+    const hasLegacyAuthoredTrack = Boolean(cinematicKeyframes?.some((frame) => frame.scope !== 'local'));
+    const localShots = (cinematicKeyframes ?? []).filter((frame) => frame.scope === 'local');
+    const localShotSignature = localShots
+      .map((frame) => `${frame.id}:${frame.progress.toFixed(4)}:${Math.round(frame.worldBearingDeg)}:${Math.round(frame.pitchDeg)}:${frame.zoom.toFixed(1)}:${frame.frame}:${frame.holdDurationMs ?? 0}`)
+      .join('|');
+    const visibleKey = [map, allCoordinates, elevationData, hasLegacyAuthoredTrack, localShotSignature, aerialTerrainPlan, cameraMode, cameraStability, followBehindZoomLevel, followBehindPitch, totalDurationMs, introStartOverride, introStageOverrides, basemapIdentity, map.getCanvas?.().clientWidth, map.getCanvas?.().clientHeight];
     const visibleAlreadyWarm = visibleWarmupRef.current?.length === visibleKey.length && visibleKey.every((value, index) => value === visibleWarmupRef.current?.[index]);
     let visibleSweepSettled = true;
     const introPose = getReplayWarmupPose({
@@ -193,10 +198,27 @@ export function useTilePreload({
     // Cover the first flight views before the zoom transition consumes the
     // bounded wait budget. Otherwise a slow intro can use the whole budget
     // and leave every playback pose untouched.
+    // Warm every local custom shot's exact viewport too so entering a custom
+    // angle mid-replay never stalls on cold satellite/DEM tiles.
+    const localShotPoses = localShots
+      .map((frame) => getReplayWarmupPose({
+        cameraMode,
+        cinematicKeyframes,
+        aerialTerrainPlan,
+        cameraStability,
+        totalDurationMs,
+        coordinates: allCoordinates,
+        elevationData,
+        followBehindZoomLevel,
+        followBehindPitch,
+        progress: frame.progress,
+      }))
+      .filter((pose): pose is ReplayCameraPose => pose !== null);
     const openingStages = introStageOverrides?.length ? [...introStageOverrides, introPose] : [];
     const poses = deduplicateCameraPoses([
       introPose,
       ...openingPoses,
+      ...localShotPoses,
       ...(openingStages.length > 1 ? openingStages.slice(1).flatMap((pose, index) => sampleCameraTransition(openingStages[index], pose)) : transitions.intro),
       ...transitions.outro,
     ]);

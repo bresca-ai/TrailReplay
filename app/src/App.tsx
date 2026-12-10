@@ -22,6 +22,7 @@ import { PendingPicturePlacementBanner } from '@/components/app/PendingPicturePl
 import { WelcomeOverlay } from '@/components/app/WelcomeOverlay';
 import { PlaybackControls } from '@/components/playback/PlaybackControls';
 import { MediaTimeline } from '@/components/playback/MediaTimeline';
+import { CameraTimeline } from '@/components/playback/CameraTimeline';
 import { setMediaHoldClock } from '@/utils/mediaHoldClock';
 import { PlaybackProvider } from '@/components/playback/PlaybackProvider';
 import { StatsOverlay } from '@/components/stats/StatsOverlay';
@@ -148,6 +149,7 @@ function App() {
   const error = useAppStore((state) => state.error);
   const setError = useAppStore((state) => state.setError);
   const activePanel = useAppStore((state) => state.activePanel);
+  const cameraMode = useAppStore((state) => state.cameraSettings.mode);
   const exportAspectRatio = useAppStore((state) => state.videoExportSettings.aspectRatio);
   const exportResolution = useAppStore((state) => state.videoExportSettings.resolution);
   const socialShareAspectRatio = useAppStore((state) => state.socialShareSettings.aspectRatio);
@@ -840,6 +842,7 @@ function App() {
             {hasTracks && (
               <div className={menuDesign === 'new' ? `absolute inset-x-2 z-40 rounded-xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] shadow-lg transition-[bottom] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:inset-auto lg:shrink-0 lg:rounded-none lg:border-0 lg:border-t-2 lg:border-[var(--evergreen)] lg:shadow-none ${showSidebar ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mobile-panel-height))]' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'}` : 'shrink-0 bg-[var(--canvas)] border-t-2 border-[var(--evergreen)]'}>
                 {activePanel === 'pictures' && showSidebar && !isExporting && <MediaTimeline />}
+                {activePanel === 'camera' && (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') && showSidebar && !isExporting && <CameraTimeline />}
                 <div className={menuDesign === 'new' ? 'h-12 lg:h-20' : 'h-20'}><PlaybackControls compactMobile={menuDesign === 'new'} /></div>
               </div>
             )}

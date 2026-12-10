@@ -110,6 +110,8 @@ export function createDefaultCameraSettings(): CameraSettings {
     followBehindZoomLevel: getFollowBehindZoomLevelForPreset(DEFAULT_FOLLOW_BEHIND_PRESET),
     followBehindPitch: null,
     cameraStability: 0.5,
+    cinematicZoomOffset: 0,
+    cinematicPitchOffset: 0,
   };
 }
 

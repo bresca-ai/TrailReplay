@@ -171,18 +171,50 @@ export function TrailMap(_props: TrailMapProps) {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [isMapLoaded]);
+  const prevTerrainOffsetsRef = useRef<{ zoom?: number; pitch?: number }>({
+    zoom: cameraSettings.cinematicZoomOffset,
+    pitch: cameraSettings.cinematicPitchOffset,
+  });
   useEffect(() => {
     if (cameraMode !== 'aerial-follow' || !terrainExaggeration || cameraPathCoordinates.length < 2 || !isMapLoaded) return;
+    const offsetsChanged = prevTerrainOffsetsRef.current.zoom !== cameraSettings.cinematicZoomOffset
+      || prevTerrainOffsetsRef.current.pitch !== cameraSettings.cinematicPitchOffset;
+    prevTerrainOffsetsRef.current = { zoom: cameraSettings.cinematicZoomOffset, pitch: cameraSettings.cinematicPitchOffset };
+
     const controller = new AbortController();
     let cancelled = false;
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    const preparation = loadRouteTerrainPlan(cameraPathCoordinates, terrainExaggeration, controller.signal, aerialHalfWindow, { elevationData, viewportHeight: terrainViewportHeight, durationSeconds: playback.totalDuration / 1000 })
-      .then(plan => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan:', plan ? `${plan.length} poses` : 'unavailable'); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan }); } return plan; })
-      .catch(error => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan unavailable:', error); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan: null }); } return null; })
-      .finally(() => clearTimeout(timeout));
-    registerAerialTerrainPlan(cameraPathCoordinates, preparation);
-    return () => { cancelled = true; controller.abort(); clearTimeout(timeout); unregisterAerialTerrainPlan(cameraPathCoordinates, preparation); };
-  }, [cameraMode, cameraPathCoordinates, elevationData, isMapLoaded, terrainExaggeration, aerialHalfWindow, terrainViewportHeight, playback.totalDuration]);
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    let activePreparation: Promise<number[] | null> | null = null;
+
+    const run = () => {
+      if (cancelled) return;
+      timeout = setTimeout(() => controller.abort(), 15000);
+      const preparation = loadRouteTerrainPlan(cameraPathCoordinates, terrainExaggeration, controller.signal, aerialHalfWindow, {
+        elevationData,
+        viewportHeight: terrainViewportHeight,
+        durationSeconds: playback.totalDuration / 1000,
+        cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+        cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+      })
+        .then(plan => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan:', plan ? `${plan.length} poses` : 'unavailable'); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan }); } return plan; })
+        .catch(error => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan unavailable:', error); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan: null }); } return null; })
+        .finally(() => { if (timeout) clearTimeout(timeout); });
+      activePreparation = preparation;
+      registerAerialTerrainPlan(cameraPathCoordinates, preparation);
+    };
+
+    // Debounce offset slider drags so we never re-run the DEM DP on every pixel.
+    const debounce = offsetsChanged ? setTimeout(run, 250) : null;
+    if (!debounce) run();
+
+    return () => {
+      cancelled = true;
+      if (debounce) clearTimeout(debounce);
+      controller.abort();
+      if (timeout) clearTimeout(timeout);
+      if (activePreparation) unregisterAerialTerrainPlan(cameraPathCoordinates, activePreparation);
+    };
+  }, [cameraMode, cameraPathCoordinates, elevationData, isMapLoaded, terrainExaggeration, aerialHalfWindow, terrainViewportHeight, playback.totalDuration, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset]);
   const matchingTerrainPlan = terrainPlanState?.coordinates === cameraPathCoordinates && terrainPlanState.elevations === elevationData && terrainPlanState.viewportHeight === terrainViewportHeight && terrainPlanState.exaggeration === terrainExaggeration && terrainPlanState.halfWindow === aerialHalfWindow && terrainPlanState.durationMs === playback.totalDuration ? terrainPlanState : null;
   const routeComparisonActive = comparisonMode === 'route' && comparisonTracks.some((track) => track.visible);
   const primaryComparisonTrack = tracks.find((track) => track.id === currentPosition?.trackId) ?? activeTrack ?? null;
@@ -403,6 +435,8 @@ export function TrailMap(_props: TrailMapProps) {
     exportFrame: _props.exportFrame ?? null,
     followBehindZoomLevel,
     followBehindPitch: cameraSettings.followBehindPitch,
+    cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+    cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
     isExporting,
     isPlaying: playback.isPlaying,
     sharedComparisonColors: sharedRouteComparisons.map((track) => track.color),
