@@ -1,3 +1,4 @@
+import { HomeOverviewDisclosure } from '@/prerender/HomeStaticContent';
 import { releaseLabels } from '@/releases/releaseLabels';
 import { localizedSitePath } from '@/seo/seoLocale';
 import { Github, Instagram } from '@/components/icons/brandIcons';
@@ -40,6 +41,8 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
             {t('interface.openSource')}
           </p>
         </div>
+
+        <HomeOverviewDisclosure language={language} />
 
         {/* Tech Stack */}
         <div className="space-y-2">
