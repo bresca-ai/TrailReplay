@@ -1,10 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { HomeOverviewContent, HomeStaticContent } from './HomeStaticContent';
+import { HomeOverviewDisclosure, HomeStaticContent } from './HomeStaticContent';
 
-describe('HomeOverviewContent', () => {
-  it('renders the primary H1 and all core SEO and help links in English', () => {
-    render(<HomeOverviewContent language="en" as="footer" />);
+describe('HomeOverviewDisclosure', () => {
+  it('ships the overview and core links in a closed disclosure that visitors can open', () => {
+    render(<HomeOverviewDisclosure language="en" />);
+    const summary = screen.getByText('How TrailReplay works');
+    const disclosure = summary.closest('details')!;
+    expect(disclosure).not.toHaveAttribute('open');
+    summary.click();
+    expect(disclosure).toHaveAttribute('open');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/GPX to Video Converter/i);
     for (const href of [
       '/releases',

@@ -92,6 +92,8 @@ export function AppHeader({
           onClick={onToggleInfoPanel}
           className="rounded-lg p-1.5 transition-colors hover:bg-white/10 sm:p-2"
           title={t('app.aboutTitle')}
+          aria-expanded={showInfoPanel}
+          aria-controls="trailreplay-info-panel"
         >
           {showInfoPanel ? <X className="h-4 w-4 sm:h-5 sm:w-5" /> : <Info className="h-4 w-4 sm:h-5 sm:w-5" />}
         </button>

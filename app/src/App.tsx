@@ -39,7 +39,6 @@ import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
 import { overlayFontFamily } from '@/utils/typography';
-import { HomeOverviewContent } from '@/prerender/HomeStaticContent';
 
 const Sidebar = lazy(() => import('@/components/sidebar/Sidebar').then((module) => ({ default: module.Sidebar })));
 const FeedbackSolicitation = lazy(() => import('@/components/feedback/FeedbackSolicitation').then((module) => ({ default: module.FeedbackSolicitation })));
@@ -97,7 +96,7 @@ interface StatsResizeGuide {
 function App() {
   const editHistory = useEditHistory();
   const menuDesign: MenuDesign = 'new';
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statsScaleWrapperRef = useRef<HTMLDivElement>(null);
@@ -115,7 +114,6 @@ function App() {
   const [statsResizeGuide, setStatsResizeGuide] = useState<StatsResizeGuide | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showInfoPanel, setShowInfoPanel] = useState(false);
-  const [infoPanelMounted, setInfoPanelMounted] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [isNarrowScreen, setIsNarrowScreen] = useState(
     typeof window !== 'undefined' ? window.innerWidth < 900 : false
@@ -617,7 +615,7 @@ function App() {
           showInfoPanel={showInfoPanel}
           showSidebar={showSidebar}
           onToggleFullscreen={toggleFullscreen}
-          onToggleInfoPanel={() => { if (!showInfoPanel) setInfoPanelMounted(true); setShowInfoPanel(!showInfoPanel); }}
+          onToggleInfoPanel={() => setShowInfoPanel((open) => !open)}
           onToggleSidebar={() => setShowSidebar(!showSidebar)}
           history={editHistory}
           menuDesign={menuDesign}
@@ -851,7 +849,7 @@ function App() {
           </div>
 
           {/* Info Panel (Right Side) */}
-          <AnimatedInfoPanel open={showInfoPanel} mounted={infoPanelMounted} onClose={() => setShowInfoPanel(false)} />
+          <AnimatedInfoPanel open={showInfoPanel} onClose={() => setShowInfoPanel(false)} />
         </main>
         
         <WaypointImportDialog />
@@ -866,9 +864,6 @@ function App() {
           }}
         />
       </div>
-      {!isFullscreen && !isExporting && (
-        <HomeOverviewContent language={language} as="footer" />
-      )}
     </PlaybackProvider>
     </MenuDesignContext.Provider>
   );
