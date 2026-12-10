@@ -6,7 +6,7 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 
 // A coarse, low-zoom parent layer covers the distant horizon with a small
 // number of requests, while the full-resolution layer fills in above it.
-export const BASEMAP_FALLBACK_MAX_ZOOM = 11;
+export const BASEMAP_FALLBACK_MAX_ZOOM = 10;
 // Sentinel's WMS rejects very coarse requests with an image containing an error.
 export const WINTER_IMAGERY_MIN_ZOOM = 7;
 
@@ -156,11 +156,11 @@ export const MAP_STYLE = {
     { id: 'fallback-opentopomap', type: 'raster', source: 'fallback-opentopomap', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
     { id: 'fallback-osm', type: 'raster', source: 'fallback-osm', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
     { id: 'fallback-mapbox-streets', type: 'raster', source: 'fallback-mapbox-streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
-    { id: 'background', type: 'raster', source: 'satellite', paint: { 'raster-fade-duration': 300 } },
-    { id: 'esri-clarity', type: 'raster', source: 'esri-clarity', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 300 } },
-    { id: 'opentopomap', type: 'raster', source: 'opentopomap', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 300 } },
-    { id: 'street', type: 'raster', source: 'osm', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 300 } },
-    { id: 'mapbox-streets', type: 'raster', source: 'mapbox-streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 300 } },
+    { id: 'background', type: 'raster', source: 'satellite', paint: { 'raster-fade-duration': 450 } },
+    { id: 'esri-clarity', type: 'raster', source: 'esri-clarity', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 450 } },
+    { id: 'opentopomap', type: 'raster', source: 'opentopomap', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 450 } },
+    { id: 'street', type: 'raster', source: 'osm', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 450 } },
+    { id: 'mapbox-streets', type: 'raster', source: 'mapbox-streets', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 450 } },
     { id: 'terrain-relief', type: 'hillshade', source: 'terrain-relief-dem', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.26, 'hillshade-shadow-color': 'rgba(14,24,18,0.82)', 'hillshade-highlight-color': 'rgba(255,243,214,0.55)', 'hillshade-accent-color': 'rgba(94,106,82,0.35)', 'hillshade-illumination-direction': 315, 'hillshade-illumination-anchor': 'map' } },
     {
       id: 'buildings-3d', type: 'fill-extrusion', source: 'buildings-vector', 'source-layer': 'building',
