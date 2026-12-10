@@ -4,12 +4,16 @@ import { AnimatedInfoPanel } from './AnimatedInfoPanel';
 
 vi.mock('./InfoPanel', () => ({ InfoPanel: () => <div>Info content</div> }));
 
-it('keeps the closed panel inert while animating its width', async () => {
-  const view = render(<AnimatedInfoPanel open mounted onClose={() => {}} />);
-  const content = await screen.findByText('Info content');
-  const wrapper = content.parentElement!.parentElement!;
-  expect(wrapper).toHaveClass('w-80');
-  view.rerender(<AnimatedInfoPanel open={false} mounted onClose={() => {}} />);
+it('renders the panel from the start and keeps it inert while closed', () => {
+  const view = render(<AnimatedInfoPanel open={false} onClose={() => {}} />);
+  const panel = screen.getByText('Info content').parentElement!;
+  const wrapper = panel.parentElement!;
   expect(wrapper).toHaveClass('w-0');
-  expect(content.parentElement).toHaveAttribute('inert');
+  expect(panel).toHaveAttribute('inert');
+  expect(panel).toHaveAttribute('aria-hidden', 'true');
+
+  view.rerender(<AnimatedInfoPanel open onClose={() => {}} />);
+  expect(wrapper).toHaveClass('w-80');
+  expect(panel).not.toHaveAttribute('inert');
+  expect(panel).toHaveAttribute('aria-hidden', 'false');
 });
