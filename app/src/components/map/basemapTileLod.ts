@@ -1,14 +1,14 @@
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
-// Retain detail near the camera while letting distant imagery become coarser.
-// Forcing the center zoom all the way to the horizon bypasses MapLibre's tile
-// budget and can request hundreds of tiles during a single cinematic pan.
-// A small zoom range limits imagery seams without disabling that budget.
-export const BASEMAP_MAX_TILE_ZOOM_LEVELS = 4;
-// A pitched route view can otherwise request hundreds of detail tiles per
-// second. Let MapLibre use coarser coverage while the camera is moving.
-export const BASEMAP_TILE_COUNT_RATIO = 2;
+// Retain detail near the camera while letting distant imagery stay within
+// 2 adjacent zoom levels. Wider zoom spans (e.g. 4 levels) at low zoom + high
+// tilt mix multiple satellite imagery passes and cause visible tile popping as
+// the camera flies forward.
+export const BASEMAP_MAX_TILE_ZOOM_LEVELS = 2;
+// Keep tile LOD bands wider so pitched views don't constantly switch tiles
+// between zoom levels right across the middle of the frame.
+export const BASEMAP_TILE_COUNT_RATIO = 3;
 
 /** Apply the same bounded imagery detail policy in preview and tile warmup. */
 export function applyConsistentBasemapTileLod(

@@ -120,7 +120,7 @@ export function useBaseMapPresentation({
         type: 'raster',
         source: 'fallback-wayback',
         layout: { visibility: isWaybackActive ? 'visible' : 'none' },
-        paint: { 'raster-fade-duration': 0 },
+        paint: { 'raster-fade-duration': 300 },
       },
       'buildings-3d',
     );
@@ -130,7 +130,7 @@ export function useBaseMapPresentation({
         type: 'raster',
         source: 'wayback',
         layout: { visibility: isWaybackActive ? 'visible' : 'none' },
-        paint: { 'raster-fade-duration': 0 },
+        paint: { 'raster-fade-duration': 300 },
       },
       'buildings-3d'
     );
