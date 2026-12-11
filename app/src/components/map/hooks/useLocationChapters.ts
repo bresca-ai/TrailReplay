@@ -5,11 +5,12 @@ import { LngLatBounds, LngLat, type Map as MapLibreMap, type GeoJSONSource } fro
 import type { FeatureCollection, Position } from 'geojson';
 import { containsPosition, countryEmoji, levelCode, loadRouteBoundaries, type LocationFeature } from '@/utils/locationBoundaries';
 import type { LocationChapterSettings } from '@/types';
-import { INTRO_DURATION } from '@/components/playback/PlaybackProvider';
 import { getIntroLevels, getMinimumStaySeconds, getZoomDurationSeconds, introStage, locationChapterIntroCameraRef, locationChapterIntroStagesRef, locationChapterIntroProgressRef, type LocationChapterCameraCue } from '@/utils/locationChapterCamera';
 import type { LocationLevel } from '@/utils/locationBoundaries';
 const SOURCE = 'location-chapter', FILL = 'location-chapter-fill', GLOW = 'location-chapter-glow', LINE = 'location-chapter-line';
 const TRACE_SOURCE = 'location-chapter-trace', TRACE = 'location-chapter-trace-line';
+const INTRO_REVEAL_HANDOFF_AGE_MS = 2500;
+const REVEAL_FADE_OUT_MS = 800;
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 type PlaceCamera = { center: [number, number]; zoom: number; pitch: number; bearing: number };
 type IntroStage = { level: LocationLevel; feature: LocationFeature; camera?: PlaceCamera };
@@ -160,8 +161,12 @@ export function useLocationChapters(mapRef: RefObject<MapLibreMap | null>, loade
       const polygons = active.geometry.type === 'Polygon' ? [active.geometry.coordinates] : active.geometry.coordinates;
       (map.getSource(TRACE_SOURCE) as GeoJSONSource | undefined)?.setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: polygons.map(polygon => polygon[0]).filter(Boolean) } });
     }
-    const age = Math.max(0, time - previous.current.start) + (previous.current.startedInIntro && phase === 'playing' ? INTRO_DURATION : 0);
     const revealDuration = Math.max(2000, Math.min(8000, (settings?.durationSeconds ?? 4.5) * 1000));
+    // Carry the opening label briefly into route playback regardless of how long the camera takes to arrive.
+    const handoffAge = previous.current.startedInIntro && phase === 'playing'
+      ? Math.min(INTRO_REVEAL_HANDOFF_AGE_MS, revealDuration - REVEAL_FADE_OUT_MS)
+      : 0;
+    const age = Math.max(0, time - previous.current.start) + handoffAge;
     const zoomDuration = settings ? getZoomDurationSeconds(settings) * 1000 : revealDuration;
     const canZoom = Boolean(settings?.zoomToPlace && !previous.current.startedInIntro && cameraCanFollow && previous.current.target && phase === 'playing');
     const duration = canZoom ? Math.max(revealDuration, zoomDuration) : revealDuration;
@@ -169,7 +174,7 @@ export function useLocationChapters(mapRef: RefObject<MapLibreMap | null>, loade
     // Show the starting place there, then finish its fade on the route clock.
     const introOpacity = introStages.length > 1 ? Math.min(1, stage.local / .12, (1 - stage.local) / .12) : 1;
     const fadeIn = mode === 'country' || mode === 'region' ? 500 : 150;
-    const opacity = phase === 'preloading' || previous.current.suppressReveal ? 0 : phase === 'intro' ? introOpacity : Math.min(1, age / fadeIn, Math.max(0, (duration - age) / 800));
+    const opacity = phase === 'preloading' || previous.current.suppressReveal ? 0 : phase === 'intro' ? introOpacity : Math.min(1, age / fadeIn, Math.max(0, (duration - age) / REVEAL_FADE_OUT_MS));
     // For a place overview, let the camera arrive before drawing the border;
     // otherwise the trace has already finished while the viewer is zooming out.
     const traceProgress = phase === 'intro' ? stage.local / .7 : canZoom

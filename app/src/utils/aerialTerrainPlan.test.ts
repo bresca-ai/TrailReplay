@@ -219,4 +219,70 @@ describe('route-wide aerial terrain plan', () => {
     unregisterAerialTerrainPlan(route, replacement);
     expect(getReadyAerialTerrainPlan(route)).toBeNull();
   });
+
+  it('does not globally lower flat-section pitch caps when a single ridge requires a local dip', () => {
+    const raw = Array.from({ length: 101 }, (_, i) => (i >= 46 && i <= 52 ? 40 : 85));
+    const smooth = smoothTerrainPitchCaps(raw, 60);
+    expect(smooth[48]).toBeLessThanOrEqual(40);
+    // Distant flat sections stay at 85 rather than being dragged down globally.
+    expect(smooth[10]).toBeGreaterThan(84);
+    expect(smooth[90]).toBeGreaterThan(84);
+  });
+
+  it('glides toward the open side of a mountain valley on steep climbs', () => {
+    // Route heading due north (bearing 0) climbing 300 m along a mountainside:
+    // West (left, lon < 0) drops 180 m into a valley; East (right, lon > 0) rises 120 m into a wall.
+    const climbRoute = Array.from({ length: 101 }, (_, i) => [0, i * 0.0005]);
+    const elevationData = climbRoute.map((_, i) => ({ progress: i / 100, elevation: 200 + i * 3 }));
+    const valleyDem = ([lon, lat]: [number, number]) => {
+      const routeH = 200 + Math.max(0, Math.min(1, lat / 0.05)) * 300;
+      if (lon < -0.001) return routeH - 180;
+      if (lon > 0.001) return routeH + 120;
+      return routeH;
+    };
+    const plan = buildTerrainCameraPlan(climbRoute, valleyDem, 1, 0, {
+      elevationData,
+      viewportHeight: 720,
+      durationSeconds: 60,
+    })!;
+    expect(plan).not.toBeNull();
+    // Looking from the west valley toward the east slope means positive bearing (> 15° east of north).
+    const midBearing = terrainPlanBearing(plan, 0.5);
+    expect(midBearing).toBeGreaterThan(15);
+  });
+
+  it('rotates around an occluded uphill ridge instead of losing sight behind it', () => {
+    // Route heading due north climbing steadily; a tall ridge sits directly behind (south of) the midpoint.
+    const climbRoute = Array.from({ length: 101 }, (_, i) => [0, i * 0.0005]);
+    const elevationData = climbRoute.map((_, i) => ({ progress: i / 100, elevation: 200 + i * 3 }));
+    const ridgeBehindDem = ([lon, lat]: [number, number]) => {
+      const routeH = 200 + Math.max(0, Math.min(1, lat / 0.05)) * 300;
+      // High ridge directly behind the middle stretch (narrow corridor around lon=0, south of mid).
+      if (Math.abs(lon) < 0.004 && lat >= 0.015 && lat <= 0.024) return routeH + 260;
+      return routeH;
+    };
+    const plan = buildTerrainCameraPlan(climbRoute, ridgeBehindDem, 1, 0, {
+      elevationData,
+      viewportHeight: 720,
+      durationSeconds: 60,
+    })!;
+    expect(plan).not.toBeNull();
+    const midBearing = terrainPlanBearing(plan, 0.55);
+    expect(Math.abs(aerialBearingDifference(midBearing, 0))).toBeGreaterThan(20);
+  });
+
+  it('always starts looking forward down the route even with a mountain wall behind the start', () => {
+    const startRoute = Array.from({ length: 101 }, (_, i) => [0, i * 0.0005]);
+    const elevationData = startRoute.map((_, i) => ({ progress: i / 100, elevation: 1000 + i * 2 }));
+    // Steep mountain wall directly behind the start (lat < 0).
+    const wallBehindStart = ([, lat]: [number, number]) => (lat < -0.001 ? 1600 : 1000);
+    const plan = buildTerrainCameraPlan(startRoute, wallBehindStart, 1, 0, {
+      elevationData,
+      viewportHeight: 720,
+      durationSeconds: 60,
+    })!;
+    expect(plan).not.toBeNull();
+    // Must look forward (within 75° of route heading 0°), never from the front (> 90°).
+    expect(Math.abs(aerialBearingDifference(plan[0], 0))).toBeLessThan(75);
+  });
 });

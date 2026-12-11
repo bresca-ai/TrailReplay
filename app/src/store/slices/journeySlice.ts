@@ -18,6 +18,7 @@ type JourneySlice = Pick<
   | 'addCinematicCameraKeyframe'
   | 'updateCinematicCameraKeyframe'
   | 'removeCinematicCameraKeyframe'
+  | 'clearCinematicCameraKeyframes'
 >;
 
 export const createJourneySlice: AppSliceCreator<JourneySlice> = (set) => ({
@@ -98,5 +99,10 @@ export const createJourneySlice: AppSliceCreator<JourneySlice> = (set) => ({
   removeCinematicCameraKeyframe: (keyframeId) =>
     set((state) => {
       state.cinematicCameraKeyframes = state.cinematicCameraKeyframes.filter((entry) => entry.id !== keyframeId);
+    }),
+
+  clearCinematicCameraKeyframes: () =>
+    set((state) => {
+      state.cinematicCameraKeyframes = [];
     }),
 });

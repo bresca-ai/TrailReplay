@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
-import { buildComputedJourney } from '@/utils/journeyUtils';
+import { getCachedComputedJourney } from '@/hooks/useComputedJourney';
 import {
   deriveCinematicKeyframeProgress,
   prepareCinematicKeyframeTrack,
@@ -29,7 +29,7 @@ export function usePreparedCinematicCameraKeyframes(
   return useMemo(() => {
     if (keyframes.length === 0 || cameraPathCoordinates.length === 0) return [];
 
-    const computedJourney = buildComputedJourney(journeySegments, tracks);
+    const computedJourney = getCachedComputedJourney(journeySegments, tracks);
     if (!computedJourney) return [];
 
     const withProgress: Array<{ keyframe: CinematicCameraKeyframe; progress: number }> = [];

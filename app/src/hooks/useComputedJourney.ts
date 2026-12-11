@@ -42,7 +42,7 @@ const trackElevationCache = new WeakMap<GPXTrack, ReturnType<typeof buildTrackEl
 const journeyCameraPathCache = new WeakMap<ComputedJourney, Map<RouteTimingMode, number[][]>>();
 const trackCameraPathCache = new WeakMap<GPXTrack, number[][]>();
 
-function getCachedComputedJourney(journeySegments: JourneySegment[], tracks: GPXTrack[]) {
+export function getCachedComputedJourney(journeySegments: JourneySegment[], tracks: GPXTrack[]) {
   let tracksCache = computedJourneyCache.get(journeySegments);
   if (!tracksCache) {
     tracksCache = new WeakMap();

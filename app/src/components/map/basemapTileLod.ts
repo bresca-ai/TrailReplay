@@ -9,6 +9,9 @@ export const BASEMAP_MAX_TILE_ZOOM_LEVELS = 4;
 // A pitched route view can otherwise request hundreds of detail tiles per
 // second. Let MapLibre use coarser coverage while the camera is moving.
 export const BASEMAP_TILE_COUNT_RATIO = 2;
+// Keep full close-up Sentinel winter detail near the camera while dropping horizon zooms onto free NASA GIBS tiles.
+export const WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS = 11;
+export const WINTER_BASEMAP_TILE_COUNT_RATIO = 2;
 
 /** Apply the same bounded imagery detail policy in preview and tile warmup. */
 export function applyConsistentBasemapTileLod(
@@ -22,8 +25,8 @@ export function applyConsistentBasemapTileLod(
     if (!map.getSource(sourceId)) continue;
     try {
       map.setSourceTileLodParams(
-        sourceId === 'sentinel-winter' ? 1 : BASEMAP_MAX_TILE_ZOOM_LEVELS,
-        sourceId === 'sentinel-winter' ? 3 : BASEMAP_TILE_COUNT_RATIO,
+        sourceId === 'sentinel-winter' ? WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS : BASEMAP_MAX_TILE_ZOOM_LEVELS,
+        sourceId === 'sentinel-winter' ? WINTER_BASEMAP_TILE_COUNT_RATIO : BASEMAP_TILE_COUNT_RATIO,
         sourceId,
       );
       appliedSourceIds.push(sourceId);

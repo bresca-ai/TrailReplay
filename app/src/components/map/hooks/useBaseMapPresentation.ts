@@ -11,9 +11,12 @@ import { showCartoLabels } from '@/utils/cartoLabels';
 import {
   BASEMAP_FALLBACK_MAX_ZOOM,
   WINTER_IMAGERY_MIN_ZOOM,
+  WINTER_LOWRES_MAX_ZOOM,
+  winterLowResTileUrl,
 } from '@/components/map/mapStyle';
 
 interface UseBaseMapPresentationOptions {
+  animationPhase?: 'idle' | 'preloading' | 'intro' | 'playing' | 'outro' | 'ended';
   currentTrackColor: string | null;
   isMapLoaded: boolean;
   mapRef: React.RefObject<maplibregl.Map | null>;
@@ -22,6 +25,7 @@ interface UseBaseMapPresentationOptions {
 }
 
 export function useBaseMapPresentation({
+  animationPhase,
   currentTrackColor,
   isMapLoaded,
   mapRef,
@@ -148,15 +152,38 @@ export function useBaseMapPresentation({
     if (settings.mapStyle !== 'sentinel-winter' || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     const api = import.meta.env.DEV ? 'https://trailreplay.com' : '';
     const tiles = [`${api}/api/sentinel?date=${date}&z={z}&x={x}&y={y}&v=2`];
-    const source = { type: 'raster' as const, tiles, tileSize: 256, minzoom: WINTER_IMAGERY_MIN_ZOOM, attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)}` };
-    // Keep a sharper, same-date winter layer underneath while detail tiles load.
-    map.addSource('fallback-sentinel-winter', { ...source, maxzoom: 11 });
-    map.addSource('sentinel-winter', { ...source, maxzoom: 16 });
-    const opacity: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 1, 1];
-    for (const id of ['fallback-sentinel-winter', 'sentinel-winter']) {
-      map.addLayer({ id, type: 'raster', source: id, minzoom: WINTER_IMAGERY_MIN_ZOOM,
-        paint: { 'raster-fade-duration': 0, 'raster-opacity': opacity } }, 'buildings-3d');
-    }
+    // Free NASA GIBS imagery covers overview zooms and the distant 3D horizon without touching Sentinel quota.
+    map.addSource('fallback-sentinel-winter', {
+      type: 'raster',
+      tiles: [winterLowResTileUrl(date)],
+      tileSize: 256,
+      minzoom: 0,
+      maxzoom: WINTER_LOWRES_MAX_ZOOM,
+      attribution: 'NASA GIBS',
+    });
+    map.addSource('sentinel-winter', {
+      type: 'raster',
+      tiles,
+      tileSize: 256,
+      minzoom: WINTER_IMAGERY_MIN_ZOOM,
+      maxzoom: 14,
+      attribution: `Contains modified Copernicus Sentinel data ${date.slice(0, 4)} · NASA GIBS`,
+    });
+    map.addLayer({
+      id: 'fallback-sentinel-winter',
+      type: 'raster',
+      source: 'fallback-sentinel-winter',
+      minzoom: 0,
+      paint: { 'raster-fade-duration': 0 },
+    }, 'buildings-3d');
+    const opacity: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], WINTER_IMAGERY_MIN_ZOOM, 0, WINTER_IMAGERY_MIN_ZOOM + 0.5, 1];
+    map.addLayer({
+      id: 'sentinel-winter',
+      type: 'raster',
+      source: 'sentinel-winter',
+      minzoom: WINTER_IMAGERY_MIN_ZOOM,
+      paint: { 'raster-fade-duration': 0, 'raster-opacity': opacity },
+    }, 'buildings-3d');
   }, [isMapLoaded, mapRef, settings.mapStyle, settings.winterImageryDate]);
 
   // Declared after the wayback effect so it also paints the layers that effect
@@ -197,9 +224,12 @@ export function useBaseMapPresentation({
     if (!map || !isMapLoaded) return;
 
     if (map.getLayer('trail-line')) {
-      map.setPaintProperty('trail-line', 'line-opacity', trailStyle.ghostTrailOpacity);
+      const introOpacity = animationPhase === 'intro' || animationPhase === 'preloading'
+        ? Math.max(0.85, trailStyle.ghostTrailOpacity)
+        : trailStyle.ghostTrailOpacity;
+      map.setPaintProperty('trail-line', 'line-opacity', introOpacity);
     }
-  }, [isMapLoaded, mapRef, trailStyle.ghostTrailOpacity]);
+  }, [animationPhase, isMapLoaded, mapRef, trailStyle.ghostTrailOpacity]);
 
   useEffect(() => {
     const map = mapRef.current;

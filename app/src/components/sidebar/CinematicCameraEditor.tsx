@@ -1,14 +1,4 @@
-import {
-  cloneElement,
-  type Dispatch,
-  type PropsWithChildren,
-  type ReactElement,
-  type SetStateAction,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import type { AppState } from '@/store/storeTypes';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
@@ -16,7 +6,6 @@ import { usePreparedCinematicCameraKeyframes } from '@/hooks/useCinematicCameraK
 import { useI18n } from '@/i18n/useI18n';
 import { createId } from '@/utils/id';
 import { mapGlobalRef } from '@/utils/mapRef';
-import { formatDuration } from '@/utils/units';
 import { trackEvent } from '@/utils/analytics';
 import { getPlaybackCameraPose, getRouteBearingAtProgress } from '@/utils/replayCameraPlan';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
@@ -30,11 +19,7 @@ import {
   CINEMATIC_PITCH_MIN,
   CINEMATIC_ZOOM_MAX,
   CINEMATIC_ZOOM_MIN,
-  type CinematicKeyframeEasing,
-  type CinematicKeyframeFrame,
   deriveCinematicKeyframeProgress,
-  getLocalShotTimings,
-  LOCAL_SHOT_MAX_HOLD_MS,
   applyLocalCinematicShots,
   getCinematicCameraPose,
 } from '@/utils/cinematicCameraPlan';
@@ -42,22 +27,22 @@ import { isFocusedViaPointer } from '@/utils/focusModality';
 import { isTypingTarget, shouldHandleEnterAsPrimaryAction } from '@/utils/keyboardShortcuts';
 import { CinematicOrbitBall } from './CinematicOrbitBall';
 import {
+  AutomaticFlightStyleControls,
+  CameraParameter,
+  DirectionModeGuide,
+  Foldable,
+  KeyboardControlsGuide,
+} from './CinematicCameraControls';
+import {
   ArrowDownSquare,
   ArrowUpSquare,
   Camera,
-  ChevronDown,
-  ChevronUp,
-  Compass,
-  Navigation2,
   Minus,
   Plus,
   RotateCcw,
   RotateCw,
-  Trash2
 } from 'lucide-react';
 
-const FRAME_OPTIONS: CinematicKeyframeFrame[] = ['world', 'route'];
-const EASING_OPTIONS: CinematicKeyframeEasing[] = ['smooth', 'linear', 'hold'];
 const ZOOM_STEP = 0.5;
 const MAX_PITCH = 85;
 const BEARING_KEY_STEP = 5;
@@ -91,105 +76,6 @@ function shortestAngleDelta(fromDeg: number, toDeg: number): number {
   return (((toDeg - fromDeg) % 360) + 540) % 360 - 180;
 }
 
-type DraftPose = { bearingDeg: number, pitchDeg: number, zoom: number };
-type ElementWithClassName = ReactElement<{ className?: string }>;
-
-function styleSliderIcon(icon: ElementWithClassName): ReactElement {
-  return cloneElement(icon, {
-    className: Array.from(new Set([...(icon.props.className ?? '').split(' '), 'w-3.5', 'h-3.5']))
-      .filter(Boolean)
-      .join(' '),
-  });
-}
-
-function CameraParameter(props: {
-  draftPoseProperty: keyof DraftPose,
-  min: number,
-  max: number,
-  step: number,
-  draftPoseState: [DraftPose, Dispatch<SetStateAction<DraftPose>>],
-  translationKey: string,
-  iconDecrease: ElementWithClassName,
-  iconIncrease: ElementWithClassName,
-  onEdit?: () => void,
-}) {
-  const { t } = useI18n();
-
-  const [draftPose, setDraftPose] = props.draftPoseState;
-
-  return <div>
-    <div className="flex items-baseline justify-between mb-1">
-      <p
-        className="text-xs text-[var(--evergreen-60)]">{t(`settings.cinematicCamera.${props.translationKey}.value`)}</p>
-      <output className="text-[10px] tabular-nums text-[var(--evergreen-60)]">
-        {draftPose[props.draftPoseProperty].toFixed(1)}
-      </output>
-    </div>
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={() => {
-          props.onEdit?.();
-          setDraftPose((current: DraftPose): DraftPose => ({
-            ...current, [props.draftPoseProperty]: Math.max(props.min, current[props.draftPoseProperty] - props.step),
-          }));
-        }}
-        aria-label={t(`settings.cinematicCamera.${props.translationKey}.decrease`)}
-        className="p-1.5 rounded border border-[var(--evergreen)]/30 text-[var(--evergreen)] hover:border-[var(--trail-orange)] hover:text-[var(--trail-orange)]"
-      >
-        {styleSliderIcon(props.iconDecrease)}
-      </button>
-      <input
-        type="range"
-        min={props.min}
-        max={props.max}
-        step={1}
-        value={draftPose[props.draftPoseProperty]}
-        onChange={(e) => {
-          props.onEdit?.();
-          setDraftPose((current) => ({ ...current, [props.draftPoseProperty]: Number(e.target.value) }));
-        }}
-        className="flex-1 accent-[var(--trail-orange)]"
-      />
-      <button
-        type="button"
-        onClick={() => {
-          props.onEdit?.();
-          setDraftPose((current) => ({ ...current, [props.draftPoseProperty]: Math.min(props.max, current[props.draftPoseProperty] + props.step) }));
-        }}
-        aria-label={t(`settings.cinematicCamera.${props.translationKey}.increase`)}
-        className="p-1.5 rounded border border-[var(--evergreen)]/30 text-[var(--evergreen)] hover:border-[var(--trail-orange)] hover:text-[var(--trail-orange)]"
-      >
-        {styleSliderIcon(props.iconIncrease)}
-      </button>
-    </div>
-  </div>;
-}
-
-function Foldable(
-  props: PropsWithChildren<{
-    headerTranslationKey: string,
-    showContentInitial?: boolean,
-  }>
-) {
-  const [showContent, setShowContent] = useState(props.showContentInitial ?? false);
-
-  const { t } = useI18n();
-
-  return <>
-    <button
-      type="button"
-      onClick={() => setShowContent((value) => !value)}
-      className="w-full flex items-center justify-between text-xs font-medium text-[var(--evergreen)] hover:text-[var(--trail-orange)]"
-      aria-expanded={showContent}
-    >
-      {t(`settings.cinematicCamera.${props.headerTranslationKey}`)}
-      {showContent ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-    </button>
-    {showContent && props.children}
-  </>;
-}
-
 /**
  * Cinematic-mode authoring. The primary control is the orbit ball
  * (CINEMATIC_CAMERA_PLAN.md section 8.2): it only ever changes bearing and
@@ -206,11 +92,10 @@ export function CinematicCameraEditor() {
   const animationPhase = useAppStore((state) => state.animationPhase);
   const isExporting = useAppStore((state) => state.isExporting);
   const cameraSettings = useAppStore((state) => state.cameraSettings);
+  const setCameraSettings = useAppStore((state) => state.setCameraSettings);
   const cameraPosition = useAppStore((state) => state.cameraPosition);
   const addCinematicCameraKeyframe = useAppStore((state) => state.addCinematicCameraKeyframe);
   const updateCinematicCameraKeyframe = useAppStore((state) => state.updateCinematicCameraKeyframe);
-  const removeCinematicCameraKeyframe = useAppStore((state) => state.removeCinematicCameraKeyframe);
-  const seekToProgress = useAppStore((state) => state.seekToProgress);
   const {
     computedJourney,
     currentPosition,
@@ -286,6 +171,9 @@ export function CinematicCameraEditor() {
       progress: playback.progress,
       maxAutomaticZoom: compressionZoomLimit(cameraPathCoordinates,
         cinematicAnchorSmoothingHalfWindow(cameraSettings.cameraStability, playback.totalDuration / 1000)),
+      durationSeconds: playback.totalDuration / 1000,
+      cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+      cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
     });
     if (pose) {
       const automaticPlan = !cinematicPose ? getReadyAerialTerrainPlan(cameraPathCoordinates) : null;
@@ -304,7 +192,7 @@ export function CinematicCameraEditor() {
     // changed" (which happens on every ball drag and would fight the drag by
     // resetting it).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playback.progress, isComposing]);
+  }, [playback.progress, isComposing, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset]);
 
   // The ball (and zoom slider) are the source of truth for the live preview
   // *while composing*. The centre is always the marker's true position —
@@ -460,237 +348,82 @@ export function CinematicCameraEditor() {
     captureRef.current = handleCapture;
   });
 
-  // Route anchors change with the journey/keyframes, not the playback clock.
-  const rows = useMemo(() => computedJourney
-    ? keyframes
-      .map((keyframe) => {
-        const progress = deriveCinematicKeyframeProgress(
-          keyframe.anchor,
-          computedJourney.segmentTimings,
-          computedJourney.coordinates,
-          playback.routeTimingMode,
-        );
-        return progress === null ? null : { keyframe, progress };
-      })
-      .filter((entry): entry is { keyframe: (typeof keyframes)[number]; progress: number } => entry !== null)
-      .sort((a, b) => a.progress - b.progress)
-    : [], [computedJourney, keyframes, playback.routeTimingMode]);
-
-  const shotTimings = getLocalShotTimings(rows.map(({ keyframe, progress }) => ({
-    id: keyframe.id, progress, scope: keyframe.scope, holdDurationMs: keyframe.holdDurationMs,
-  })), playback.totalDuration);
-
-  const changeFrame = (keyframeId: string, progress: number, nextFrame: CinematicKeyframeFrame) => {
-    const keyframe = keyframes.find((entry) => entry.id === keyframeId);
-    if (!keyframe || keyframe.frame === nextFrame) return;
-
-    // Re-derive bearingDeg so the shot itself doesn't jump when its frame
-    // changes — only how the number is interpreted changes.
-    const headingHere = getRouteBearingAtProgress(cameraPathCoordinates, progress);
-    const absoluteBearingDeg = keyframe.frame === 'route'
-      ? normalizeAngle(headingHere + keyframe.bearingDeg)
-      : keyframe.bearingDeg;
-    const nextBearingDeg = nextFrame === 'route'
-      ? shortestAngleDelta(headingHere, absoluteBearingDeg)
-      : absoluteBearingDeg;
-
-    updateCinematicCameraKeyframe(keyframeId, { frame: nextFrame, bearingDeg: nextBearingDeg });
-  };
+  const displayBearing = !isComposing && cameraPosition ? cameraPosition.bearing : draftPose.bearingDeg;
+  const displayPitch = !isComposing && cameraPosition ? cameraPosition.pitch : draftPose.pitchDeg;
+  const displayZoom = !isComposing && cameraPosition ? cameraPosition.zoom : draftPose.zoom;
 
   return (
-    <div className="mt-3 p-3 bg-[var(--evergreen)]/5 rounded-lg space-y-3">
-      <p className="text-xs text-[var(--evergreen-60)]">{t('settings.cinematicCamera.hint')}</p>
-
-      <Foldable headerTranslationKey={'infoTitle'}>
-        <ul className="text-[11px] text-[var(--evergreen-60)] leading-relaxed space-y-1.5 list-disc pl-4">
-          <li>{t('settings.cinematicCamera.infoKeyboard')}</li>
-          <li>{t('settings.cinematicCamera.infoBall')}</li>
-          <li>{t('settings.cinematicCamera.infoZoom')}</li>
-          <li>{t('settings.cinematicCamera.smoothHelp')} {t('settings.cinematicCamera.linearHelp')}</li>
-          <li>{t('settings.cinematicCamera.infoStability')}</li>
-        </ul>
-      </Foldable>
-
-      <div className="flex justify-center">
+    <div className="mt-2.5 p-2.5 bg-[var(--evergreen)]/5 rounded-lg space-y-2.5">
+      {/* Primary live viewfinder: Orbit Ball at the top + Capture */}
+      <div className="flex flex-col items-center gap-2 rounded-lg border border-[var(--evergreen)]/15 bg-[var(--canvas)] p-2.5">
         <CinematicOrbitBall
-          bearingDeg={!isComposing && cameraPosition ? cameraPosition.bearing : draftPose.bearingDeg}
-          pitchDeg={!isComposing && cameraPosition ? cameraPosition.pitch : draftPose.pitchDeg}
+          bearingDeg={displayBearing}
+          pitchDeg={displayPitch}
           routeHeadingDeg={routeHeadingDeg}
           onChange={(next) => {
             if (isComposing) setDraftPose((current) => ({ ...current, ...next }));
           }}
         />
+        <div className="flex items-center gap-2 text-[11px] tabular-nums text-[var(--evergreen-60)]">
+          <span>{Math.round(normalizeAngle(displayBearing))}°</span>
+          <span>·</span>
+          <span>{t('settings.cinematicCamera.tiltShort')} {Math.round(displayPitch)}°</span>
+          <span>·</span>
+          <span>{t('settings.cinematicCamera.zoomShort')} {displayZoom.toFixed(1)}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => handleCapture('button')}
+          disabled={!canCapture}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg border-2 border-[var(--trail-orange)] bg-[var(--trail-orange-15)] text-xs font-semibold text-[var(--evergreen)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--trail-orange)]/25 transition-colors"
+        >
+          <Camera className="w-3.5 h-3.5 text-[var(--trail-orange)]" />
+          {t('settings.cinematicCamera.capture')}
+        </button>
+        <p className="text-[10px] text-center text-[var(--evergreen-60)]">
+          {t('settings.cinematicCamera.aimAndTimelineHint')}
+        </p>
       </div>
 
-      <div className="rounded-lg border border-[var(--evergreen)]/15 bg-[var(--canvas)] p-2.5">
-        <Foldable headerTranslationKey="keyboardTitle">
-          <div className="mt-3 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {[
-              { keys: [t('settings.cinematicCamera.keySpace')], label: t('settings.cinematicCamera.keyboardPause') },
-              { keys: ['A', 'D'], label: t('settings.cinematicCamera.keyboardTurn') },
-              { keys: ['W', 'S'], label: t('settings.cinematicCamera.keyboardTilt') },
-              { keys: ['R', 'F'], label: t('settings.cinematicCamera.keyboardDistance') },
-              { keys: ['Enter'], label: t('settings.cinematicCamera.keyboardSave'), accent: true },
-            ].map(({ keys, label, accent }) => (
-              <div key={label} className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                <span className="flex shrink-0 items-center gap-1">
-                  {keys.map((key) => <kbd key={key} className={`inline-flex min-h-6 min-w-6 items-center justify-center rounded-md border px-1.5 font-mono text-[10px] font-bold shadow-[0_2px_0_rgba(25,45,34,0.16)] ${accent ? 'border-[var(--trail-orange)]/40 bg-[var(--trail-orange-15)] text-[var(--trail-orange)]' : 'border-[var(--evergreen)]/20 bg-[var(--evergreen)]/5 text-[var(--evergreen)]'}`}>{key}</kbd>)}
-                </span>
-                <span className="text-[11px] leading-tight text-[var(--evergreen-60)]">{label}</span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2.5 border-t border-[var(--evergreen)]/10 pt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('settings.cinematicCamera.keyboardHint')}</p>
-        </Foldable>
-      </div>
+      {/* All sliders & guides collapsed by default so the menu fits without scrolling */}
+      <AutomaticFlightStyleControls cameraSettings={cameraSettings} setCameraSettings={setCameraSettings} />
 
-      <div className="rounded-lg border border-[var(--evergreen)]/15 bg-[var(--canvas)] p-2.5">
-        <Foldable headerTranslationKey="directionGuide" showContentInitial>
-          <div className="mt-3 grid gap-2">
-            <div className="flex gap-2.5 rounded-md bg-[var(--evergreen)]/5 p-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--trail-orange-15)] text-[var(--trail-orange)]"><Navigation2 className="h-4 w-4" aria-hidden="true" /></span>
-              <div><p className="text-xs font-semibold text-[var(--evergreen)]">{t('settings.cinematicCamera.frameRoute')}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t('settings.cinematicCamera.referenceRouteHelp')}</p></div>
-            </div>
-            <div className="flex gap-2.5 rounded-md bg-[var(--evergreen)]/5 p-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--evergreen)]/10 text-[var(--evergreen)]"><Compass className="h-4 w-4" aria-hidden="true" /></span>
-              <div><p className="text-xs font-semibold text-[var(--evergreen)]">{t('settings.cinematicCamera.frameWorld')}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t('settings.cinematicCamera.referenceWorldHelp')}</p></div>
-            </div>
-          </div>
-        </Foldable>
-      </div>
-
-      <Foldable headerTranslationKey={'slidersTitle'} showContentInitial>
-        <CameraParameter draftPoseProperty={'bearingDeg'}
-                         min={CINEMATIC_BEARING_MIN}
-                         max={CINEMATIC_BEARING_MAX}
-                         step={1}
-                         draftPoseState={draftPoseState}
-                         translationKey={'bearing'}
-                         iconDecrease={<RotateCcw />}
-                         iconIncrease={<RotateCw />}
+      <Foldable headerTranslationKey={'slidersTitle'}>
+        <CameraParameter
+          draftPoseProperty={'bearingDeg'}
+          min={CINEMATIC_BEARING_MIN}
+          max={CINEMATIC_BEARING_MAX}
+          step={1}
+          draftPoseState={draftPoseState}
+          translationKey={'bearing'}
+          iconDecrease={<RotateCcw />}
+          iconIncrease={<RotateCw />}
         />
-
-        <CameraParameter draftPoseProperty={'pitchDeg'}
-                         min={CINEMATIC_PITCH_MIN}
-                         max={CINEMATIC_PITCH_MAX}
-                         step={1}
-                         draftPoseState={draftPoseState}
-                         translationKey={'pitch'}
-                         iconDecrease={<ArrowDownSquare />}
-                         iconIncrease={<ArrowUpSquare />}
+        <CameraParameter
+          draftPoseProperty={'pitchDeg'}
+          min={CINEMATIC_PITCH_MIN}
+          max={CINEMATIC_PITCH_MAX}
+          step={1}
+          draftPoseState={draftPoseState}
+          translationKey={'pitch'}
+          iconDecrease={<ArrowDownSquare />}
+          iconIncrease={<ArrowUpSquare />}
+        />
+        <CameraParameter
+          draftPoseProperty={'zoom'}
+          min={CINEMATIC_ZOOM_MIN}
+          max={CINEMATIC_ZOOM_MAX}
+          step={0.1}
+          draftPoseState={draftPoseState}
+          translationKey={'zoom'}
+          onEdit={() => { zoomEditedRef.current = true; }}
+          iconDecrease={<Minus />}
+          iconIncrease={<Plus />}
         />
       </Foldable>
 
-      <CameraParameter draftPoseProperty={'zoom'}
-                       min={CINEMATIC_ZOOM_MIN}
-                       max={CINEMATIC_ZOOM_MAX}
-                       step={0.1}
-                       draftPoseState={draftPoseState}
-                       translationKey={'zoom'}
-                       onEdit={() => { zoomEditedRef.current = true; }}
-                       iconDecrease={<Minus />}
-                       iconIncrease={<Plus />}
-      />
-
-      <button
-        type="button"
-        onClick={() => handleCapture('button')}
-        disabled={!canCapture}
-        className="w-full flex items-center justify-center gap-2 p-2.5 rounded-lg border-2 border-[var(--trail-orange)] bg-[var(--trail-orange-15)] text-sm font-medium text-[var(--evergreen)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--trail-orange)]/20 transition-colors"
-      >
-        <Camera className="w-4 h-4" />
-        {t('settings.cinematicCamera.capture')}
-      </button>
-
-      {rows.length === 0 ? (
-        <p className="text-xs text-[var(--evergreen-60)]">{t('settings.cinematicCamera.empty')}</p>
-      ) : (
-        <div className="space-y-2">
-          {rows.map(({ keyframe, progress }) => (
-            <div key={keyframe.id}
-                 className="p-2 rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] space-y-2">
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => seekToProgress(progress)}
-                  className="text-xs font-medium text-[var(--evergreen)] underline decoration-dotted hover:text-[var(--trail-orange)]"
-                >
-                  {t('settings.cinematicCamera.keyframeAt', { time: formatDuration(progress * playback.totalDuration / 1000) })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeCinematicCameraKeyframe(keyframe.id);
-                    trackEvent('cinematic_keyframe_removed', {
-                      keyframe_count: Math.max(0, keyframes.length - 1),
-                    });
-                  }}
-                  aria-label={t('settings.cinematicCamera.delete')}
-                  className="p-1 rounded text-[var(--evergreen-60)] hover:text-red-600"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-[10px] text-[var(--evergreen-60)]">
-                  {t('settings.cinematicCamera.referenceLabel')}
-                  <select
-                    value={keyframe.frame}
-                    onChange={(e) => changeFrame(keyframe.id, progress, e.target.value as CinematicKeyframeFrame)}
-                    className="mt-0.5 w-full text-xs rounded border border-[var(--evergreen)]/30 bg-[var(--canvas)] text-[var(--evergreen)] px-1.5 py-1"
-                  >
-                    {FRAME_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {t(`settings.cinematicCamera.frame${option === 'world' ? 'World' : 'Route'}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-[10px] text-[var(--evergreen-60)]">
-                  {t('settings.cinematicCamera.transitionLabel')}
-                  <select
-                    value={keyframe.easing}
-                    onChange={(e) => updateCinematicCameraKeyframe(keyframe.id, { easing: e.target.value as CinematicKeyframeEasing })}
-                    className="mt-0.5 w-full text-xs rounded border border-[var(--evergreen)]/30 bg-[var(--canvas)] text-[var(--evergreen)] px-1.5 py-1"
-                  >
-                    {EASING_OPTIONS.filter((option) => keyframe.scope !== 'local' || option !== 'hold').map((option) => (
-                      <option key={option} value={option}>
-                        {t(`settings.cinematicCamera.easing${option.charAt(0).toUpperCase()}${option.slice(1)}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {keyframe.scope === 'local' && <div className="space-y-1.5">
-                <label className="flex items-center justify-between gap-2 text-xs text-[var(--evergreen)]">
-                  <span>{t('settings.cinematicCamera.holdDuration')}</span>
-                  <span className="flex items-center gap-1 text-[var(--evergreen-60)]">
-                    <input type="number" min={0} max={LOCAL_SHOT_MAX_HOLD_MS / 1000} step={0.5}
-                      value={(keyframe.holdDurationMs ?? 0) / 1000}
-                      onChange={(event) => {
-                        const value = event.currentTarget.valueAsNumber;
-                        if (Number.isFinite(value)) updateCinematicCameraKeyframe(keyframe.id, {
-                          holdDurationMs: Math.max(0, Math.min(LOCAL_SHOT_MAX_HOLD_MS, value * 1000)),
-                        });
-                      }}
-                      className="w-16 rounded border border-[var(--evergreen)]/30 bg-[var(--canvas)] px-2 py-1 text-right tabular-nums text-[var(--evergreen)]" />
-                    {t('settings.cinematicCamera.secondsShort')}
-                  </span>
-                </label>
-                <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t('settings.cinematicCamera.holdHint')}</p>
-                {shotTimings.find((timing) => timing.id === keyframe.id) && <p className="text-[11px] text-[var(--evergreen-60)]">
-                  {t('settings.cinematicCamera.localRange', {
-                    start: formatDuration(shotTimings.find((timing) => timing.id === keyframe.id)!.startMs / 1000),
-                    end: formatDuration(shotTimings.find((timing) => timing.id === keyframe.id)!.endMs / 1000),
-                  })}
-                </p>}
-              </div>}
-            </div>
-          ))}
-        </div>
-      )}
+      <KeyboardControlsGuide />
+      <DirectionModeGuide />
     </div>
   );
 }

@@ -51,3 +51,20 @@ it('cancels the previous outro and delayed reset when restarted', () => {
   expect(useAppStore.getState()).toMatchObject({ animationPhase: 'idle', cinematicPlayed: false });
   expect(useAppStore.getState().playback).toMatchObject({ isPlaying: false, progress: 0 });
 });
+
+it('replays the intro when seeking back to 0 while paused or pressing Play after end', () => {
+  const store = useAppStore.getState();
+  store.reset();
+  store.setPlayback({ isPlaying: false, progress: 0.5, currentTime: 7500 });
+  store.setCinematicPlayed(true);
+  store.setAnimationPhase('playing');
+  store.seekToProgress(0);
+  expect(useAppStore.getState()).toMatchObject({ animationPhase: 'idle', cinematicPlayed: false });
+
+  store.setPlayback({ isPlaying: false, progress: 1, currentTime: 15000 });
+  store.setCinematicPlayed(true);
+  store.setAnimationPhase('ended');
+  store.play();
+  expect(useAppStore.getState()).toMatchObject({ animationPhase: 'idle', cinematicPlayed: false });
+  expect(useAppStore.getState().playback).toMatchObject({ isPlaying: true, progress: 0, currentTime: 0 });
+});

@@ -252,7 +252,9 @@ it('skips an unavailable opening level and reports it while retaining the others
   const settings = { level: 'adm3' as const, introLevels: ['country', 'region', 'adm3'] as Array<'country' | 'region' | 'adm3'>, color: '#ff0000', width: 4, fill: true, showName: true, showFlag: false, zoomToPlace: true, durationSeconds: 4.5 };
   const coords = [[.5, .5]], ref = { current: map };
   const { result } = renderHook(() => useLocationChapters(ref, true, settings, coords, { lon: .5, lat: .5 }, 0, 'preloading'));
-  await waitFor(() => expect(result.current.missing).toContain('ADM1'));
-  expect(result.current.error).toBe(false);
-  expect(result.current.introStages.map(stage => stage.feature.properties.name)).toEqual(['Spain', 'Figueres']);
+  await waitFor(() => {
+    expect(result.current.missing).toContain('ADM1');
+    expect(result.current.error).toBe(false);
+    expect(result.current.introStages.map(stage => stage.feature.properties.name)).toEqual(['Spain', 'Figueres']);
+  });
 });
