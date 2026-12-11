@@ -5,12 +5,12 @@ import { effectiveTerrainExaggeration } from './terrainExaggeration';
 
 describe('route-wide aerial terrain plan', () => {
   it('anticipates a ridge and eases back without exceeding its safe pitch', () => {
-    const caps = Array.from({ length: 101 }, (_, i) => i >= 48 && i <= 52 ? 40 : 85);
+    const caps = Array.from({ length: 101 }, (_, i) => i >= 48 && i <= 52 ? 52 : 85);
     const smooth = smoothTerrainPitchCaps(caps, 60);
-    expect(smooth[44]).toBeLessThan(85);
-    expect(smooth[48]).toBeLessThanOrEqual(40);
-    expect(smooth[56]).toBeLessThan(85);
-    for (let i = 1; i < smooth.length; i++) expect(Math.abs(smooth[i] - smooth[i - 1])).toBeLessThanOrEqual(3.61);
+    expect(smooth[46]).toBeLessThan(85);
+    expect(smooth[48]).toBeLessThanOrEqual(52);
+    expect(smooth[54]).toBeLessThan(85);
+    for (let i = 1; i < smooth.length; i++) expect(Math.abs(smooth[i] - smooth[i - 1])).toBeLessThanOrEqual(7.21);
     const plan = [0, 0, 0] as number[] & { pitchCaps?: number[] };
     plan.pitchCaps = [70, 40, 70];
     expect(terrainPlanPitch(plan, 0.5, 75)).toBe(40);
@@ -25,7 +25,8 @@ describe('route-wide aerial terrain plan', () => {
     const caps = (plan as number[] & { pitchCaps: number[] }).pitchCaps;
     expect(caps).toHaveLength(101);
     expect(Math.min(...caps)).toBeLessThan(60);
-    for (let i = 1; i < caps.length; i++) expect(Math.abs(caps[i] - caps[i - 1])).toBeLessThanOrEqual(3.61);
+    expect(Math.min(...caps)).toBeGreaterThanOrEqual(52);
+    for (let i = 1; i < caps.length; i++) expect(Math.abs(caps[i] - caps[i - 1])).toBeLessThanOrEqual(7.21);
   });
   it('uses the same terrain scale as the renderer for recorded elevation and unusual settings', () => {
     expect(effectiveTerrainExaggeration({ show3DTerrain: true })).toBe(1);
@@ -221,9 +222,12 @@ describe('route-wide aerial terrain plan', () => {
   });
 
   it('does not globally lower flat-section pitch caps when a single ridge requires a local dip', () => {
-    const raw = Array.from({ length: 101 }, (_, i) => (i >= 46 && i <= 52 ? 40 : 85));
-    const smooth = smoothTerrainPitchCaps(raw, 60);
-    expect(smooth[48]).toBeLessThanOrEqual(40);
+    const raw = Array.from({ length: 101 }, (_, i) => (i >= 46 && i <= 52 ? 52 : 85));
+    const smooth = smoothTerrainPitchCaps(raw, 42);
+    expect(smooth[48]).toBeLessThanOrEqual(52);
+    // Recovers back to full cinematic pitch within ~3.5 s after the summit
+    // instead of lingering top-down for 10+ seconds.
+    expect(smooth[62]).toBeGreaterThan(80);
     // Distant flat sections stay at 85 rather than being dragged down globally.
     expect(smooth[10]).toBeGreaterThan(84);
     expect(smooth[90]).toBeGreaterThan(84);

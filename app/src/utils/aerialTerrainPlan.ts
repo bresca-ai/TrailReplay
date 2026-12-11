@@ -538,7 +538,10 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     const initialObs = markerObstructionAt(pose.pitch);
     if (initialObs !== null && initialObs <= 15) return 85;
     const climbHere = getSignedClimbBlend(coordinates, geometry.elevationData, progress);
-    const minPitch = climbHere > 0.25 && (initialObs ?? 0) < 90 ? 70 : 0;
+    // Never pitch all the way to a flat 2D top-down view (0°): even over a
+    // sharp summit hairpin or steep cliff, keep at least a 52° 3D aerial angle
+    // so the camera stays cinematic and recovers quickly back into the valley.
+    const minPitch = climbHere > 0.25 && (initialObs ?? 0) < 90 ? 70 : 52;
     for (let pitch = Math.max(minPitch, pose.pitch - 2); pitch > minPitch; pitch = Math.max(minPitch, pitch - 2)) {
       const obs = markerObstructionAt(pitch);
       if (obs !== null && obs <= 15) return Math.max(minPitch, pitch);
@@ -546,16 +549,16 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     return minPitch;
   });
   const planned = bearings as TerrainBearingPlan;
-  planned.pitchCaps = smoothTerrainPitchCaps(rawCaps, geometry.durationSeconds ?? 60, 6, 0.9);
+  planned.pitchCaps = smoothTerrainPitchCaps(rawCaps, geometry.durationSeconds ?? 60, 12, 0.45);
   return planned;
 }
 
-/** Anticipate obstructions and recover slowly, without oscillating at DEM edges. */
+/** Anticipate obstructions and recover smoothly without lingering top-down. */
 export function smoothTerrainPitchCaps(
   caps: number[],
   durationSeconds: number,
-  maxDegPerSecond = 6,
-  horizonSeconds = 1.5,
+  maxDegPerSecond = 12,
+  horizonSeconds = 0.45,
 ): number[] {
   if (!caps.length) return [];
   const secondsPerSample = Math.max(1, durationSeconds) / Math.max(1, caps.length - 1);
@@ -564,7 +567,7 @@ export function smoothTerrainPitchCaps(
   const limited = limitGlideWeights(conservative, maxDegPerSecond * secondsPerSample);
   // A symmetric moving average removes sharp corners. Shift down just enough
   // to keep the curve below all sampled safety ceilings.
-  const radius = Math.max(1, Math.ceil(0.8 / secondsPerSample));
+  const radius = Math.max(1, Math.ceil(0.45 / secondsPerSample));
   const smooth = limited.map((_, i) => {
     let sum = 0, weight = 0;
     for (let j = Math.max(0, i - radius); j <= Math.min(limited.length - 1, i + radius); j++) {
