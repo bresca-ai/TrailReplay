@@ -50,6 +50,12 @@ export const createPlaybackSlice: AppSliceCreator<PlaybackSlice> = (set) => ({
         }
       }
       state.trackTrimPreview = null;
+      if (state.animationPhase === 'ended' || state.animationPhase === 'outro') {
+        state.playback.currentTime = 0;
+        state.playback.progress = 0;
+        state.cinematicPlayed = false;
+        state.animationPhase = 'idle';
+      }
       state.playback.isPlaying = true;
     }),
 
@@ -64,12 +70,20 @@ export const createPlaybackSlice: AppSliceCreator<PlaybackSlice> = (set) => ({
       state.playback.progress = state.playback.totalDuration > 0
         ? state.playback.currentTime / state.playback.totalDuration
         : 0;
+      if (!state.playback.isPlaying && state.playback.progress <= 0.001) {
+        state.cinematicPlayed = false;
+        state.animationPhase = 'idle';
+      }
     }),
 
   seekToProgress: (progress) =>
     set((state) => {
       state.playback.progress = Math.max(0, Math.min(progress, 1));
       state.playback.currentTime = state.playback.progress * state.playback.totalDuration;
+      if (!state.playback.isPlaying && state.playback.progress <= 0.001) {
+        state.cinematicPlayed = false;
+        state.animationPhase = 'idle';
+      }
     }),
 
   setSpeed: (speed) =>

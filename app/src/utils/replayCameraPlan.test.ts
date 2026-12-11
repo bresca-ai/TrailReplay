@@ -50,7 +50,7 @@ describe('replay camera plan', () => {
     expect(intro).toEqual(playback);
     expect(playback).toMatchObject({ center: [0, 0], pitch: 54 });
     expect(playback!.bearing).toBeCloseTo(90);
-    expect(playback!.zoom).toBeCloseTo(16.16, 1);
+    expect(playback!.zoom).toBeCloseTo(16.34, 1);
     expect(getPlaybackCameraPose({ ...input, progress: 0.05 })!.pitch).toBeCloseTo(64.5);
     expect(getPlaybackCameraPose({ ...input, progress: 0.10 })!.pitch).toBeCloseTo(75);
   });
@@ -92,7 +92,7 @@ describe('replay camera plan', () => {
       expect(maxStep).toBeLessThan(0.01);
     }
     expect(flatPose.zoom).toBeGreaterThan(16.3);
-    expect(climbPose.zoom).toBeGreaterThan(16.6);
+    expect(climbPose.zoom).toBeGreaterThan(16.4);
     expect(flatPose.pitch).toBeGreaterThan(78);
     expect(climbPose.pitch).toBeGreaterThan(78);
     const mixed = route.map((_, i) => ({ progress: i / 100, elevation: i < 50 ? 100 : 100 + (i - 50) * 12 }));
@@ -111,13 +111,39 @@ describe('replay camera plan', () => {
     // Do not rise prematurely on the lower/mid climb.
     expect(getSummitRevealBlend(route, mountain, 0.45)).toBeLessThan(0.05);
     // Peak right as the marker flies over the crest.
-    expect(getSummitRevealBlend(route, mountain, 0.51)).toBeGreaterThan(0.85);
+    expect(getSummitRevealBlend(route, mountain, 0.51)).toBeGreaterThan(0.65);
     const common = { coordinates: route, elevationData: mountain, followBehindZoomLevel: 50, cameraMode: 'aerial-follow' as const };
     const climbing = getPlaybackCameraPose({ ...common, progress: 0.42 })!;
     const crestFlyover = getPlaybackCameraPose({ ...common, progress: 0.51 })!;
     expect(climbing.pitch).toBeGreaterThan(75);
-    expect(crestFlyover.zoom).toBeLessThan(climbing.zoom - 0.25);
-    expect(crestFlyover.pitch).toBeLessThan(climbing.pitch - 8);
+    expect(crestFlyover.zoom).toBeLessThan(climbing.zoom - 0.15);
+    expect(crestFlyover.pitch).toBeLessThan(climbing.pitch - 5);
+  });
+
+  it('keeps zoom steady and avoids summit pullback pulses on rolling hills', () => {
+    // 28 km route with 4 rolling hills (~110 m prominence), 31 s playback (like Midwinter Mortimer Trail)
+    const route = Array.from({ length: 281 }, (_, i) => [i * 0.0009, 52.3]);
+    const rollingHills = route.map((_, i) => ({
+      progress: i / 280,
+      elevation: 180 + 55 * Math.sin((i / 280) * Math.PI * 8),
+    }));
+    const common = {
+      coordinates: route,
+      elevationData: rollingHills,
+      followBehindZoomLevel: 50,
+      durationSeconds: 31,
+      cameraMode: 'aerial-follow' as const,
+    };
+    const zooms: number[] = [];
+    let maxSummitBlend = 0;
+    for (let i = 0; i <= 100; i += 1) {
+      const p = i / 100;
+      maxSummitBlend = Math.max(maxSummitBlend, getSummitRevealBlend(route, rollingHills, p));
+      zooms.push(getPlaybackCameraPose({ ...common, progress: p })!.zoom);
+    }
+    expect(maxSummitBlend).toBe(0);
+    expect(Math.max(...zooms) - Math.min(...zooms)).toBeLessThan(0.25);
+    expect(Math.min(...zooms)).toBeGreaterThan(14.5);
   });
 
   it('does not reverse the planned view just because a straight route descends', () => {

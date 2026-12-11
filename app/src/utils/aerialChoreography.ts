@@ -8,13 +8,13 @@ const signedClimbPlans = new WeakMap<number[][], WeakMap<ElevationSamples, numbe
 const summitRevealPlans = new WeakMap<number[][], WeakMap<ElevationSamples, number[]>>();
 const aerialZoomPlans = new WeakMap<number[][], WeakMap<ElevationSamples, number[]>>();
 
-export const AERIAL_BASE_DISTANCE_M = 1150;
-export const AERIAL_FLAT_ZOOM_BOOST = 0.25;
-export const AERIAL_CLIMB_ZOOM_BOOST = 0.55;
+export const AERIAL_BASE_DISTANCE_M = 1020;
+export const AERIAL_FLAT_ZOOM_BOOST = 0.15;
+export const AERIAL_CLIMB_ZOOM_BOOST = 0.15;
 export const AERIAL_CLIMB_PITCH_BOOST = 5;
-export const AERIAL_SUMMIT_ZOOM_PULLBACK = 0.35;
+export const AERIAL_SUMMIT_ZOOM_PULLBACK = 0.12;
 export const AERIAL_FLAT_PITCH_BOOST = 5;
-export const AERIAL_SUMMIT_PITCH_DOWN = 12;
+export const AERIAL_SUMMIT_PITCH_DOWN = 10;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -52,7 +52,7 @@ export function speedAdaptiveAerialDistanceMeters(coordinates: number[][], durat
     return AERIAL_BASE_DISTANCE_M;
   }
   const speedMps = routeLengthMeters(coordinates) / durationSeconds;
-  return clamp(780 + speedMps * 0.42, 850, 1650);
+  return clamp(720 + speedMps * 0.32, 800, 1450);
 }
 
 function sampleElevationAtProgress(elevations: ElevationSamples, progress: number): number | null {
@@ -173,10 +173,10 @@ export function getSummitRevealBlend(coordinates: number[][], elevations: Elevat
           if (heights[j] > heights[i] + 5) break;
         }
         const prominence = Math.min(heights[i] - minBefore, heights[i] - minAfter);
-        if (prominence >= 85) {
+        if (prominence >= 150) {
           peaks.push({
             progress: i / 100,
-            strength: clamp(0.55 + ((prominence - 85) / 115) * 0.45, 0.55, 1),
+            strength: clamp(0.55 + ((prominence - 150) / 150) * 0.45, 0.55, 1),
           });
         }
       }

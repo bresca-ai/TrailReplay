@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
 import { parseGPX } from '@/utils/gpxParser';
@@ -23,6 +23,44 @@ describe('Timeline editor', () => {
     expect(useAppStore.getState().journeySegments.map((segment) => segment.type === 'transport' ? segment.mode : 'track')).toEqual(['track', 'camera', 'track']);
   });
   afterEach(cleanup);
+
+  it('shows opening places inside the zoom controls with the wider, longer defaults', () => {
+    render(<JourneyPanel />);
+    const opening = screen.getByText('Opening zoom-in').closest('details')!;
+    const chapters = screen.getByText('Place & border animations').closest('details')!;
+    expect(opening.nextElementSibling).toBe(chapters);
+    expect(opening).not.toHaveAttribute('open');
+
+    fireEvent.click(screen.getByText('Opening zoom-in'));
+    const controls = within(opening);
+    expect(controls.getByRole('slider', { name: 'Starting view' })).toHaveValue('3');
+    expect(controls.getByRole('slider', { name: 'Zoom-in duration' })).toHaveValue('4.5');
+    expect(controls.getByRole('button', { name: 'Preview opening zoom' })).toBeVisible();
+
+    const places = controls.getByText('Opening places').closest('details')!;
+    expect(places).not.toHaveAttribute('open');
+    expect(controls.getByText('Add places')).toBeVisible();
+    fireEvent.click(controls.getByText('Opening places'));
+    expect(places).toHaveAttribute('open');
+    expect(opening).toHaveAttribute('open');
+  });
+
+  it('keeps pace controls collapsible and opens the loaded routes when the sequence is empty', () => {
+    render(<JourneyPanel />);
+    const pace = screen.getByText('Pace & statistics').closest('details')!;
+    const loadedRoutes = screen.getByText('Loaded routes').closest('details')!;
+    expect(pace).not.toHaveAttribute('open');
+    expect(loadedRoutes).not.toHaveAttribute('open');
+
+    fireEvent.click(screen.getByText('Pace & statistics'));
+    fireEvent.click(within(pace).getByRole('button', { name: 'Real Pace' }));
+    expect(useAppStore.getState().playback.routeTimingMode).toBe('recorded');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Journey' }));
+    expect(loadedRoutes).toHaveAttribute('open');
+    fireEvent.click(within(loadedRoutes).getByRole('button', { name: /Ridge ride/ }));
+    expect(useAppStore.getState().journeySegments).toHaveLength(1);
+  });
 
   it('creates a section card with route details and allows it to be managed as an annotation', () => {
     render(<JourneyPanel />);

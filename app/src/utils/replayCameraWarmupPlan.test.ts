@@ -46,16 +46,21 @@ describe('replay camera warmup plan', () => {
     expect(poses[0].bearing).toBeCloseTo(30);
     expect(poses.at(-1)!.bearing).toBeCloseTo(50);
   });
-  it('derives a stable country-scale intro start', () => {
+  it('derives a stable wide intro start', () => {
     expect(getDeterministicIntroStartPose({
       coordinates,
       introTo: { center: [0, 0], zoom: 16.5, pitch: 56, bearing: 90 },
     })).toEqual({
       center: [0, 0],
-      zoom: 5.25,
+      zoom: 3,
       pitch: 0,
       bearing: 0,
     });
+    expect(getDeterministicIntroStartPose({
+      coordinates,
+      introTo: { center: [0, 0], zoom: 16.5, pitch: 56, bearing: 90 },
+      introStartZoom: 7.5,
+    })).toMatchObject({ zoom: 7.5 });
   });
 
   it('keeps a visible zoom gap when an authored opening pose is already wide', () => {
@@ -76,7 +81,7 @@ describe('replay camera warmup plan', () => {
     expect(getDeterministicIntroStartPose({
       coordinates: longRoute,
       introTo: { center: [-17.9, 28.6], zoom: 16, pitch: 50, bearing: 45 },
-    })).toMatchObject({ center: [-17.9, 28.6], zoom: 5.25, pitch: 0, bearing: 0 });
+    })).toMatchObject({ center: [-17.9, 28.6], zoom: 3, pitch: 0, bearing: 0 });
   });
 
   it('uses the authored cinematic pose rather than a follow-behind approximation', () => {

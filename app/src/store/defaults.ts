@@ -1,10 +1,11 @@
 import { getInitialLanguage } from '@/i18n/translations';
-import type { AppSettings, CameraSettings, PlaybackState, SocialShareSettings, VideoExportSettings } from '@/types';
+import type { AppSettings, CameraSettings, LocationChapterSettings, PlaybackState, SocialShareSettings, VideoExportSettings } from '@/types';
 import {
   DEFAULT_FOLLOW_BEHIND_PRESET,
   getFollowBehindZoomLevelForPreset,
 } from '@/utils/followBehindCamera';
 import { DEFAULT_ACTIVITY_ICON } from '@/utils/activityIcons';
+import { DEFAULT_INTRO_DURATION, DEFAULT_INTRO_START_ZOOM } from '@/utils/locationChapterCamera';
 
 export function createDefaultPlayback(): PlaybackState {
   return {
@@ -19,6 +20,17 @@ export function createDefaultPlayback(): PlaybackState {
   };
 }
 
+export const DEFAULT_LOCATION_CHAPTER_SETTINGS: LocationChapterSettings = {
+  level: 'off',
+  color: '#ffbd66',
+  width: 3,
+  fill: false,
+  showName: true,
+  showFlag: true,
+  zoomToPlace: true,
+  durationSeconds: 4.5,
+};
+
 export function createDefaultSettings(): AppSettings {
   return {
     language: getInitialLanguage(),
@@ -30,7 +42,7 @@ export function createDefaultSettings(): AppSettings {
     winterImageryDate: null,
     terrainExaggeration: 1,
     recordedElevationPrototype: false,
-    locationChapters: { level: 'off', color: '#ffbd66', width: 3, fill: false, showName: true, showFlag: true, zoomToPlace: true, durationSeconds: 4.5 },
+    locationChapters: { ...DEFAULT_LOCATION_CHAPTER_SETTINGS },
     show3DBuildings: false,
     paint3DBuildings: true,
     showHeartRate: false,
@@ -112,6 +124,9 @@ export function createDefaultCameraSettings(): CameraSettings {
     cameraStability: 0.5,
     cinematicZoomOffset: 0,
     cinematicPitchOffset: 0,
+    introEnabled: true,
+    introStartZoom: DEFAULT_INTRO_START_ZOOM,
+    introDurationSeconds: DEFAULT_INTRO_DURATION / 1000,
   };
 }
 

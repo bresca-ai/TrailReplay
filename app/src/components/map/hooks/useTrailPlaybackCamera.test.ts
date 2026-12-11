@@ -89,7 +89,7 @@ describe('playback marker presentation', () => {
     })).toBe(true);
   });
 
-  it('shows the start marker during the intro without showing it during tile preloading', () => {
+  it('hides the moving playback marker during preloading and intro and shows it once playing starts', () => {
     const options = {
       activeTextAnnotationId: null,
       playbackProgress: 0,
@@ -98,7 +98,8 @@ describe('playback marker presentation', () => {
     };
 
     expect(shouldRenderPlaybackAdornment({ ...options, animationPhase: 'preloading' })).toBe(false);
-    expect(shouldRenderPlaybackAdornment({ ...options, animationPhase: 'intro' })).toBe(true);
+    expect(shouldRenderPlaybackAdornment({ ...options, animationPhase: 'intro' })).toBe(false);
+    expect(shouldRenderPlaybackAdornment({ ...options, animationPhase: 'playing' })).toBe(true);
   });
 });
 

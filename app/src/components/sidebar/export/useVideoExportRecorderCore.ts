@@ -152,7 +152,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
   const actualFormat = videoExportSettings.format === 'mp4' && !mp4Supported ? 'webm' : videoExportSettings.format;
   const annotations = resolveSharedRouteMoments(textAnnotations, journeySegments, tracks, playback.routeTimingMode);
   const estimatedDurationMs = estimateVideoDuration({ routeDuration: playback.totalDuration, annotations: combineAnnotationAndMarkerHolds(annotations, markerTransitionHoldsForState(useAppStore.getState())), annotationHoldDuration: annotationHoldDuration ?? 5000,
-    introDuration: getIntroDuration(locationChapters), outroDuration: OUTRO_DELAY + OUTRO_DURATION,
+    introDuration: getIntroDuration(locationChapters, cameraSettings), outroDuration: OUTRO_DELAY + OUTRO_DURATION,
     includeCover: videoExportSettings.includeCover ?? false, pictures, videos });
   const estimatedSize = estimateFileSize(estimatedDurationMs, videoExportSettings);
   const includeStats = visibleStats.length > 0;
@@ -695,6 +695,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     const introStartPose = locationChapterIntroCameraRef.current ?? getDeterministicIntroStartPose({
       coordinates: cameraPathCoordinates,
       introTo: introPose,
+      introStartZoom: cameraSettings.introStartZoom,
     });
     if (!introStartPose) return;
     const stages = locationChapterIntroStagesRef.current.length ? [...locationChapterIntroStagesRef.current, introPose] : [introStartPose, introPose];
@@ -740,7 +741,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
 
     map.jumpTo(introStartPose);
     await waitForMapFrame();
-  }, [cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cameraStability, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
+  }, [cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cameraStability, cameraSettings.introStartZoom, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
 
   const captureDeterministicPhase = useCallback(async (
     durationMs: number,

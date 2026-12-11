@@ -59,4 +59,30 @@ describe('terrain presentation', () => {
     expect(addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'sentinel-winter', minzoom: 12, paint: expect.objectContaining({ 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 12.5, 1] }) }), 'buildings-3d');
   });
 
+  it('shows the full track clearly during intro and fades it to ghost opacity when playback begins', () => {
+    const setPaintProperty = vi.fn();
+    const map = {
+      getLayer: (id: string) => id === 'trail-line' ? {} : null,
+      getSource: () => null,
+      setTerrain: vi.fn(),
+      setPaintProperty,
+    } as unknown as Map;
+    const settings = createDefaultSettings();
+    const trailStyle = { ...settings.trailStyle, ghostTrailOpacity: 0.3 };
+    const { rerender } = renderHook(
+      ({ phase }: { phase: 'intro' | 'playing' }) => useBaseMapPresentation({
+        animationPhase: phase,
+        currentTrackColor: null,
+        isMapLoaded: true,
+        mapRef: { current: map },
+        settings,
+        trailStyle,
+      }),
+      { initialProps: { phase: 'intro' as 'intro' | 'playing' } },
+    );
+    expect(setPaintProperty).toHaveBeenCalledWith('trail-line', 'line-opacity', 0.85);
+    rerender({ phase: 'playing' });
+    expect(setPaintProperty).toHaveBeenCalledWith('trail-line', 'line-opacity', 0.3);
+  });
+
 });

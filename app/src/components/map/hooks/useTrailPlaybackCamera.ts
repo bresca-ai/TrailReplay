@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Feature, LineString } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import { OUTRO_DURATION } from '@/components/playback/PlaybackProvider';
-import { applyLocationChapterCamera, getIntroDuration, locationChapterIntroProgressRef, locationIntroEasing, type LocationChapterCameraCue } from '@/utils/locationChapterCamera';
+import { applyLocationChapterCamera, defaultIntroEasing, getIntroDuration, locationChapterIntroProgressRef, locationIntroEasing, type LocationChapterCameraCue } from '@/utils/locationChapterCamera';
 import { transitionCameraPose, transitionSettings, type TransitionCameraPose } from '@/utils/cameraTransition';
 import { TRANSPORT_MARKERS } from '@/utils/journeyUtils';
 import { getActivityIconMarkerHtml, is3DActivityIcon, resolvePlaybackMarkerColor, markerIconContrastFilter } from '@/utils/activityIcons';
@@ -129,6 +129,9 @@ interface UseTrailPlaybackCameraParams {
   followBehindPitch?: number | null;
   cinematicZoomOffset?: number;
   cinematicPitchOffset?: number;
+  introEnabled?: boolean;
+  introStartZoom?: number;
+  introDurationSeconds?: number;
   isInTransport: boolean;
   transportModelsEnabled?: boolean;
   isMapLoaded: boolean;
@@ -199,9 +202,11 @@ export function shouldRenderPlaybackAdornment({
   // keeps live playback and the manually composited export frame identical.
   if (activeTextAnnotationId) return false;
 
+  // During intro, the map displays the full route and a screen-sized start
+  // beacon instead of the moving 3D/activity marker; the moving marker appears
+  // once playback movement begins (or when scrubbing/paused past the start).
   return (showMarker || showTrackLabels)
-    && (animationPhase === 'intro'
-      || animationPhase === 'playing'
+    && (animationPhase === 'playing'
       || (animationPhase === 'idle' && playbackProgress > 0));
 }
 
@@ -270,6 +275,9 @@ export function useTrailPlaybackCamera({
   followBehindPitch,
   cinematicZoomOffset,
   cinematicPitchOffset,
+  introEnabled,
+  introStartZoom,
+  introDurationSeconds,
   isExporting,
   isPlaying,
   sharedComparisonColors,
@@ -1107,13 +1115,20 @@ export function useTrailPlaybackCamera({
 
     if (animationPhase === 'intro' && introPose) {
       locationChapterIntroProgressRef.current = 0;
+      const duration = getIntroDuration(locationChapters, { introEnabled, introDurationSeconds });
+      const map = mapRef.current;
+      map.stop();
+      if (duration <= 0) {
+        map.jumpTo(introPose);
+        smoothBearingRef.current = introPose.bearing;
+        targetBearingRef.current = introPose.bearing;
+        return;
+      }
       const introStartPose = introStartOverride ?? getDeterministicIntroStartPose({
         coordinates: allCoordinates,
         introTo: introPose,
+        introStartZoom,
       });
-      const map = mapRef.current;
-      const duration = getIntroDuration(locationChapters);
-      map.stop();
       if (introStartPose) map.jumpTo(introStartPose);
       const stages = introStageOverrides?.length ? introStageOverrides : introRegionOverride && introStartPose ? [introStartPose, introRegionOverride] : [];
       let cancelled = false;
@@ -1137,7 +1152,7 @@ export function useTrailPlaybackCamera({
             const progress = start + value * length;
             locationChapterIntroProgressRef.current = progress;
             return stages.length ? smooth((progress - .8) / .2)
-              : locationChapters?.level && locationChapters.level !== 'off' ? locationIntroEasing(value, false) : smooth(value);
+              : locationChapters?.level && locationChapters.level !== 'off' ? locationIntroEasing(value, false) : defaultIntroEasing(value);
           } });
         }
       };
@@ -1183,6 +1198,9 @@ export function useTrailPlaybackCamera({
     exportFrame,
     followBehindZoomLevel,
     followBehindPitch,
+    introEnabled,
+    introStartZoom,
+    introDurationSeconds,
     isExporting,
     isMapLoaded,
     mapRef,

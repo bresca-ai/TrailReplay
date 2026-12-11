@@ -18,8 +18,9 @@ it('animates a beacon at the route start only during a location intro', () => {
   locationChapterIntroProgressRef.current = 0;
   rerender({ phase: 'intro', enabled: true });
   expect(sources.get('location-start-cue')).toMatchObject({ data: { geometry: { type: 'Point', coordinates: [2.1, 41.5] } } });
+  expect(map.setPaintProperty).toHaveBeenCalledWith('location-start-cue-dot', 'circle-opacity', 1);
   act(() => { locationChapterIntroProgressRef.current = .125; listeners.get('move')?.(); });
-  expect(map.setPaintProperty).toHaveBeenCalledWith('location-start-cue-ring', 'circle-radius', 25.5);
+  expect(map.setPaintProperty).toHaveBeenCalledWith('location-start-cue-ring', 'circle-radius', 27);
   expect(map.setPaintProperty).toHaveBeenCalledWith('location-start-cue-dot', 'circle-opacity', 1);
   rerender({ phase: 'playing', enabled: true });
   expect(sources.size).toBe(0);

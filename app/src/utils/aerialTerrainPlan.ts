@@ -289,11 +289,14 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
         const meanLeft = leftSum / validSamples;
         const meanRight = rightSum / validSamples;
         const sideDifference = Math.abs(meanLeft - meanRight) * exaggeration;
-        if (sideDifference >= 15) {
+        // Only swing out sideways for genuine mountain valleys (>= 65 m relief
+        // across the valley), not gentle rolling hills where staying behind the
+        // runner looks much cleaner and more intentional.
+        if (sideDifference >= 65) {
           const valleyIsLeft = meanLeft < meanRight;
           const sideAngle = climb >= 0 ? 75 : 65;
           valleyBearing = base + (valleyIsLeft ? sideAngle : -sideAngle);
-          valleyStrength = Math.min(1, (sideDifference - 15) / 45) * slopeIntensity;
+          valleyStrength = Math.min(1, (sideDifference - 65) / 85) * slopeIntensity;
         }
       }
     }
