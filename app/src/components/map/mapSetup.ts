@@ -36,7 +36,7 @@ export function setupTrackSources(map: maplibregl.Map, trailColor: string) {
       type: 'line',
       source: 'trail-line',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#C1652F', 'line-width': 4, 'line-opacity': 0.5 },
+      paint: { 'line-color': '#C1652F', 'line-width': 4, 'line-opacity': 0.5, 'line-opacity-transition': { duration: 450 } },
     });
   }
 

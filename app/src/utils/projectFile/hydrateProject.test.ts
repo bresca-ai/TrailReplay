@@ -34,6 +34,19 @@ describe('hydrateProject', () => {
     expect(target.getState().tracks[0].points).toHaveLength(track.points.length);
   });
 
+  it('preserves the opening zoom and duration saved before the defaults changed', async () => {
+    const source = createAppStore();
+    source.getState().addTrack(parseGPX(sampleGpx, 'ridge.gpx'));
+    source.getState().setCameraSettings({ introStartZoom: 3.5, introDurationSeconds: 3.5 });
+    const archive = await buildReplayArchive(source.getState());
+    const parsed = await parseReplayArchive(new File([archive], 'opening.replay'));
+    const target = createAppStore();
+
+    hydrateProject({ ...parsed, project: parsed.project! }, target.getState());
+
+    expect(target.getState().cameraSettings).toMatchObject({ introStartZoom: 3.5, introDurationSeconds: 3.5 });
+  });
+
   it('preserves an uploaded PNG marker when saving and reopening', async () => {
     const icon = 'data:image/png;base64,iVBORw0KGgo=';
     const source = createAppStore();

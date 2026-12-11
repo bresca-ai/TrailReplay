@@ -309,6 +309,7 @@ export function TrailMap(_props: TrailMapProps) {
   });
 
   useBaseMapPresentation({
+    animationPhase,
     currentTrackColor: currentTrackColor ?? null,
     isMapLoaded,
     mapRef: map,
@@ -390,10 +391,16 @@ export function TrailMap(_props: TrailMapProps) {
   const recordedPoints = useMemo(() => computedJourney?.coordinates ?? activeTrack?.points ?? [], [computedJourney, activeTrack]);
   const recordedElevationEnabled = settings.recordedElevationPrototype && recordedPoints.length >= 2;
   const recordedStyle = useMemo(() => ({ colorMode: trailStyle.colorMode, trailColor: trailStyle.trailColor, colorZones: trailStyle.colorZones, segmentTimings: computedJourney?.segmentTimings ?? [] }), [trailStyle.colorMode, trailStyle.trailColor, trailStyle.colorZones, computedJourney]);
-  useRecordedElevationLayer(map, isMapLoaded, recordedElevationEnabled, recordedPoints, currentPosition, completedCoordinates, markerRef, recordedStyle, trailStyle.ghostTrailOpacity);
+  const introTrackOpacity = animationPhase === 'intro' || animationPhase === 'preloading'
+    ? Math.max(0.85, trailStyle.ghostTrailOpacity)
+    : trailStyle.ghostTrailOpacity;
+  useRecordedElevationLayer(map, isMapLoaded, recordedElevationEnabled, recordedPoints, currentPosition, completedCoordinates, markerRef, recordedStyle, introTrackOpacity);
 
   const locationChapter = useLocationChapters(map, isMapLoaded, settings.locationChapters, allCoordinates, currentPosition, playback.currentTime, animationPhase, cameraMode !== 'overview' && !routeComparisonActive);
-  useLocationStartCue(map, isMapLoaded, animationPhase, allCoordinates[0], settings.locationChapters?.color ?? '#ffbd66', locationChapter.introStages.length > 0);
+  const startCueColor = locationChapter.introStages.length > 0
+    ? (settings.locationChapters?.color ?? '#ffbd66')
+    : (currentTrackColor || trailStyle.trailColor);
+  useLocationStartCue(map, isMapLoaded, animationPhase, allCoordinates[0], startCueColor, cameraMode !== 'overview' && !routeComparisonActive);
   const introStageOverrides = useMemo(() => locationChapter.introStages.flatMap(stage => stage.camera ? [stage.camera] : []), [locationChapter.introStages]);
 
   const markerTransitions = useMemo(() => computeMarkerTransitions({
@@ -437,6 +444,9 @@ export function TrailMap(_props: TrailMapProps) {
     followBehindPitch: cameraSettings.followBehindPitch,
     cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
     cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+    introEnabled: cameraSettings.introEnabled,
+    introStartZoom: cameraSettings.introStartZoom,
+    introDurationSeconds: cameraSettings.introDurationSeconds,
     isExporting,
     isPlaying: playback.isPlaying,
     sharedComparisonColors: sharedRouteComparisons.map((track) => track.color),
@@ -547,6 +557,7 @@ export function TrailMap(_props: TrailMapProps) {
     elevationData,
     followBehindZoomLevel,
     followBehindPitch: cameraSettings.followBehindPitch,
+    introStartZoom: cameraSettings.introStartZoom,
     isMapLoaded,
     isPlaying: playback.isPlaying,
     mapRef: map,

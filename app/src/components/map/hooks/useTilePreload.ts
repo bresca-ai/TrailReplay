@@ -45,6 +45,7 @@ interface UseTilePreloadParams {
   aerialTerrainLoading?: boolean;
   aerialTerrainPlan?: number[] | null;
   introStartOverride?: ReplayCameraPose;
+  introStartZoom?: number;
   introStageOverrides?: ReplayCameraPose[];
   backgroundWarmupReadyRef?: React.MutableRefObject<boolean>;
   fastWarmupRef?: React.MutableRefObject<boolean>;
@@ -79,6 +80,7 @@ export function useTilePreload({
   aerialTerrainLoading = false,
   aerialTerrainPlan,
   introStartOverride,
+  introStartZoom,
   introStageOverrides,
   backgroundWarmupReadyRef,
   fastWarmupRef,
@@ -125,9 +127,19 @@ export function useTilePreload({
     const localShotSignature = localShots
       .map((frame) => `${frame.id}:${frame.progress.toFixed(4)}:${Math.round(frame.worldBearingDeg)}:${Math.round(frame.pitchDeg)}:${frame.zoom.toFixed(1)}:${frame.frame}:${frame.holdDurationMs ?? 0}`)
       .join('|');
-    const visibleKey = [map, allCoordinates, elevationData, hasLegacyAuthoredTrack, localShotSignature, aerialTerrainPlan, cameraMode, cameraStability, followBehindZoomLevel, followBehindPitch, totalDurationMs, introStartOverride, introStageOverrides, basemapIdentity, map.getCanvas?.().clientWidth, map.getCanvas?.().clientHeight];
+    const introStartSig = introStartOverride
+      ? `${introStartOverride.center[0].toFixed(4)}:${introStartOverride.center[1].toFixed(4)}:${introStartOverride.zoom.toFixed(2)}`
+      : '';
+    const introStagesSig = (introStageOverrides ?? [])
+      .map((s) => `${s.center[0].toFixed(4)}:${s.center[1].toFixed(4)}:${s.zoom.toFixed(2)}`)
+      .join('|');
+    const visibleKey = [
+      map, allCoordinates, elevationData, hasLegacyAuthoredTrack, localShotSignature,
+      aerialTerrainPlan, cameraMode, cameraStability, followBehindZoomLevel,
+      followBehindPitch, totalDurationMs, introStartZoom ?? '', introStartSig, introStagesSig,
+      basemapIdentity, map.getCanvas?.().clientWidth, map.getCanvas?.().clientHeight,
+    ];
     const visibleAlreadyWarm = visibleWarmupRef.current?.length === visibleKey.length && visibleKey.every((value, index) => value === visibleWarmupRef.current?.[index]);
-    let visibleSweepSettled = true;
     const introPose = getReplayWarmupPose({
       cameraMode,
       cinematicKeyframes,
@@ -147,6 +159,7 @@ export function useTilePreload({
     const overview = introStartOverride ?? getDeterministicIntroStartPose({
       coordinates: allCoordinates,
       introTo: introPose,
+      introStartZoom,
     });
     if (!overview) {
       setAnimationPhase('intro');
@@ -254,8 +267,7 @@ export function useTilePreload({
     };
 
     const warmPose = (pose: ReplayCameraPose) => new Promise<void>((resolve) => {
-      const finish = (timedOut = false) => {
-        if (timedOut) visibleSweepSettled = false;
+      const finish = () => {
         map.off('idle', onIdle);
         if (activeTimeout) {
           clearTimeout(activeTimeout);
@@ -273,10 +285,17 @@ export function useTilePreload({
       map.once('idle', onIdle);
       // Do not let one slow viewport consume the whole budget: the rest of
       // the zoom path still needs to submit tile requests before playback.
-      activeTimeout = setTimeout(() => finish(true), Math.max(0, Math.min(POSE_TIMEOUT_MS, deadline - Date.now())));
+      activeTimeout = setTimeout(finish, Math.max(0, Math.min(POSE_TIMEOUT_MS, deadline - Date.now())));
     });
 
     void (async () => {
+      // If this exact route/camera/basemap was already warmed on the visible
+      // map, skip the blocking preload sweep — tiles are already in MapLibre's
+      // cache and browser HTTP cache from the first run.
+      if (visibleAlreadyWarm) {
+        restoreAndAdvance(true);
+        return;
+      }
       // Let route-critical requests finish first, before the visible map
       // starts warming wide opening and closing views that compete for slots.
       const backgroundDeadline = Date.now() + BACKGROUND_TIMEOUT_MS;
@@ -284,17 +303,15 @@ export function useTilePreload({
         await new Promise<void>(resolve => { activeTimeout = setTimeout(resolve, 250); });
       }
       if (cancelled) return;
-      // The route-critical background warmup has completed successfully.
-      if (fastWarmupRef?.current && visibleAlreadyWarm) {
-        restoreAndAdvance(true);
-        return;
-      }
       deadline = Date.now() + PRELOAD_TIMEOUT_MS;
       for (const pose of poses) {
-        if (cancelled || Date.now() >= deadline) { visibleSweepSettled = false; break; }
+        if (cancelled || Date.now() >= deadline) break;
         await warmPose(pose);
       }
-      if (visibleSweepSettled && !cancelled) visibleWarmupRef.current = visibleKey;
+      // Mark this replay as warmed once the sweep completes (even if an
+      // individual slow tile hit its soft timeout), so replaying the same
+      // route doesn't show the preloading screen over and over.
+      if (!cancelled) visibleWarmupRef.current = visibleKey;
       restoreAndAdvance();
     })();
 
@@ -316,6 +333,7 @@ export function useTilePreload({
     isMapLoaded,
     isPlaying,
     introStartOverride,
+    introStartZoom,
     introStageOverrides,
     locationBoundariesLoading,
     aerialTerrainLoading,

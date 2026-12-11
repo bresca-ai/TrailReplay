@@ -1,3 +1,4 @@
+import { DEFAULT_INTRO_START_ZOOM, INTRO_START_ZOOM_MAX, INTRO_START_ZOOM_MIN } from './locationChapterCamera';
 import { applyLocalCinematicShots, getCinematicCameraPose, type PreparedCinematicKeyframe } from '@/utils/cinematicCameraPlan';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
 import { compressionZoomLimit, getSmoothedCameraAnchor, getSmoothedRouteHeadingDeg } from '@/utils/cinematicCameraAnchor';
@@ -32,7 +33,6 @@ const MAX_ZOOM_DELTA_PER_SAMPLE = 0.75;
 const MAX_BEARING_DELTA_PER_SAMPLE = 30;
 const MAX_TILE_DISTANCE_PER_SAMPLE = 0.75;
 const INTRO_MIN_ZOOM_DELTA = 3;
-const INTRO_COUNTRY_ZOOM = 5.25;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -84,23 +84,28 @@ export function deduplicateCameraPoses(poses: Array<ReplayCameraPose | null>): R
  * replay produce a different opening move. A route-bounds overview also makes
  * the opening depend on route length: a short loop starts close while a long
  * route can begin half a continent away from its own start. Instead, begin at
- * the first route coordinate at a stable country-scale, north-up zoom. The
+ * the first route coordinate at a stable wide, north-up zoom. The
  * start marker then gives viewers a geographic anchor before the camera moves
  * into the playback framing.
  */
 export function getDeterministicIntroStartPose({
   coordinates,
   introTo,
+  introStartZoom,
 }: {
   coordinates: number[][];
   introTo: ReplayCameraPose;
+  introStartZoom?: number;
 }): ReplayCameraPose | null {
   if (coordinates.length === 0) return null;
   const start = coordinates[0];
+  const requestedZoom = typeof introStartZoom === 'number' && Number.isFinite(introStartZoom)
+    ? clamp(introStartZoom, INTRO_START_ZOOM_MIN, INTRO_START_ZOOM_MAX)
+    : DEFAULT_INTRO_START_ZOOM;
 
   return {
     center: [start[0], start[1]],
-    zoom: Math.max(0, Math.min(INTRO_COUNTRY_ZOOM, introTo.zoom - INTRO_MIN_ZOOM_DELTA)),
+    zoom: Math.max(0, Math.min(requestedZoom, introTo.zoom - INTRO_MIN_ZOOM_DELTA)),
     pitch: 0,
     bearing: 0,
   };

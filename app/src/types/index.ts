@@ -286,6 +286,12 @@ export interface CameraSettings {
   cinematicZoomOffset?: number;
   /** Overall tilt/pitch offset applied to automatic cinematic flight (-20 = higher view, +10 = lower to ground). */
   cinematicPitchOffset?: number;
+  /** Whether the opening zoomed-out fly-in plays at the start of the replay (default true). */
+  introEnabled?: boolean;
+  /** Starting map zoom level for the opening establishing shot (1.5 = world/continent, 10 = valley; default 3.5). */
+  introStartZoom?: number;
+  /** Duration in seconds of the opening zoom-in animation (1..10 s; default 3.5). */
+  introDurationSeconds?: number;
 }
 
 export type VideoFormat = 'webm' | 'mp4';

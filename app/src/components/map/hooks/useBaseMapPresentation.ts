@@ -16,6 +16,7 @@ import {
 } from '@/components/map/mapStyle';
 
 interface UseBaseMapPresentationOptions {
+  animationPhase?: 'idle' | 'preloading' | 'intro' | 'playing' | 'outro' | 'ended';
   currentTrackColor: string | null;
   isMapLoaded: boolean;
   mapRef: React.RefObject<maplibregl.Map | null>;
@@ -24,6 +25,7 @@ interface UseBaseMapPresentationOptions {
 }
 
 export function useBaseMapPresentation({
+  animationPhase,
   currentTrackColor,
   isMapLoaded,
   mapRef,
@@ -222,9 +224,12 @@ export function useBaseMapPresentation({
     if (!map || !isMapLoaded) return;
 
     if (map.getLayer('trail-line')) {
-      map.setPaintProperty('trail-line', 'line-opacity', trailStyle.ghostTrailOpacity);
+      const introOpacity = animationPhase === 'intro' || animationPhase === 'preloading'
+        ? Math.max(0.85, trailStyle.ghostTrailOpacity)
+        : trailStyle.ghostTrailOpacity;
+      map.setPaintProperty('trail-line', 'line-opacity', introOpacity);
     }
-  }, [isMapLoaded, mapRef, trailStyle.ghostTrailOpacity]);
+  }, [animationPhase, isMapLoaded, mapRef, trailStyle.ghostTrailOpacity]);
 
   useEffect(() => {
     const map = mapRef.current;

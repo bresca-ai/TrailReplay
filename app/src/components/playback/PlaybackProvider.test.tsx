@@ -18,7 +18,7 @@ describe('PlaybackProvider intro timing', () => {
     useAppStore.getState().setAnimationPhase('intro');
 
     render(<PlaybackProvider><div /></PlaybackProvider>);
-    vi.advanceTimersByTime(3000);
+    vi.advanceTimersByTime(6000);
 
     expect(useAppStore.getState().animationPhase).toBe('intro');
   });
@@ -29,8 +29,10 @@ describe('PlaybackProvider intro timing', () => {
     useAppStore.getState().setAnimationPhase('intro');
 
     render(<PlaybackProvider><div /></PlaybackProvider>);
-    vi.advanceTimersByTime(2500);
+    vi.advanceTimersByTime(4499);
+    expect(useAppStore.getState().animationPhase).toBe('intro');
 
+    vi.advanceTimersByTime(1);
     expect(useAppStore.getState().animationPhase).toBe('playing');
   });
 });
