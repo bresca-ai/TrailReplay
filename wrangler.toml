@@ -31,6 +31,12 @@ migrations_dir = "migrations-leads"
 binding = "EXPORTS_BUCKET"
 bucket_name = "trailreplay-exports"
 
+# Permanent cache for immutable historical Sentinel-2 winter tiles (keyed by version/date/z/x/y).
+# Create with: npx wrangler r2 bucket create trailreplay-sentinel-tiles
+[[r2_buckets]]
+binding = "SENTINEL_TILES_BUCKET"
+bucket_name = "trailreplay-sentinel-tiles"
+
 # No [[send_email]] binding on purpose. That binding is Cloudflare Email
 # *Routing*: it takes raw MIME and can only deliver to addresses verified in
 # this account, so it cannot mail a customer. functions-lib/email.js calls the

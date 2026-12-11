@@ -3,6 +3,8 @@ import {
   applyConsistentBasemapTileLod,
   BASEMAP_MAX_TILE_ZOOM_LEVELS,
   BASEMAP_TILE_COUNT_RATIO,
+  WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS,
+  WINTER_BASEMAP_TILE_COUNT_RATIO,
 } from './basemapTileLod';
 
 const budgetedCalculator = () => 10;
@@ -53,10 +55,10 @@ describe('applyConsistentBasemapTileLod', () => {
     expect(applyConsistentBasemapTileLod(map, 'unknown')).toEqual(['satellite']);
     expect(map.setSourceTileLodParams).toHaveBeenCalledTimes(1);
   });
-  it('uses the Expo detail settings for the winter imagery source', () => {
+  it('uses tight close-only LOD params for winter imagery so horizon drops onto free GIBS tiles', () => {
     const map = createMap(['sentinel-winter', 'fallback-esri-clarity']);
     applyConsistentBasemapTileLod(map, 'sentinel-winter');
-    expect(map.setSourceTileLodParams).toHaveBeenCalledWith(1, 3, 'sentinel-winter');
+    expect(map.setSourceTileLodParams).toHaveBeenCalledWith(WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO, 'sentinel-winter');
     expect(map.setSourceTileLodParams).toHaveBeenCalledWith(BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO, 'fallback-esri-clarity');
   });
 
