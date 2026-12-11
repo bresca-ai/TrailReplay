@@ -33,20 +33,12 @@ it('reveals the landmark editor from map selection, including a repeated selecti
 
 afterEach(() => vi.restoreAllMocks());
 
-it('places the collapsible location chapters between landmarks and overlays', () => {
+it('leaves place and border controls to Journey', () => {
   useAppStore.getState().reset();
   useAppStore.getState().setSettings({ language: 'en' });
   render(<SettingsPanel />);
-  const landmarks = screen.getByText('Route landmarks', { selector: 'summary' }).parentElement;
-  const summary = screen.getByText(/Place & border animations/, { selector: 'summary' });
-  const chapters = summary.parentElement as HTMLDetailsElement;
-  const overlays = screen.getByText(/Overlays/, { selector: 'summary' }).parentElement;
-  expect(chapters.previousElementSibling).toBe(landmarks);
-  expect(chapters.nextElementSibling).toBe(overlays);
-  expect(chapters.open).toBe(false);
-  fireEvent.click(summary);
-  expect(chapters.open).toBe(true);
-  expect(screen.getByLabelText('Boundary level while moving')).toBeInTheDocument();
+  expect(screen.queryByText('Place & border animations')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Border color')).not.toBeInTheDocument();
   cleanup();
 });
 

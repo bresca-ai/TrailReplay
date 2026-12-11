@@ -40,12 +40,33 @@ export function getZoomDurationSeconds(settings: LocationChapterSettings): numbe
   return settings.level === 'country' ? 10 : settings.level === 'region' ? 7 : 5;
 }
 
-export const DEFAULT_INTRO_DURATION = 2500;
-export function getIntroDuration(settings?: LocationChapterSettings): number {
-  if (!settings) return DEFAULT_INTRO_DURATION;
-  if (getIntroLevels(settings).length === 0) return DEFAULT_INTRO_DURATION;
-  const seconds = settings.introDurationSeconds ?? Math.max(7, 7 + (getIntroLevels(settings).length - 1) * 3);
-  return Math.max(5, Math.min(30, seconds)) * 1000;
+export const DEFAULT_INTRO_DURATION = 4500;
+export const DEFAULT_INTRO_START_ZOOM = 3;
+export const INTRO_START_ZOOM_MIN = 1.5;
+export const INTRO_START_ZOOM_MAX = 10;
+export const INTRO_DURATION_MIN_SECONDS = 1;
+export const INTRO_DURATION_MAX_SECONDS = 10;
+export const DEFAULT_INTRO_HOLD_FRACTION = 0.25;
+
+/** Hold the zoomed-out establishing shot so viewers see where the track is before flying in. */
+export function defaultIntroEasing(time: number): number {
+  const t = Math.max(0, Math.min(1, (time - DEFAULT_INTRO_HOLD_FRACTION) / (1 - DEFAULT_INTRO_HOLD_FRACTION)));
+  return t * t * (3 - 2 * t);
+}
+
+export function getIntroDuration(
+  settings?: LocationChapterSettings,
+  cameraIntro?: { introEnabled?: boolean; introDurationSeconds?: number },
+): number {
+  if (settings && getIntroLevels(settings).length > 0) {
+    const seconds = settings.introDurationSeconds ?? Math.max(7, 7 + (getIntroLevels(settings).length - 1) * 3);
+    return Math.max(5, Math.min(30, seconds)) * 1000;
+  }
+  if (cameraIntro?.introEnabled === false) return 0;
+  if (typeof cameraIntro?.introDurationSeconds === 'number' && Number.isFinite(cameraIntro.introDurationSeconds)) {
+    return Math.max(INTRO_DURATION_MIN_SECONDS, Math.min(INTRO_DURATION_MAX_SECONDS, cameraIntro.introDurationSeconds)) * 1000;
+  }
+  return DEFAULT_INTRO_DURATION;
 }
 
 export function introStage(progress: number, count: number): { index: number; local: number } {

@@ -248,7 +248,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     const { fps } = videoExportSettings;
     const frameDurationMs = 1000 / fps;
     const store = useAppStore.getState();
-    const introDuration = getIntroDuration(store.settings.locationChapters);
+    const introDuration = getIntroDuration(store.settings.locationChapters, store.cameraSettings);
     const routeDurationMs = store.playback.totalDuration;
     const annotations = combineAnnotationAndMarkerHolds(resolveSharedRouteMoments(store.textAnnotations, store.journeySegments, store.tracks, store.playback.routeTimingMode), markerTransitionHoldsForState(store));
     const outputDurationMs = playbackTimeForRoute(routeDurationMs, routeDurationMs, annotations, store.settings.annotationHoldDuration ?? 5000);
@@ -313,9 +313,8 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       if (!isRecordingRef.current || recordingCancelledRef.current) break;
       captureFrame(encodedDurationMs + frameDurationMs);
       // Match the original `(fixedBase + frameIndex * frameDurationMs)`
-      // timestamp math exactly: increment before encoding, so frame 1 lands
-      // at `INTRO_DURATION + frameDurationMs`, not `INTRO_DURATION` (which
-      // would collide with the intro phase's own last encoded timestamp).
+      // Advance the timestamp before encoding so the first route frame
+      // follows the last frame of the intro.
       const encodedTimestampMs = encodedDurationMs + frameDurationMs;
       const encodedFrameDurationMs = frameDurationMs * frameStride;
       await encodeWebCodecsFrame(encodedTimestampMs * 1000, encodedFrameDurationMs * 1000);

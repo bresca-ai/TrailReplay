@@ -7,8 +7,13 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 // A coarse, low-zoom parent layer covers the distant horizon with a small
 // number of requests, while the full-resolution layer fills in above it.
 export const BASEMAP_FALLBACK_MAX_ZOOM = 8;
-// Sentinel's WMS rejects very coarse requests with an image containing an error.
-export const WINTER_IMAGERY_MIN_ZOOM = 7;
+// Sentinel's high-res WMS tiles load strictly at close range (`z >= 12`),
+// while free NASA GIBS imagery covers zoomed-out and horizon views (`z <= 9`).
+export const WINTER_IMAGERY_MIN_ZOOM = 12;
+export const WINTER_LOWRES_MAX_ZOOM = 9;
+export function winterLowResTileUrl(date: string): string {
+  return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+}
 
 export const BASEMAP_PRESENTATIONS: Record<string, {
   fallbackLayerId: string;

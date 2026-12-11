@@ -41,6 +41,7 @@ it('offers an expandable keyboard guide and explains both direction modes', () =
   fireEvent.click(getByRole('button', { name: 'Keyboard controls' }));
   expect(Array.from(container.querySelectorAll('kbd')).map((key) => key.textContent))
     .toEqual(['Space', 'A', 'D', 'W', 'S', 'R', 'F', 'Enter']);
+  fireEvent.click(getByRole('button', { name: 'Camera direction guide' }));
   expect(getByText(/stays behind as the route bends/i)).toBeTruthy();
   expect(getByText(/does not stay in one place/i)).toBeTruthy();
 });

@@ -44,14 +44,45 @@ describe('terrain presentation', () => {
     expect(DEFAULT_MAP_SKY['fog-ground-blend']).toBe(1);
   });
 
-  it('uses the satellite fallback at distant zooms and fades in winter imagery when supported', () => {
+  it('uses free NASA GIBS low-res winter tiles at distant zooms and fades in high-res Sentinel at close range', () => {
     const addSource = vi.fn(), addLayer = vi.fn();
     const map = { getLayer: () => null, getSource: (id: string) => id === 'terrain-dem' ? {} : null, setTerrain: vi.fn(), addSource, addLayer } as unknown as Map;
     const settings = { ...createDefaultSettings(), mapStyle: 'sentinel-winter' as const, winterImageryDate: '2026-04-14' };
     renderHook(() => useBaseMapPresentation({ currentTrackColor: null, isMapLoaded: true, mapRef: { current: map }, settings, trailStyle: settings.trailStyle }));
-    expect(addSource).toHaveBeenCalledWith('sentinel-winter', expect.objectContaining({ minzoom: 7, maxzoom: 16 }));
-    expect(addSource).toHaveBeenCalledWith('fallback-sentinel-winter', expect.objectContaining({ minzoom: 7, maxzoom: 11 }));
-    expect(addLayer).toHaveBeenCalledWith(expect.objectContaining({ minzoom: 7, paint: expect.objectContaining({ 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 8, 1] }) }), 'buildings-3d');
+    expect(addSource).toHaveBeenCalledWith('sentinel-winter', expect.objectContaining({ minzoom: 12, maxzoom: 14 }));
+    expect(addSource).toHaveBeenCalledWith('fallback-sentinel-winter', expect.objectContaining({
+      minzoom: 0,
+      maxzoom: 9,
+      tiles: ['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/2026-04-14/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg'],
+    }));
+    expect(addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'fallback-sentinel-winter', minzoom: 0 }), 'buildings-3d');
+    expect(addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'sentinel-winter', minzoom: 12, paint: expect.objectContaining({ 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 12.5, 1] }) }), 'buildings-3d');
+  });
+
+  it('shows the full track clearly during intro and fades it to ghost opacity when playback begins', () => {
+    const setPaintProperty = vi.fn();
+    const map = {
+      getLayer: (id: string) => id === 'trail-line' ? {} : null,
+      getSource: () => null,
+      setTerrain: vi.fn(),
+      setPaintProperty,
+    } as unknown as Map;
+    const settings = createDefaultSettings();
+    const trailStyle = { ...settings.trailStyle, ghostTrailOpacity: 0.3 };
+    const { rerender } = renderHook(
+      ({ phase }: { phase: 'intro' | 'playing' }) => useBaseMapPresentation({
+        animationPhase: phase,
+        currentTrackColor: null,
+        isMapLoaded: true,
+        mapRef: { current: map },
+        settings,
+        trailStyle,
+      }),
+      { initialProps: { phase: 'intro' as 'intro' | 'playing' } },
+    );
+    expect(setPaintProperty).toHaveBeenCalledWith('trail-line', 'line-opacity', 0.85);
+    rerender({ phase: 'playing' });
+    expect(setPaintProperty).toHaveBeenCalledWith('trail-line', 'line-opacity', 0.3);
   });
 
 });

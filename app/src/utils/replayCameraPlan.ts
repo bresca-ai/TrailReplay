@@ -1,8 +1,28 @@
-import { getFollowBehindCameraTarget, METERS_PER_PIXEL_AT_ZOOM_0 } from '@/utils/followBehindCamera';
+import { getFollowBehindCameraTarget } from '@/utils/followBehindCamera';
 import {
   calculateTerrainAwareAdjustments,
   TERRAIN_CAMERA_SETTINGS,
 } from '@/components/map/cameraUtils';
+import {
+  AERIAL_BASE_DISTANCE_M,
+  AERIAL_CLIMB_PITCH_BOOST,
+  AERIAL_CLIMB_ZOOM_BOOST,
+  AERIAL_FLAT_PITCH_BOOST,
+  AERIAL_FLAT_ZOOM_BOOST,
+  AERIAL_SUMMIT_PITCH_DOWN,
+  automaticFlightZoomAtProgress,
+  getFlatTerrainBlend,
+  getSignedClimbBlend,
+  getSummitRevealBlend,
+  speedAdaptiveAerialDistanceMeters,
+} from '@/utils/aerialChoreography';
+
+export {
+  getFlatTerrainBlend,
+  getSignedClimbBlend,
+  getSummitRevealBlend,
+  speedAdaptiveAerialDistanceMeters,
+} from '@/utils/aerialChoreography';
 
 export type ReplayCameraMode = 'overview' | 'follow' | 'follow-behind' | 'aerial-follow';
 
@@ -32,6 +52,12 @@ interface CameraPlanOptions {
    * omitted, the flight keeps its usual framing.
    */
   maxAutomaticZoom?: number;
+  /** Total replay duration in seconds, used to adapt default zoom to marker ground speed. */
+  durationSeconds?: number;
+  /** User offset for overall automatic cinematic zoom (-1.5 .. +1.5). */
+  cinematicZoomOffset?: number;
+  /** User offset for overall automatic cinematic pitch/tilt in degrees (-20 .. +10). */
+  cinematicPitchOffset?: number;
 }
 
 const FOLLOW_CAMERA_ZOOM = 14;
@@ -258,83 +284,6 @@ export function getPlannedAerialBearing(coordinates: number[][], elevations: Cam
   return plan[lower] + (plan[upper] - plan[lower]) * (index - lower);
 }
 
-const flatTerrainPlans = new WeakMap<number[][], WeakMap<CameraPlanOptions['elevationData'], number[]>>();
-
-/** Smoothly identify sustained flat sections; missing elevation leaves framing unchanged. */
-export function getFlatTerrainBlend(coordinates: number[][], elevations: CameraPlanOptions['elevationData'], progress: number): number {
-  if (coordinates.length < 2 || elevations.length < 2) return 0;
-  let byElevation = flatTerrainPlans.get(coordinates);
-  if (!byElevation) { byElevation = new WeakMap(); flatTerrainPlans.set(coordinates, byElevation); }
-  let plan = byElevation.get(elevations);
-  if (!plan) {
-    const readHeight = (p: number): number | null => {
-      const target = clamp(p, 0, 1);
-      const position = (i: number) => elevations[i].progress ?? i / (elevations.length - 1);
-      let lo = 0, hi = elevations.length - 1;
-      while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (position(mid) < target) lo = mid; else hi = mid; }
-      const a = elevations[lo]?.elevation, b = elevations[hi]?.elevation;
-      const span = position(hi) - position(lo);
-      const fraction = span > 0 ? clamp((target - position(lo)) / span, 0, 1) : 0;
-      return Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * fraction : null;
-    };
-    const raw = Array.from({ length: 101 }, (_, i) => {
-      const p = i / 100, start = Math.max(0, p - 0.012), end = Math.min(1, p + 0.012);
-      const a = getRouteCoordinateAtProgress(coordinates, start), b = getRouteCoordinateAtProgress(coordinates, end);
-      const low = readHeight(start), high = readHeight(end);
-      if (!a || !b || low === null || high === null) return 0;
-      const metres = Math.hypot((b[0] - a[0]) * 111320 * Math.cos(a[1] * Math.PI / 180), (b[1] - a[1]) * 111320);
-      if (metres < 100) return 0;
-      // A crest or dip can return to its starting elevation while still
-      // obstructing a low camera. Count variation inside the window too.
-      let variation = 0, previous = low;
-      for (let sample = 1; sample <= 4; sample++) {
-        const height = sample === 4 ? high : readHeight(start + (end - start) * sample / 4);
-        if (height === null) return 0;
-        variation += Math.abs(height - previous);
-        previous = height;
-      }
-      const grade = variation / metres;
-      const t = clamp((grade - 0.015) / 0.055, 0, 1);
-      return 1 - t * t * (3 - 2 * t);
-    });
-    plan = raw.map((_, i) => {
-      let sum = 0, weight = 0;
-      for (let j = Math.max(0, i - 4); j <= Math.min(100, i + 4); j++) {
-        const w = Math.exp(-0.5 * ((j - i) / 2) ** 2); sum += raw[j] * w; weight += w;
-      }
-      return sum / weight;
-    });
-    byElevation.set(elevations, plan);
-  }
-  const index = clamp(progress, 0, 1) * (plan.length - 1), lo = Math.floor(index), hi = Math.min(plan.length - 1, lo + 1);
-  return plan[lo] + (plan[hi] - plan[lo]) * (index - lo);
-}
-
-// Automatic flight keeps one conservative framing for the whole route.
-// Per-frame terrain and latitude corrections make the lens pulse on climbs.
-const aerialZoomCache = new WeakMap<number[][], WeakMap<CameraPlanOptions['elevationData'], number>>();
-function automaticFlightZoom(coordinates: number[][], elevationData: CameraPlanOptions['elevationData']): number {
-  let byElevation = aerialZoomCache.get(coordinates);
-  if (!byElevation) { byElevation = new WeakMap(); aerialZoomCache.set(coordinates, byElevation); }
-  const cached = byElevation.get(elevationData);
-  if (cached !== undefined) return cached;
-  let zoom = Infinity;
-  for (let i = 0; i <= 100; i++) {
-    const progress = i / 100;
-    const center = getRouteCoordinateAtProgress(coordinates, progress);
-    if (!center) continue;
-    const elevationIndex = Math.round(progress * Math.max(0, elevationData.length - 1));
-    const elevation = elevationData[elevationIndex]?.elevation ?? 0;
-    const correction = calculateTerrainAwareAdjustments(elevation, elevationData, progress);
-    const latitude = clamp(center[1], -85, 85) * Math.PI / 180;
-    const distanceZoom = Math.log2(METERS_PER_PIXEL_AT_ZOOM_0 * Math.cos(latitude) / (1400 / (720 * 1.5)));
-    zoom = Math.min(zoom, Math.max(TERRAIN_CAMERA_SETTINGS.MIN_ZOOM, distanceZoom - correction.zoomAdjust));
-  }
-  const result = Number.isFinite(zoom) ? zoom : TERRAIN_CAMERA_SETTINGS.MIN_ZOOM;
-  byElevation.set(elevationData, result);
-  return result;
-}
-
 /**
  * Most the automatic flight widens for a heavily compressed replay. Beyond
  * this the shot reads as a map rather than a flight, and the remaining
@@ -351,19 +300,35 @@ function aerialFollowPose(options: CameraPlanOptions, center: [number, number]):
   const elevationIndex = Math.round(clamp(options.progress, 0, 1) * Math.max(0, options.elevationData.length - 1));
   const elevation = options.elevationData[elevationIndex]?.elevation ?? 0;
   const correction = calculateTerrainAwareAdjustments(elevation, options.elevationData, options.progress);
-  // MapLibre's default 36.87° vertical field of view places its camera
-  // approximately 1.5 viewport heights from the target. Calibrate against a
-  // 720px reference frame so this behaves consistently across output sizes.
-  // Start higher over the terrain while flying into the route, then ease down
-  // into the immersive angle through the first stretch. Staying higher for
-  // longer gives the camera room to cross the first ridge and look into a
-  // valley rather than dropping behind its wall immediately after the intro.
+  // Start slightly elevated for the fly-in, then tilt closer to the horizon
+  // (54° → 75°, up to 80° on flats) so the camera skims low over the ground
+  // without needing excessive zoom-in.
   const opening = clamp(options.progress / 0.10, 0, 1);
   const easedOpening = opening * opening * (3 - 2 * opening);
   const flat = getFlatTerrainBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;
-  return { center, bearing: getPlannedAerialBearing(options.coordinates, options.elevationData, options.progress),
-    zoom: compressedFlightZoom(automaticFlightZoom(options.coordinates, options.elevationData), options.maxAutomaticZoom),
-    pitch: 50 + 20 * easedOpening - correction.pitchAdjust * 0.2 + flat * 4 };
+  const climb = getSignedClimbBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;
+  const summit = getSummitRevealBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;
+  const baseZoom = automaticFlightZoomAtProgress(options.coordinates, options.elevationData, options.progress);
+  // Adjust default zoom smoothly for replay ground speed (relative to AERIAL_BASE_DISTANCE_M).
+  const speedDistanceM = speedAdaptiveAerialDistanceMeters(options.coordinates, options.durationSeconds);
+  const speedZoomDelta = Math.log2(AERIAL_BASE_DISTANCE_M / speedDistanceM);
+  const speedAdjustedZoom = Math.max(TERRAIN_CAMERA_SETTINGS.MIN_ZOOM, baseZoom + speedZoomDelta);
+  const effectiveMaxZoom = options.maxAutomaticZoom === undefined
+    ? undefined
+    : options.maxAutomaticZoom + 0.35 + flat * AERIAL_FLAT_ZOOM_BOOST + climb * (1 - summit) * AERIAL_CLIMB_ZOOM_BOOST;
+  const zoomOffset = clamp(options.cinematicZoomOffset ?? 0, -1.5, 1.5);
+  const pitchOffset = clamp(options.cinematicPitchOffset ?? 0, -20, 15);
+  const plannedZoom = compressedFlightZoom(speedAdjustedZoom, effectiveMaxZoom);
+  // On climbs, stay low ("from under" the slope) until reaching the crest;
+  // then rise up and pitch down (-12°) to fly over the mountain and reveal the far side.
+  const climbLowPitch = climb * (1 - summit) * AERIAL_CLIMB_PITCH_BOOST;
+  const plannedPitch = 54 + 21 * easedOpening - correction.pitchAdjust * 0.08 + flat * AERIAL_FLAT_PITCH_BOOST + climbLowPitch - summit * AERIAL_SUMMIT_PITCH_DOWN;
+  return {
+    center,
+    bearing: getPlannedAerialBearing(options.coordinates, options.elevationData, options.progress),
+    zoom: clamp(plannedZoom + zoomOffset, TERRAIN_CAMERA_SETTINGS.MIN_ZOOM, 19),
+    pitch: clamp(plannedPitch + pitchOffset, TERRAIN_CAMERA_SETTINGS.MIN_PITCH, 84),
+  };
 }
 
 

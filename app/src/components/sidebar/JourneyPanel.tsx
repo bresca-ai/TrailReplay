@@ -15,11 +15,14 @@ import { TRANSPORT_MODES, renderJourneyTransportPreview } from './journey/journe
 import { createTransportSegment } from './journey/createTransportSegment';
 import { trackEvent } from '@/utils/analytics';
 import { JourneyComparisonEditor } from './journey/JourneyComparisonEditor';
+import { JourneySettingsSection } from './journey/JourneySettingsFields';
+import { OpeningZoomControls } from './OpeningZoomControls';
+import { LocationChapterControls } from './LocationChapterControls';
 import { renderActivityIcon } from '@/utils/activityIcons';
 import {
   Plus,
   Clock,
-  ChevronDown,
+  CircleHelp,
   ArrowRight,
   Library,
   Route,
@@ -50,6 +53,7 @@ export function JourneyPanel() {
   const routeTimingMode = useAppStore((state) => state.playback.routeTimingMode);
   const setRouteTimingMode = useAppStore((state) => state.setRouteTimingMode);
   const seekToProgress = useAppStore((state) => state.seekToProgress);
+  const cameraMode = useAppStore((state) => state.cameraSettings.mode);
   const markerType = useAppStore((state) => state.settings.trailStyle.markerType);
   // Every place the 3D marker changes model, keyed by the segment it changes into (switched-off ones included).
   const markerTransitions = new Map(computeMarkerTransitions({
@@ -58,6 +62,7 @@ export function JourneyPanel() {
   
   const setActivePanel = useAppStore((state) => state.setActivePanel);
   const [editorMode, setEditorMode] = useState<'sequence' | 'compare'>(comparisonTracks.length > 0 ? 'compare' : 'sequence');
+  const showOpeningControls = editorMode === 'sequence' && cameraMode !== 'overview';
   const [showTransportMenu, setShowTransportMenu] = useState(false);
   const [selectedTransportIndex, setSelectedTransportIndex] = useState<number | null>(null);
   const [editingSegment, setEditingSegment] = useState<string | null>(null);
@@ -230,6 +235,11 @@ export function JourneyPanel() {
         </div>
       </section>
 
+      <div className="space-y-2">
+        {showOpeningControls && <OpeningZoomControls />}
+        <LocationChapterControls openingControlsVisible={showOpeningControls} />
+      </div>
+
       {editorMode === 'compare' ? <JourneyComparisonEditor onReturnToSequence={() => setEditorMode('sequence')} /> : (
         <section>
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -322,38 +332,48 @@ export function JourneyPanel() {
         <div><span className="block text-xs font-bold text-[var(--evergreen)]">{journeySegments.length}</span><span className="mt-1 block text-[9px] text-[var(--evergreen-60)]">{t('journey.totalSegments').replace(':', '')}</span></div>
       </div>}
 
-      <details className="group rounded-xl border border-[var(--evergreen)]/15 bg-white/20">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-3 text-[11px] font-bold text-[var(--evergreen)]"><Clock className="h-3.5 w-3.5" /><span className="flex-1">{t('journey.editor.paceAndStats')}</span><ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /></summary>
-        <div className="space-y-4 border-t border-[var(--evergreen)]/10 p-3">
-          <div><h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.routeTiming')}</h4>
-            <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['recorded', 'uniform'] as const).map((mode) => <button key={mode} type="button" onClick={() => setRouteTimingMode(mode)} aria-pressed={routeTimingMode === mode}
-              className={`rounded-md px-1 py-2 text-[10px] font-semibold ${routeTimingMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'recorded' ? 'journey.routeTimingRecorded' : 'journey.routeTimingUniform')}</button>)}</div>
-            <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.routeTimingHint')}</p>
+      <div className="space-y-2">
+        <JourneySettingsSection title={t('journey.editor.paceAndStats')} icon={Clock}>
+          <div className="space-y-4">
+            <div>
+              <h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.routeTiming')}</h4>
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['recorded', 'uniform'] as const).map((mode) => <button key={mode} type="button" onClick={() => setRouteTimingMode(mode)} aria-pressed={routeTimingMode === mode}
+                className={`rounded-md px-1 py-2 text-[10px] font-semibold ${routeTimingMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'recorded' ? 'journey.routeTimingRecorded' : 'journey.routeTimingUniform')}</button>)}</div>
+              <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.routeTimingHint')}</p>
+            </div>
+            <div>
+              <h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.statsMode')}</h4>
+              <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['cumulative', 'per-track'] as const).map((mode) => <button key={mode} type="button" onClick={() => setSettings({ journeyStatsMode: mode })} aria-pressed={settings.journeyStatsMode === mode}
+                className={`rounded-md px-1 py-2 text-[10px] font-semibold ${settings.journeyStatsMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'cumulative' ? 'journey.statsModeCumulative' : 'journey.statsModePerTrack')}</button>)}</div>
+              <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.statsModeHint')}</p>
+            </div>
           </div>
-          <div><h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.statsMode')}</h4>
-            <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['cumulative', 'per-track'] as const).map((mode) => <button key={mode} type="button" onClick={() => setSettings({ journeyStatsMode: mode })} aria-pressed={settings.journeyStatsMode === mode}
-              className={`rounded-md px-1 py-2 text-[10px] font-semibold ${settings.journeyStatsMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'cumulative' ? 'journey.statsModeCumulative' : 'journey.statsModePerTrack')}</button>)}</div>
-            <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.statsModeHint')}</p>
+        </JourneySettingsSection>
+
+        <JourneySettingsSection
+          title={t('journey.editor.loadedRoutes')}
+          summary={String(tracks.length)}
+          icon={Library}
+          open={journeySegments.length === 0 ? true : undefined}
+        >
+          <div className="space-y-1">
+            {tracks.map((track) => {
+              const isInJourney = journeySegments.some((segment) => segment.type === 'track' && segment.trackId === track.id);
+              return <button key={track.id} type="button" onClick={() => addTrackToJourney(track.id)} disabled={isInJourney}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[var(--evergreen)] hover:bg-[var(--evergreen)]/5 disabled:opacity-55">
+                {renderActivityIcon(track.activityIcon, { size: 23, color: track.color })}
+                <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold" title={track.name}>{track.name}</span><span className="text-[9px] text-[var(--evergreen-60)]">{formatDistance(track.totalDistance, settings.unitSystem)}</span></span>
+                {isInJourney ? <span className="text-[9px]">{t('journey.added')}</span> : <Plus className="h-3.5 w-3.5" />}
+              </button>;
+            })}
           </div>
-        </div>
-      </details>
+        </JourneySettingsSection>
 
-      <details className="group rounded-xl border border-[var(--evergreen)]/15" open={journeySegments.length === 0 ? true : undefined}>
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-3 text-[11px] font-bold text-[var(--evergreen)]"><Library className="h-3.5 w-3.5" /><span className="flex-1">{t('journey.editor.loadedRoutes')} ({tracks.length})</span><ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /></summary>
-        <div className="space-y-1 border-t border-[var(--evergreen)]/10 p-2">
-          {tracks.map((track) => {
-            const isInJourney = journeySegments.some((segment) => segment.type === 'track' && segment.trackId === track.id);
-            return <button key={track.id} type="button" onClick={() => addTrackToJourney(track.id)} disabled={isInJourney}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-[var(--evergreen)] hover:bg-[var(--evergreen)]/5 disabled:opacity-55">
-              {renderActivityIcon(track.activityIcon, { size: 23, color: track.color })}
-              <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold" title={track.name}>{track.name}</span><span className="text-[9px] text-[var(--evergreen-60)]">{formatDistance(track.totalDistance, settings.unitSystem)}</span></span>
-              {isInJourney ? <span className="text-[9px]">{t('journey.added')}</span> : <Plus className="h-3.5 w-3.5" />}
-            </button>;
-          })}
-        </div>
-      </details>
-
-      <details className="text-[var(--evergreen-60)]"><summary className="cursor-pointer text-[10px]">{t('journey.quickStart')}</summary><p className="mt-2 text-[10px] leading-relaxed">{t('journey.quickStartHint')}</p><p className="mt-2 text-[10px] leading-relaxed">{t('journey.customDurationHint')}</p></details>
+        <JourneySettingsSection title={t('journey.quickStart')} icon={CircleHelp}>
+          <p className="text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.quickStartHint')}</p>
+          <p className="text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.customDurationHint')}</p>
+        </JourneySettingsSection>
+      </div>
       <button type="button" onClick={() => setActivePanel('annotations')} className="tr-btn tr-btn-primary flex w-full items-center justify-center gap-2 text-xs">{t('workflow.next', { step: t('sidebar.tabs.annotations') })}<ArrowRight className="h-3.5 w-3.5" /></button>
 
       {/* Transport Mode Selector */}
