@@ -25,6 +25,8 @@ interface ReplayPoseOptions {
   elevationData: Array<{ elevation: number; progress?: number }>;
   followBehindZoomLevel: number;
   followBehindPitch?: number | null;
+  cinematicZoomOffset?: number;
+  cinematicPitchOffset?: number;
   progress: number;
 }
 
@@ -148,6 +150,9 @@ export function getReplayWarmupPose(options: ReplayPoseOptions): ReplayCameraPos
     elevationData: options.elevationData,
     followBehindZoomLevel: options.followBehindZoomLevel,
     followBehindPitch: options.followBehindPitch,
+    durationSeconds: options.totalDurationMs ? options.totalDurationMs / 1000 : undefined,
+    cinematicZoomOffset: options.cinematicZoomOffset,
+    cinematicPitchOffset: options.cinematicPitchOffset,
     progress: options.progress,
     maxAutomaticZoom: compressionZoomLimit(options.coordinates, anchorWindow),
   });

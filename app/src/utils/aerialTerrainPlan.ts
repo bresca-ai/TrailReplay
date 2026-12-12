@@ -20,11 +20,12 @@ type CameraGeometry = {
   durationSeconds?: number;
   cinematicZoomOffset?: number;
   cinematicPitchOffset?: number;
+  cameraStability?: number;
 };
 const ZOOM = 12;
 const SIZE = 256;
-const COUNT = 101;
-const DIRECTIONS = 24;
+const COUNT = 151;
+const DIRECTIONS = 36;
 const RADIUS = 1450;
 const pendingPlans = new WeakMap<number[][], Promise<number[] | null>>();
 const readyPlans = new WeakMap<number[][], number[]>();
@@ -150,34 +151,50 @@ export function aerialSightlineObstruction(target: Point, targetHeight: number, 
 }
 
 /** Plan turns across the whole route, including the cost of changing turn speed. */
-export function planAerialBearingIndices(viewCosts: number[][], motionCosts?: number[][][], motionAcceleration?: (frame: number, before: number, previous: number, current: number) => number): number[] {
+export function planAerialBearingIndices(
+  viewCosts: number[][],
+  motionCosts?: number[][][],
+  motionAcceleration?: (frame: number, before: number, previous: number, current: number) => number,
+  stability = 0.5,
+): number[] {
   const count = viewCosts.length;
   if (count === 0) return [];
   const directions = viewCosts[0].length;
   if (count === 1) return [viewCosts[0].indexOf(Math.min(...viewCosts[0]))];
   const step = 360 / directions;
+  const clampedStability = Math.max(0, Math.min(1, Number.isFinite(stability) ? stability : 0.5));
+  const smoothScale = 1.7 - clampedStability * 1.0;
+  const turnLin = 10 * smoothScale;
+  const turnQuad = 1.2 * smoothScale;
+  const accQuad = 2.4 * smoothScale;
   const difference = (a: number, b: number) => aerialBearingDifference(a * step, b * step);
   // State is the last two directions, so the next turn can be compared with
-  // the preceding one. This lets the camera start a turn before a view is
-  // needed and settle afterwards instead of repeatedly starting and stopping.
+  // the preceding one. Restricting transitions to adjacent directions keeps
+  // the search O(COUNT * DIRECTIONS * 9) even at 36 directions / 151 samples.
   let costs = Array.from({ length: directions }, (_, previous) =>
     Array.from({ length: directions }, (_, current) => {
       const turn = Math.abs(difference(current, previous));
       if (turn > step + 1e-6) return Infinity;
-      return viewCosts[0][previous] + viewCosts[1][current] + turn * 7 + turn * turn * 0.5 + (motionCosts?.[1]?.[previous]?.[current] ?? 0);
+      return viewCosts[0][previous] + viewCosts[1][current] + turn * turnLin + turn * turn * turnQuad + (motionCosts?.[1]?.[previous]?.[current] ?? 0);
     }));
   const parents: number[][][] = [];
   for (let i = 2; i < count; i++) {
     const next = Array.from({ length: directions }, () => Array<number>(directions).fill(Infinity));
     const parent = Array.from({ length: directions }, () => Array<number>(directions).fill(0));
-    for (let previous = 0; previous < directions; previous++) for (let current = 0; current < directions; current++) {
-      const turn = difference(current, previous);
-      if (Math.abs(turn) > step + 1e-6) continue;
-      for (let before = 0; before < directions; before++) {
-        const priorTurn = difference(previous, before);
-        const acceleration = turn - priorTurn;
-        const candidate = costs[before][previous] + Math.abs(turn) * 7 + turn * turn * 0.5 + acceleration * acceleration * 0.35 + viewCosts[i][current] + (motionCosts?.[i]?.[previous]?.[current] ?? 0) + (motionAcceleration?.(i, before, previous, current) ?? 0);
-        if (candidate < next[previous][current]) { next[previous][current] = candidate; parent[previous][current] = before; }
+    for (let previous = 0; previous < directions; previous++) {
+      for (let dCurr = -1; dCurr <= 1; dCurr++) {
+        const current = (previous + dCurr + directions) % directions;
+        const turn = difference(current, previous);
+        const baseStepCost = Math.abs(turn) * turnLin + turn * turn * turnQuad + viewCosts[i][current] + (motionCosts?.[i]?.[previous]?.[current] ?? 0);
+        for (let dPrev = -1; dPrev <= 1; dPrev++) {
+          const before = (previous - dPrev + directions) % directions;
+          const prevCost = costs[before][previous];
+          if (!Number.isFinite(prevCost)) continue;
+          const priorTurn = difference(previous, before);
+          const acceleration = turn - priorTurn;
+          const candidate = prevCost + baseStepCost + acceleration * acceleration * accQuad + (motionAcceleration?.(i, before, previous, current) ?? 0);
+          if (candidate < next[previous][current]) { next[previous][current] = candidate; parent[previous][current] = before; }
+        }
       }
     }
     parents[i] = parent;
@@ -202,6 +219,7 @@ export function planAerialBearingIndices(viewCosts: number[][], motionCosts?: nu
 /** Pick a globally coherent series of views, balancing visibility and smooth rotation. */
 export function buildTerrainCameraPlan(coordinates: number[][], elevation: Elevation, exaggeration: number, halfWindow = 0, geometry?: CameraGeometry): number[] | null {
   if (coordinates.length < 2) return null;
+  const stability = Math.max(0, Math.min(1, Number.isFinite(geometry?.cameraStability) ? (geometry!.cameraStability as number) : 0.5));
   const costs: number[][] = [];
   const cameraPositions: Point[][] = [];
   const anchors: Point[] = [];
@@ -263,7 +281,12 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     }
     const dimensions = pose && geometry ? aerialCameraDimensions(center[1], pose.zoom, pose.pitch, geometry.viewportHeight) : { radius: RADIUS, height: 380 };
     const base = getAerialFollowBearing(coordinates, progress);
-    const flightAim = trailingFlightBearing(coordinates, progress, dimensions.radius);
+    const rawFlightAim = trailingFlightBearing(coordinates, progress, dimensions.radius);
+    // Avoid pulling the camera into a backwards shot after tight 180° hairpins
+    // or out-and-back turnarounds where the trailing trail point lies ahead.
+    const aimDelta = aerialBearingDifference(rawFlightAim, base);
+    const aimBlend = Math.max(0, Math.min(1, 1 - (Math.abs(aimDelta) - 55) / 45));
+    const flightAim = base + aimDelta * aimBlend;
 
     // On climbs and descents, sample the DEM perpendicular left/right to detect
     // an open mountain valley so the camera glides toward the opposite valley
@@ -352,23 +375,23 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
       // while behind has minor slope obstruction — so front-facing must be costly
       // enough (~25k at 180°) that the camera chooses the open valley side or a
       // slight pitch cap instead of flying backwards for the whole descent.
-      const frontThreshold = allowOcclusionRelax ? 105 : 90;
-      const frontScale = allowOcclusionRelax ? 4.5 : 5.5;
+      const frontThreshold = allowOcclusionRelax ? 98 : 85;
+      const frontScale = allowOcclusionRelax ? 9 : 11;
       const openingFrontPenalty = openingLock > 0
         ? (progress <= 0.03 && routeDifference > 70 ? 1e6 : Math.max(0, routeDifference - 60) ** 2 * 200 * openingLock)
         : 0;
       const frontPenalty = Math.max(0, routeDifference - frontThreshold) ** 2 * frontScale + openingFrontPenalty;
-      // Smoothly escalate cost for real mountain occlusion (> 15 m) so the
-      // global DP starts pre-rotating 4–6 samples early rather than hiding the
-      // marker or relying on top-down pitch caps.
+      // Smoothly escalate cost for real mountain occlusion (> 12 m) so the
+      // global DP starts pre-rotating early rather than hiding the marker or
+      // relying on steep pitch reductions.
       const markerBlockedCost = markerObstruction > 0
-        ? markerObstruction * 60 + Math.max(0, markerObstruction - 15) * 240
+        ? markerObstruction * 70 + Math.max(0, markerObstruction - 12) * 320
         : 0;
-      const contextBlockedCost = Math.max(0, contextObstruction) * 22;
+      const contextBlockedCost = Math.max(0, contextObstruction) * 20;
       const valleyCost = valleyBearing !== null
         ? Math.abs(aerialBearingDifference(angle, valleyBearing)) * 22 * valleyStrength
         : 0;
-      const viewCost = markerBlockedCost + contextBlockedCost + routeDifference * 0.22 + frontPenalty
+      const viewCost = markerBlockedCost + contextBlockedCost + routeDifference * 0.3 + frontPenalty
         + Math.abs(aerialBearingDifference(angle, flightAim)) * followWeight + valleyCost;
       nextCosts.push(viewCost);
     }
@@ -404,149 +427,148 @@ export function buildTerrainCameraPlan(coordinates: number[][], elevation: Eleva
     const b = cameraPositions[frame - 1][previous];
     const c = cameraPositions[frame][current];
     const lonScale = 111320 * Math.max(0.01, Math.cos(anchors[frame][1] * Math.PI / 180));
-    return Math.hypot((c[0] - 2 * b[0] + a[0]) * lonScale, (c[1] - 2 * b[1] + a[1]) * 111320) * 0.3;
+    return Math.hypot((c[0] - 2 * b[0] + a[0]) * lonScale, (c[1] - 2 * b[1] + a[1]) * 111320) * 0.45;
   };
-  const result = planAerialBearingIndices(costs, motionCosts, motionAcceleration).map(index => index * 360 / DIRECTIONS);
+  const result = planAerialBearingIndices(costs, motionCosts, motionAcceleration, stability).map(index => index * 360 / DIRECTIONS);
   for (let i = 1; i < result.length; i++) result[i] = result[i - 1] + aerialBearingDifference(result[i], result[i - 1]);
-  const smoothed = result.map((dpBearing, i) => {
-    let sum = 0, weight = 0;
-    for (let j = Math.max(0, i - 3); j <= Math.min(result.length - 1, i + 3); j++) {
-      const w = Math.exp(-0.5 * ((j - i) / 1.4) ** 2); sum += result[j] * w; weight += w;
-    }
-    const candidate = sum / weight;
-    // Never let bearing smoothing cut a corner back behind a mountain spur if
-    // the DP's planned bearing kept the marker in clearer view.
-    const v = views[i], anchor = anchors[i], marker = v.targets[0];
-    const checkMarker = (bearing: number) => {
-      const rad = bearing * Math.PI / 180;
-      const cam = offset(anchor, -Math.sin(rad) * v.radius, -Math.cos(rad) * v.radius);
-      return aerialSightlineObstruction(marker.point, marker.height * exaggeration, cam, v.targetHeight + v.height, elevation, exaggeration) ?? 0;
-    };
-    const candObs = checkMarker(candidate);
-    if (candObs <= 10) return candidate;
-    const dpObs = checkMarker(dpBearing);
-    if (dpObs >= candObs - 5) return candidate;
-    for (let step = 1; step <= 4; step++) {
-      const blended = candidate + (dpBearing - candidate) * (step / 4);
-      if (checkMarker(blended) <= dpObs + 5) return blended;
-    }
-    return dpBearing;
-  });
-  if (!geometry) return smoothed;
 
-  // Smooth the camera's position separately from its aim. A moving camera can
-  // cut a wider corner than the watched point; a bearing filter alone can only
-  // rotate a fixed-length arm around it. Keep this adjustment only where its
-  // sight lines are no worse than the original terrain-aware shot.
-  const positions = smoothed.map((bearing, i) => {
-    const angle = bearing * Math.PI / 180;
-    return offset(anchors[i], -Math.sin(angle) * views[i].radius, -Math.cos(angle) * views[i].radius);
-  });
-  const candidates: Point[] = [];
-  const limits: number[] = [];
-  const checks: Array<(point: Point) => boolean> = [];
-  // Keep the camera's weight tied to playback time instead of route length.
-  // The cap prevents a very short replay from averaging over the entire route.
-  const sigma = Math.max(0.5, Math.min(12, 1.5 * (COUNT - 1) / Math.max(1, geometry.durationSeconds ?? 60)));
-  const window = Math.ceil(sigma * 2);
-  for (let i = 0; i < COUNT; i++) {
-    let lon = 0, lat = 0, weight = 0;
-    for (let j = Math.max(0, i - window); j <= Math.min(COUNT - 1, i + window); j++) {
-      const w = Math.exp(-0.5 * ((j - i) / sigma) ** 2);
-      lon += positions[j][0] * w; lat += positions[j][1] * w; weight += w;
-    }
-    const candidate: Point = [lon / weight, lat / weight];
-    const v = views[i], anchor = anchors[i];
-    const scale = 111320 * Math.max(0.01, Math.cos(anchor[1] * Math.PI / 180));
-    const distance = (point: Point) => Math.hypot((point[0] - anchor[0]) * scale, (point[1] - anchor[1]) * 111320);
-    const obstruction = (point: Point) => {
-      const ratio = distance(point) / v.radius;
-      return Math.max(...v.targets.map(target => aerialSightlineObstruction(target.point, target.height * exaggeration, point, v.targetHeight + v.height * ratio, elevation, exaggeration) ?? Infinity));
-    };
-    const baseObstruction = obstruction(positions[i]);
-    const safe = (point: Point) => {
-      const ratio = distance(point) / v.radius;
-      if (ratio < 0.85 || ratio > 1.15) return false;
-      // Playback keeps a fixed zoom. Test the actual camera position at that
-      // radius, rather than the unprojected glide candidate.
-      const projected: Point = [anchor[0] + (point[0] - anchor[0]) / ratio, anchor[1] + (point[1] - anchor[1]) / ratio];
-      const candidateObstruction = obstruction(projected);
-      return Number.isFinite(baseObstruction) && Number.isFinite(candidateObstruction) && candidateObstruction <= baseObstruction + 2;
-    };
-    let limit = 0;
-    for (let step = 1; step <= 4; step++) {
-      const fraction = step / 4;
-      const point: Point = [positions[i][0] + (candidate[0] - positions[i][0]) * fraction, positions[i][1] + (candidate[1] - positions[i][1]) * fraction];
-      if (!safe(point)) break;
-      limit = fraction;
-    }
-    candidates.push(candidate);
-    limits.push(limit);
-    checks.push(safe);
-  }
-  const secondsPerSample = Math.max(1, geometry.durationSeconds ?? 60) / (COUNT - 1);
-  const weights = limitGlideWeights(limits, Math.min(1, secondsPerSample / 2.4));
-  const rawBearings: number[] = [];
-  for (let i = 0; i < COUNT; i++) {
-    const anchor = anchors[i];
-    const scale = 111320 * Math.max(0.01, Math.cos(anchor[1] * Math.PI / 180));
-    const point: Point = [positions[i][0] + (candidates[i][0] - positions[i][0]) * weights[i], positions[i][1] + (candidates[i][1] - positions[i][1]) * weights[i]];
-    const chosen = weights[i] > 0 && checks[i](point) ? point : positions[i];
-    const east = (anchor[0] - chosen[0]) * scale, north = (anchor[1] - chosen[1]) * 111320;
-    const rawBearing = Math.atan2(east, north) * 180 / Math.PI;
-    rawBearings.push(smoothed[i] + aerialBearingDifference(rawBearing, smoothed[i]));
-  }
-  // One final light pass removes any micro-snap if a glide candidate was
-  // rejected at a single sample while neighbouring samples accepted it.
-  const bearings = rawBearings.map((_, i) => {
+  const dur = Math.max(1, geometry?.durationSeconds ?? 60);
+  const secPerSample = dur / (COUNT - 1);
+  const sigmaSec = 1.9 - stability * 1.1;
+  const sigmaSamples = Math.max(1.8, Math.min(14, sigmaSec / secPerSample));
+  const win = Math.ceil(sigmaSamples * 2.5);
+  const gaussian = result.map((_, i) => {
     let sum = 0, weight = 0;
-    for (let j = Math.max(0, i - 2); j <= Math.min(rawBearings.length - 1, i + 2); j++) {
-      const w = Math.exp(-0.5 * ((j - i) / 1.0) ** 2);
-      sum += rawBearings[j] * w;
-      weight += w;
+    for (let j = Math.max(0, i - win); j <= Math.min(result.length - 1, i + win); j++) {
+      const w = Math.exp(-0.5 * ((j - i) / sigmaSamples) ** 2);
+      sum += result[j] * w; weight += w;
     }
     return sum / weight;
   });
-  // Recheck the final, smoothed bearings rather than only the discrete search
-  // candidates. A ridge can reappear after the path is interpolated. Plan a
-  // pitch ceiling from the same DEM before playback, then spread each needed
-  // adjustment across neighbouring seconds instead of correcting per frame.
-  const rawCaps = bearings.map((bearing, i) => {
-    const progress = i / (COUNT - 1);
-    const pose = getPlaybackCameraPose({
-      cameraMode: 'aerial-follow',
-      coordinates,
-      elevationData: geometry.elevationData,
-      followBehindZoomLevel: 1,
-      progress,
-      maxAutomaticZoom: compressionZoomLimit(coordinates, halfWindow),
-      durationSeconds: geometry.durationSeconds,
-      cinematicZoomOffset: geometry.cinematicZoomOffset,
-      cinematicPitchOffset: geometry.cinematicPitchOffset,
-    });
-    if (!pose) return 85;
-    const view = views[i], anchor = anchors[i];
-    const markerTarget = view.targets[0];
-    const markerObstructionAt = (pitch: number) => {
-      const dimensions = aerialCameraDimensions(anchor[1], pose.zoom, pitch, geometry.viewportHeight);
-      const radians = bearing * Math.PI / 180;
-      const camera = offset(anchor, -Math.sin(radians) * dimensions.radius, -Math.cos(radians) * dimensions.radius);
-      return aerialSightlineObstruction(markerTarget.point, markerTarget.height * exaggeration, camera, view.targetHeight + dimensions.height, elevation, exaggeration);
-    };
-    // Reducing tilt is the last resort: only trigger when the marker is
-    // genuinely occluded (> 15 m) even after horizontal turn anticipation.
-    const initialObs = markerObstructionAt(pose.pitch);
-    if (initialObs !== null && initialObs <= 15) return 85;
-    const climbHere = getSignedClimbBlend(coordinates, geometry.elevationData, progress);
-    // Never pitch all the way to a flat 2D top-down view (0°): even over a
-    // sharp summit hairpin or steep cliff, keep at least a 52° 3D aerial angle
-    // so the camera stays cinematic and recovers quickly back into the valley.
-    const minPitch = climbHere > 0.25 && (initialObs ?? 0) < 90 ? 70 : 52;
-    for (let pitch = Math.max(minPitch, pose.pitch - 2); pitch > minPitch; pitch = Math.max(minPitch, pitch - 2)) {
-      const obs = markerObstructionAt(pitch);
-      if (obs !== null && obs <= 15) return Math.max(minPitch, pitch);
+
+  // Continuous occlusion-guarded blend: rate-limiting the blend factor alpha[i]
+  // avoids discontinuous spikes when transitioning past narrow mountain passes.
+  const checkMarker = (i: number, bearing: number) => {
+    const v = views[i], anchor = anchors[i], marker = v.targets[0];
+    const rad = bearing * Math.PI / 180;
+    const cam = offset(anchor, -Math.sin(rad) * v.radius, -Math.cos(rad) * v.radius);
+    return aerialSightlineObstruction(marker.point, marker.height * exaggeration, cam, v.targetHeight + v.height, elevation, exaggeration) ?? 0;
+  };
+  const rawAlphas = gaussian.map((candidate, i) => {
+    const candObs = checkMarker(i, candidate);
+    if (candObs <= 12) return 1;
+    const dpObs = checkMarker(i, result[i]);
+    if (dpObs >= candObs - 4) return 1;
+    for (let step = 3; step >= 1; step--) {
+      const alpha = step / 4;
+      if (checkMarker(i, result[i] + (candidate - result[i]) * alpha) <= Math.max(12, dpObs + 4)) return alpha;
     }
-    return minPitch;
+    return 0;
+  });
+  const smoothAlphas = limitGlideWeights(rawAlphas, Math.min(0.35, secPerSample / 1.4));
+  const blended = result.map((dpBearing, i) => dpBearing + (gaussian[i] - dpBearing) * smoothAlphas[i]);
+  let bearings = blended.map((_, i) => {
+    let sum = 0, weight = 0;
+    const s2 = Math.max(1.2, 0.6 / secPerSample);
+    const w2 = Math.ceil(s2 * 2);
+    for (let j = Math.max(0, i - w2); j <= Math.min(blended.length - 1, i + w2); j++) {
+      const w = Math.exp(-0.5 * ((j - i) / s2) ** 2);
+      sum += blended[j] * w; weight += w;
+    }
+    return sum / weight;
+  });
+  const maxRateDeg = (24 + stability * 20) * secPerSample;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = bearings.slice();
+    for (let i = 1; i < COUNT - 1; i++) {
+      const slopeL = Math.abs(bearings[i] - bearings[i - 1]);
+      const slopeR = Math.abs(bearings[i + 1] - bearings[i]);
+      if (slopeL > maxRateDeg || slopeR > maxRateDeg) {
+        const candidate = 0.25 * bearings[i - 1] + 0.5 * bearings[i] + 0.25 * bearings[i + 1];
+        const curObs = checkMarker(i, bearings[i]);
+        if (checkMarker(i, candidate) <= Math.max(12, curObs + 2)) {
+          next[i] = candidate;
+        }
+      }
+    }
+    bearings = next;
+  }
+  if (!geometry) return bearings;
+  // Recheck the final, smoothed bearings rather than only the discrete search
+  // candidates, plus midpoints between samples where narrow ridges can peek
+  // through during continuous playback. Plan a pitch ceiling with safety margin
+  // before playback, then ease each adjustment smoothly across neighbours.
+  const maxAutomaticZoom = compressionZoomLimit(coordinates, halfWindow);
+  const rawCaps = bearings.map((sampleBearing, i) => {
+    const subProgresses = i < COUNT - 1 ? [i / (COUNT - 1), (i + 0.5) / (COUNT - 1)] : [i / (COUNT - 1)];
+    const minPitch = 48;
+    let bestCap = 85;
+    for (let sIdx = 0; sIdx < subProgresses.length; sIdx++) {
+      const progress = subProgresses[sIdx];
+      const pose = getPlaybackCameraPose({
+        cameraMode: 'aerial-follow',
+        coordinates,
+        elevationData: geometry.elevationData,
+        followBehindZoomLevel: 1,
+        progress,
+        maxAutomaticZoom,
+        durationSeconds: geometry.durationSeconds,
+        cinematicZoomOffset: geometry.cinematicZoomOffset,
+        cinematicPitchOffset: geometry.cinematicPitchOffset,
+      });
+      if (!pose) continue;
+      let bearing: number;
+      let markerPoint: Point | null;
+      let markerH: number | null;
+      let anchor: Point;
+      let effTargetH: number;
+      if (sIdx === 0) {
+        const view = views[i];
+        bearing = sampleBearing;
+        markerPoint = view.targets[0].point;
+        markerH = view.targets[0].height;
+        anchor = anchors[i];
+        const anchorH = (elevation(anchor) ?? (view.targetHeight / Math.max(0.01, exaggeration))) * exaggeration;
+        effTargetH = Math.min(view.targetHeight, anchorH);
+      } else {
+        bearing = terrainPlanBearing(bearings, progress);
+        markerPoint = getRouteCoordinateAtProgress(coordinates, progress);
+        if (!markerPoint) continue;
+        markerH = elevation(markerPoint);
+        if (markerH === null) continue;
+        anchor = getSmoothedCameraAnchor({
+          coordinates,
+          progress,
+          smoothingHalfWindow: halfWindow,
+          markerPosition: markerPoint,
+          zoom: pose.zoom,
+        });
+        const anchorH = (elevation(anchor) ?? markerH) * exaggeration;
+        effTargetH = anchorH;
+      }
+      const targetPoint = markerPoint;
+      const targetH = markerH;
+      const markerObstructionAt = (pitch: number) => {
+        const dimensions = aerialCameraDimensions(targetPoint[1], pose.zoom, pitch, geometry.viewportHeight);
+        const radians = bearing * Math.PI / 180;
+        const camera = offset(anchor, -Math.sin(radians) * dimensions.radius, -Math.cos(radians) * dimensions.radius);
+        return aerialSightlineObstruction(targetPoint, targetH * exaggeration, camera, effTargetH + dimensions.height, elevation, exaggeration);
+      };
+      // Trigger pitch clearance before the 15 m evaluation threshold so narrow
+      // ridges and inter-sample terrain crests stay reliably clear (>= 10 m margin).
+      const initialObs = markerObstructionAt(pose.pitch);
+      if (initialObs !== null && initialObs <= 12) continue;
+      let cap = minPitch;
+      for (let pitch = Math.max(minPitch, pose.pitch - 2); pitch > minPitch; pitch = Math.max(minPitch, pitch - 2)) {
+        const obs = markerObstructionAt(pitch);
+        if (obs !== null && obs <= 10) {
+          cap = Math.max(minPitch, pitch);
+          break;
+        }
+      }
+      bestCap = Math.min(bestCap, cap);
+    }
+    return bestCap;
   });
   const planned = bearings as TerrainBearingPlan;
   planned.pitchCaps = smoothTerrainPitchCaps(rawCaps, geometry.durationSeconds ?? 60, 12, 0.45);

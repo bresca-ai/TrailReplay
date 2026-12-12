@@ -34,6 +34,8 @@ interface UseTilePreloadParams {
   elevationData: Array<{ elevation: number; progress?: number }>;
   followBehindZoomLevel: number;
   followBehindPitch?: number | null;
+  cinematicZoomOffset?: number;
+  cinematicPitchOffset?: number;
   isMapLoaded: boolean;
   isPlaying: boolean;
   mapRef: React.MutableRefObject<maplibregl.Map | null>;
@@ -69,6 +71,8 @@ export function useTilePreload({
   elevationData,
   followBehindZoomLevel,
   followBehindPitch,
+  cinematicZoomOffset,
+  cinematicPitchOffset,
   isMapLoaded,
   isPlaying,
   mapRef,
@@ -136,7 +140,8 @@ export function useTilePreload({
     const visibleKey = [
       map, allCoordinates, elevationData, hasLegacyAuthoredTrack, localShotSignature,
       aerialTerrainPlan, cameraMode, cameraStability, followBehindZoomLevel,
-      followBehindPitch, totalDurationMs, introStartZoom ?? '', introStartSig, introStagesSig,
+      followBehindPitch, cinematicZoomOffset, cinematicPitchOffset,
+      totalDurationMs, introStartZoom ?? '', introStartSig, introStagesSig,
       basemapIdentity, map.getCanvas?.().clientWidth, map.getCanvas?.().clientHeight,
     ];
     const visibleAlreadyWarm = visibleWarmupRef.current?.length === visibleKey.length && visibleKey.every((value, index) => value === visibleWarmupRef.current?.[index]);
@@ -150,6 +155,8 @@ export function useTilePreload({
       elevationData,
       followBehindZoomLevel,
       followBehindPitch,
+      cinematicZoomOffset,
+      cinematicPitchOffset,
       progress: 0,
     });
     if (!introPose) {
@@ -175,6 +182,8 @@ export function useTilePreload({
       elevationData,
       followBehindZoomLevel,
       followBehindPitch,
+      cinematicZoomOffset,
+      cinematicPitchOffset,
       progress: 1,
     });
     const openingPoses = getOpeningReplayWarmupPoses({
@@ -186,6 +195,8 @@ export function useTilePreload({
       elevationData,
       followBehindZoomLevel,
       followBehindPitch,
+      cinematicZoomOffset,
+      cinematicPitchOffset,
       totalDurationMs: totalDurationMs || 60000,
       windowMs: OPENING_WINDOW_MS,
       sampleCount: OPENING_SAMPLE_COUNT,
@@ -224,6 +235,8 @@ export function useTilePreload({
         elevationData,
         followBehindZoomLevel,
         followBehindPitch,
+        cinematicZoomOffset,
+        cinematicPitchOffset,
         progress: frame.progress,
       }))
       .filter((pose): pose is ReplayCameraPose => pose !== null);
@@ -330,6 +343,8 @@ export function useTilePreload({
     elevationData,
     followBehindZoomLevel,
     followBehindPitch,
+    cinematicZoomOffset,
+    cinematicPitchOffset,
     isMapLoaded,
     isPlaying,
     introStartOverride,

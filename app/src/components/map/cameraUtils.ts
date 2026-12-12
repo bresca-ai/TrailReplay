@@ -249,11 +249,18 @@ export function smoothAerialBearing(current: number, target: number, deltaMs: nu
   const diff = ((target - current + 540) % 360) - 180;
   const seconds = deltaMs / 1000;
   const reactive = Math.max(0, Math.min(1, Number.isFinite(stability) ? stability : 0.5));
-  const timeConstant = 2.7 - reactive * 1.8;
+  const timeConstant = 1.1 - reactive * 0.65;
   const maxRate = 20 + reactive * 20;
   const requested = diff * (1 - Math.exp(-seconds / timeConstant));
   const step = Math.max(-maxRate * seconds, Math.min(maxRate * seconds, requested));
   return (current + step + 360) % 360;
+}
+
+/** Frame-rate independent scalar glide for automatic aerial zoom and pitch without deadbands. */
+export function smoothAerialScalar(current: number, target: number, deltaMs: number, timeConstantMs = 120): number {
+  if (!Number.isFinite(current)) return target;
+  if (!Number.isFinite(deltaMs) || deltaMs <= 0) return current;
+  return current + (target - current) * (1 - Math.exp(-deltaMs / timeConstantMs));
 }
 
 export function smoothBearing(

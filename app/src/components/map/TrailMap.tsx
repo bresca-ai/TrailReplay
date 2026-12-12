@@ -159,7 +159,7 @@ export function TrailMap(_props: TrailMapProps) {
   const cinematicKeyframes = usePreparedCinematicCameraKeyframes(cameraPathCoordinates);
   const cameraMode = resolveReplayCameraMode(cameraSettings.mode, cinematicKeyframes.filter((frame) => frame.scope !== 'local').length);
   const [terrainViewportHeight, setTerrainViewportHeight] = useState(720);
-  const [terrainPlanState, setTerrainPlanState] = useState<{ coordinates: number[][]; elevations: typeof elevationData; viewportHeight: number; exaggeration: number; halfWindow: number; durationMs: number; plan: number[] | null } | null>(null);
+  const [terrainPlanState, setTerrainPlanState] = useState<{ coordinates: number[][]; elevations: typeof elevationData; viewportHeight: number; exaggeration: number; halfWindow: number; durationMs: number; zoomOffset?: number; pitchOffset?: number; stability?: number; plan: number[] | null } | null>(null);
   const terrainExaggeration = effectiveTerrainExaggeration(settings);
   const aerialHalfWindow = cinematicAnchorSmoothingHalfWindow(cameraSettings.cameraStability, playback.totalDuration / 1000);
   useEffect(() => {
@@ -171,15 +171,17 @@ export function TrailMap(_props: TrailMapProps) {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [isMapLoaded]);
-  const prevTerrainOffsetsRef = useRef<{ zoom?: number; pitch?: number }>({
+  const prevTerrainOffsetsRef = useRef<{ zoom?: number; pitch?: number; stability?: number }>({
     zoom: cameraSettings.cinematicZoomOffset,
     pitch: cameraSettings.cinematicPitchOffset,
+    stability: cameraSettings.cameraStability,
   });
   useEffect(() => {
     if (cameraMode !== 'aerial-follow' || !terrainExaggeration || cameraPathCoordinates.length < 2 || !isMapLoaded) return;
     const offsetsChanged = prevTerrainOffsetsRef.current.zoom !== cameraSettings.cinematicZoomOffset
-      || prevTerrainOffsetsRef.current.pitch !== cameraSettings.cinematicPitchOffset;
-    prevTerrainOffsetsRef.current = { zoom: cameraSettings.cinematicZoomOffset, pitch: cameraSettings.cinematicPitchOffset };
+      || prevTerrainOffsetsRef.current.pitch !== cameraSettings.cinematicPitchOffset
+      || prevTerrainOffsetsRef.current.stability !== cameraSettings.cameraStability;
+    prevTerrainOffsetsRef.current = { zoom: cameraSettings.cinematicZoomOffset, pitch: cameraSettings.cinematicPitchOffset, stability: cameraSettings.cameraStability };
 
     const controller = new AbortController();
     let cancelled = false;
@@ -195,9 +197,10 @@ export function TrailMap(_props: TrailMapProps) {
         durationSeconds: playback.totalDuration / 1000,
         cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
         cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+        cameraStability: cameraSettings.cameraStability,
       })
-        .then(plan => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan:', plan ? `${plan.length} poses` : 'unavailable'); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan }); } return plan; })
-        .catch(error => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan unavailable:', error); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, plan: null }); } return null; })
+        .then(plan => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan:', plan ? `${plan.length} poses` : 'unavailable'); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, zoomOffset: cameraSettings.cinematicZoomOffset, pitchOffset: cameraSettings.cinematicPitchOffset, stability: cameraSettings.cameraStability, plan }); } return plan; })
+        .catch(error => { if (!cancelled) { if (import.meta.env.DEV) console.debug('Aerial terrain plan unavailable:', error); setTerrainPlanState({ coordinates: cameraPathCoordinates, elevations: elevationData, viewportHeight: terrainViewportHeight, exaggeration: terrainExaggeration, halfWindow: aerialHalfWindow, durationMs: playback.totalDuration, zoomOffset: cameraSettings.cinematicZoomOffset, pitchOffset: cameraSettings.cinematicPitchOffset, stability: cameraSettings.cameraStability, plan: null }); } return null; })
         .finally(() => { if (timeout) clearTimeout(timeout); });
       activePreparation = preparation;
       registerAerialTerrainPlan(cameraPathCoordinates, preparation);
@@ -214,8 +217,8 @@ export function TrailMap(_props: TrailMapProps) {
       if (timeout) clearTimeout(timeout);
       if (activePreparation) unregisterAerialTerrainPlan(cameraPathCoordinates, activePreparation);
     };
-  }, [cameraMode, cameraPathCoordinates, elevationData, isMapLoaded, terrainExaggeration, aerialHalfWindow, terrainViewportHeight, playback.totalDuration, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset]);
-  const matchingTerrainPlan = terrainPlanState?.coordinates === cameraPathCoordinates && terrainPlanState.elevations === elevationData && terrainPlanState.viewportHeight === terrainViewportHeight && terrainPlanState.exaggeration === terrainExaggeration && terrainPlanState.halfWindow === aerialHalfWindow && terrainPlanState.durationMs === playback.totalDuration ? terrainPlanState : null;
+  }, [cameraMode, cameraPathCoordinates, elevationData, isMapLoaded, terrainExaggeration, aerialHalfWindow, terrainViewportHeight, playback.totalDuration, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset, cameraSettings.cameraStability]);
+  const matchingTerrainPlan = terrainPlanState?.coordinates === cameraPathCoordinates && terrainPlanState.elevations === elevationData && terrainPlanState.viewportHeight === terrainViewportHeight && terrainPlanState.exaggeration === terrainExaggeration && terrainPlanState.halfWindow === aerialHalfWindow && terrainPlanState.durationMs === playback.totalDuration && terrainPlanState.zoomOffset === cameraSettings.cinematicZoomOffset && terrainPlanState.pitchOffset === cameraSettings.cinematicPitchOffset && terrainPlanState.stability === cameraSettings.cameraStability ? terrainPlanState : null;
   const routeComparisonActive = comparisonMode === 'route' && comparisonTracks.some((track) => track.visible);
   const primaryComparisonTrack = tracks.find((track) => track.id === currentPosition?.trackId) ?? activeTrack ?? null;
   const comparisonActive = comparisonTracks.some((track) => track.visible && (!track.groupId || track.groupId === primaryComparisonTrack?.id));
@@ -535,6 +538,8 @@ export function TrailMap(_props: TrailMapProps) {
       && (animationPhase === 'idle' || playback.isPlaying || animationPhase === 'preloading' || animationPhase === 'intro' || animationPhase === 'outro'),
     followBehindZoomLevel,
     followBehindPitch: cameraSettings.followBehindPitch,
+    cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+    cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
     isMapLoaded,
     isPlaying: playback.isPlaying,
     mapStyle: settings.mapStyle,
@@ -557,6 +562,8 @@ export function TrailMap(_props: TrailMapProps) {
     elevationData,
     followBehindZoomLevel,
     followBehindPitch: cameraSettings.followBehindPitch,
+    cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+    cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
     introStartZoom: cameraSettings.introStartZoom,
     isMapLoaded,
     isPlaying: playback.isPlaying,
