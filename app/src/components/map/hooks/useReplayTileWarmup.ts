@@ -110,6 +110,8 @@ interface UseReplayTileWarmupParams {
   enabled: boolean;
   followBehindZoomLevel: number;
   followBehindPitch?: number | null;
+  cinematicZoomOffset?: number;
+  cinematicPitchOffset?: number;
   isMapLoaded: boolean;
   isPlaying: boolean;
   visibleMapRef: React.MutableRefObject<maplibregl.Map | null>;
@@ -454,8 +456,8 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
       const hasLegacyAuthoredTrack = Boolean(current.cinematicKeyframes?.some((frame) => frame.scope !== 'local'));
       const startupValues = [current.allCoordinates, current.routeCoordinates, current.elevationData, current.aerialTerrainPlan,
         hasLegacyAuthoredTrack, current.cameraMode, current.cameraStability, current.mapStyle,
-        current.followBehindZoomLevel, current.followBehindPitch, current.totalDurationMs,
-        current.terrainExaggeration, current.locationFeatures, current.zoomToPlace,
+        current.followBehindZoomLevel, current.followBehindPitch, current.cinematicZoomOffset, current.cinematicPitchOffset,
+        current.totalDurationMs, current.terrainExaggeration, current.locationFeatures, current.zoomToPlace,
         current.waybackItemURL, viewport?.clientWidth, viewport?.clientHeight];
       const previous = completedStartupRef.current;
       const preparing = Boolean(current.onStartupReadyChange)
@@ -513,7 +515,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
         const route = current.routeCoordinates ?? current.allCoordinates;
         const zooms = new Set<number>();
         for (let i = 0; i <= 12; i++) {
-          const pose = getReplayWarmupPose({ cameraMode: current.cameraMode, cinematicKeyframes: current.cinematicKeyframes, aerialTerrainPlan: current.aerialTerrainPlan, cameraStability: current.cameraStability, totalDurationMs: current.totalDurationMs, coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, followBehindPitch: current.followBehindPitch, progress: i / 12 });
+          const pose = getReplayWarmupPose({ cameraMode: current.cameraMode, cinematicKeyframes: current.cinematicKeyframes, aerialTerrainPlan: current.aerialTerrainPlan, cameraStability: current.cameraStability, totalDurationMs: current.totalDurationMs, coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, followBehindPitch: current.followBehindPitch, cinematicZoomOffset: current.cinematicZoomOffset, cinematicPitchOffset: current.cinematicPitchOffset, progress: i / 12 });
           if (pose) { const z = Math.max(0, Math.min(19, Math.floor(pose.zoom))); zooms.add(z); zooms.add(Math.max(0, z - 1)); }
         }
         // Phase 1: Always warm the low-zoom fallback imagery (z11, radius 2) and
@@ -608,6 +610,8 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
               elevationData: current.elevationData,
               followBehindZoomLevel: current.followBehindZoomLevel,
               followBehindPitch: current.followBehindPitch,
+              cinematicZoomOffset: current.cinematicZoomOffset,
+              cinematicPitchOffset: current.cinematicPitchOffset,
               progress,
             });
               return pose;
@@ -646,6 +650,8 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           elevationData: current.elevationData,
           followBehindZoomLevel: current.followBehindZoomLevel,
           followBehindPitch: current.followBehindPitch,
+          cinematicZoomOffset: current.cinematicZoomOffset,
+          cinematicPitchOffset: current.cinematicPitchOffset,
           progress: 1,
         });
         const bounds = new maplibregl.LngLatBounds();
@@ -678,7 +684,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           seen.add(feature.properties.id);
           const target = cameraForPlace(map, feature, point);
           const from = getReplayWarmupPose({ cameraMode: current.cameraMode, cinematicKeyframes: current.cinematicKeyframes, aerialTerrainPlan: current.aerialTerrainPlan, cameraStability: current.cameraStability, totalDurationMs: current.totalDurationMs,
-            coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, progress });
+            coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, followBehindPitch: current.followBehindPitch, cinematicZoomOffset: current.cinematicZoomOffset, cinematicPitchOffset: current.cinematicPitchOffset, progress });
           if (target && from) {
             const transition = sampleCameraTransition(from, target, 12);
             transition.forEach(pose => viewOffsets.set(pose, replayViewOffsetSeconds(progress, current.playbackProgress, current.totalDurationMs, current.playbackSpeed)));
@@ -739,7 +745,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
   }, [params.diagnostics, params.enabled, params.isMapLoaded, params.mapStyle, params.waybackItemURL, params.terrainExaggeration,
     params.allCoordinates, params.routeCoordinates, params.elevationData, params.aerialTerrainPlan,
     params.cameraMode, params.cameraStability, params.followBehindZoomLevel,
-    params.followBehindPitch, params.totalDurationMs, params.locationFeatures, params.zoomToPlace, scheduler]);
+    params.followBehindPitch, params.cinematicZoomOffset, params.cinematicPitchOffset, params.totalDurationMs, params.locationFeatures, params.zoomToPlace, scheduler]);
 
   useEffect(() => {
     if (animationPhase === 'preloading') triggerWarmupRef.current?.();

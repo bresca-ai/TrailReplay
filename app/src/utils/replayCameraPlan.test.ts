@@ -14,6 +14,7 @@ import {
   resolveReplayCameraMode,
   speedAdaptiveAerialDistanceMeters,
 } from './replayCameraPlan';
+import { getReplayWarmupPose } from './replayCameraWarmupPlan';
 import { createDefaultCameraSettings, createDefaultSettings } from '@/store/defaults';
 
 const coordinates = [[0, 0], [0.01, 0], [0.02, 0]];
@@ -53,6 +54,33 @@ describe('replay camera plan', () => {
     expect(playback!.zoom).toBeCloseTo(16.34, 1);
     expect(getPlaybackCameraPose({ ...input, progress: 0.05 })!.pitch).toBeCloseTo(64.5);
     expect(getPlaybackCameraPose({ ...input, progress: 0.10 })!.pitch).toBeCloseTo(75);
+  });
+  it('scales the aerial-follow opening pitch ramp in wall-clock time via durationSeconds', () => {
+    const input = { ...options, cameraMode: 'aerial-follow' as const, durationSeconds: 60 };
+    // 2.5s / 60s ~= 0.0417 progress, so progress 0.05 has already completed the opening ramp.
+    expect(getPlaybackCameraPose({ ...input, progress: 0.025 })!.pitch).toBeCloseTo(67.608, 2);
+    expect(getPlaybackCameraPose({ ...input, progress: 0.05 })!.pitch).toBeCloseTo(75);
+  });
+  it('keeps intro, playback frame 0, and warmup pose aligned when cinematic offsets are customized', () => {
+    const input = {
+      ...options,
+      cameraMode: 'aerial-follow' as const,
+      durationSeconds: 45,
+      cinematicZoomOffset: -0.6,
+      cinematicPitchOffset: 7,
+      progress: 0,
+    };
+    const intro = getIntroCameraPose(input)!;
+    const playback = getPlaybackCameraPose(input)!;
+    const warmup = getReplayWarmupPose({
+      ...input,
+      cameraStability: 0.5,
+      totalDurationMs: 45_000,
+    })!;
+    expect(intro.zoom).toBeCloseTo(playback.zoom, 6);
+    expect(warmup.zoom).toBeCloseTo(playback.zoom, 6);
+    expect(intro.pitch).toBeCloseTo(playback.pitch, 6);
+    expect(warmup.pitch).toBeCloseTo(playback.pitch, 6);
   });
 
   it('adapts default aerial zoom to marker ground speed and applies user zoom/tilt offsets', () => {

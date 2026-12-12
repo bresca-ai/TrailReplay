@@ -79,9 +79,9 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
     }
   }, []);
 
-  const clearProgressInterval = useCallback(() => {
+  const clearProgressLoop = useCallback(() => {
     if (progressIntervalRef.current !== null) {
-      window.clearInterval(progressIntervalRef.current);
+      window.cancelAnimationFrame(progressIntervalRef.current);
       progressIntervalRef.current = null;
     }
   }, []);
@@ -89,31 +89,36 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
   const requestClose = useCallback(() => {
     if (hasClosedRef.current) return;
     hasClosedRef.current = true;
-    clearProgressInterval();
+    clearProgressLoop();
     onClose?.();
-  }, [clearProgressInterval, onClose]);
+  }, [clearProgressLoop, onClose]);
 
   // Wall-clock path: drives the live preview when playback isn't a
-  // deterministic export. Ticks on an interval instead of currentTime.
+  // deterministic export. Uses requestAnimationFrame so the reveal, slow
+  // Ken Burns push-in, and exit stay synced to the display refresh rate
+  // instead of juddering on a 30 ms setInterval.
   useEffect(() => {
     if (playbackCurrentTime !== undefined) return;
 
     const startTime = Date.now();
-    progressIntervalRef.current = window.setInterval(() => {
-      const elapsed = Date.now() - startTime;
+    const step = () => {
+      const elapsed = Math.min(displayDuration, Math.max(0, Date.now() - startTime));
       setElapsedMs(elapsed);
       onElapsedChange?.(elapsed);
 
       if (elapsed >= displayDuration) {
         requestClose();
+        return;
       }
-    }, 30);
+      progressIntervalRef.current = window.requestAnimationFrame(step);
+    };
+    progressIntervalRef.current = window.requestAnimationFrame(step);
 
     return () => {
-      clearProgressInterval();
+      clearProgressLoop();
       onElapsedChange?.(null);
     };
-  }, [clearProgressInterval, displayDuration, playbackCurrentTime, requestClose, onElapsedChange]);
+  }, [clearProgressLoop, displayDuration, playbackCurrentTime, requestClose, onElapsedChange]);
 
   // Deterministic-export path: driven off the replay clock so the zoom
   // animation bakes into exported frames instead of jumping straight to
@@ -157,7 +162,12 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
           to nothing. */}
       <div
         className="tr-picture-popup relative w-full h-full overflow-hidden rounded-xl border-[3px] border-white/90 bg-black/40 origin-center"
-        style={{ opacity, transform: `translate(${motion.translateX}px, ${motion.translateY}px) scale(${motion.scale})` }}
+        style={{
+          opacity,
+          transform: `translate3d(${motion.translateX}px, ${motion.translateY}px, 0) scale3d(${motion.scale}, ${motion.scale}, 1)`,
+          willChange: 'transform, opacity',
+          backfaceVisibility: 'hidden',
+        }}
       >
         {picture.isPlaceholder ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--evergreen)]/10 text-[var(--evergreen-60)] text-sm">
@@ -190,7 +200,11 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
               src={imageSrc}
               alt={picture.title || t('media.trailPictureAlt')}
               className="absolute inset-0 h-full w-full object-cover"
-              style={{ transform: `scale(${motion.imageScale})` }}
+              style={{
+                transform: `translate3d(0, 0, 0) scale3d(${motion.imageScale}, ${motion.imageScale}, 1)`,
+                willChange: 'transform',
+                backfaceVisibility: 'hidden',
+              }}
               ref={(element) => {
                 // A cached image can finish loading before React attaches onLoad.
                 if (element?.complete && element.naturalWidth > 0 && element.naturalHeight > 0) {

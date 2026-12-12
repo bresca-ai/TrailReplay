@@ -28,6 +28,7 @@ import {
   TERRAIN_SAMPLE_INDEX_OFFSETS,
   smoothBearing,
   smoothAerialBearing,
+  smoothAerialScalar,
   smoothCoordinate,
   smoothPitch,
   smoothZoom,
@@ -766,23 +767,31 @@ export function useTrailPlaybackCamera({
       const currentZoom = cameraMode === 'aerial-follow' && smoothedZoomRef.current !== null
         ? smoothedZoomRef.current
         : cameraZoomSmoothingInput(mapRef.current.getZoom(), chapterBasePoseRef.current?.zoom ?? null, preserveUncomposedZoom);
-      const stabilizedZoomTarget = smoothedZoomTargetRef.current === null || deltaMs === null
-        ? targetPose.zoom
-        : isRepeatedFrame ? smoothedZoomTargetRef.current : smoothZoomTarget(
-            smoothedZoomTargetRef.current,
-            targetPose.zoom,
-            deltaMs,
-            cameraStability,
-          );
-      smoothedZoomTargetRef.current = stabilizedZoomTarget;
-      const newZoom = smoothZoom(
-        currentZoom,
-        stabilizedZoomTarget,
-        undefined,
-        undefined,
-        reactivity,
-        frameTimeMultiplier,
-      );
+      let newZoom: number;
+      if (cameraMode === 'aerial-follow') {
+        smoothedZoomTargetRef.current = targetPose.zoom;
+        newZoom = isRepeatedFrame
+          ? currentZoom
+          : smoothAerialScalar(currentZoom, targetPose.zoom, deltaMs ?? 0, 140);
+      } else {
+        const stabilizedZoomTarget = smoothedZoomTargetRef.current === null || deltaMs === null
+          ? targetPose.zoom
+          : isRepeatedFrame ? smoothedZoomTargetRef.current : smoothZoomTarget(
+              smoothedZoomTargetRef.current,
+              targetPose.zoom,
+              deltaMs,
+              cameraStability,
+            );
+        smoothedZoomTargetRef.current = stabilizedZoomTarget;
+        newZoom = smoothZoom(
+          currentZoom,
+          stabilizedZoomTarget,
+          undefined,
+          undefined,
+          reactivity,
+          frameTimeMultiplier,
+        );
+      }
       smoothedZoomRef.current = newZoom;
 
       const targetCappedPitch = cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
@@ -791,7 +800,9 @@ export function useTrailPlaybackCamera({
       const currentPitch = cameraMode === 'aerial-follow' && smoothedPitchRef.current !== null
         ? smoothedPitchRef.current
         : (chapterBasePoseRef.current?.pitch ?? mapRef.current.getPitch());
-      const newPitch = smoothPitch(currentPitch, targetCappedPitch, undefined, undefined, reactivity, frameTimeMultiplier);
+      const newPitch = cameraMode === 'aerial-follow'
+        ? (isRepeatedFrame ? currentPitch : smoothAerialScalar(currentPitch, targetCappedPitch, deltaMs ?? 0, 140))
+        : smoothPitch(currentPitch, targetCappedPitch, undefined, undefined, reactivity, frameTimeMultiplier);
       smoothedPitchRef.current = newPitch;
 
       // Chase the marker's exact position the same way live playback used to
@@ -1101,6 +1112,9 @@ export function useTrailPlaybackCamera({
           progress: 0,
           // Land the fly-in on the same widened framing playback starts with.
           maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, cinematicAnchorSmoothingHalfWindow(cameraStability, totalDurationMs / 1000)),
+          durationSeconds: totalDurationMs / 1000,
+          cinematicZoomOffset,
+          cinematicPitchOffset,
         });
 
     if (introPose && cameraMode === 'aerial-follow' && aerialTerrainPlan?.length) {
@@ -1198,6 +1212,8 @@ export function useTrailPlaybackCamera({
     exportFrame,
     followBehindZoomLevel,
     followBehindPitch,
+    cinematicZoomOffset,
+    cinematicPitchOffset,
     introEnabled,
     introStartZoom,
     introDurationSeconds,

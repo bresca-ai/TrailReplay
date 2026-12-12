@@ -52,7 +52,7 @@ export function speedAdaptiveAerialDistanceMeters(coordinates: number[][], durat
     return AERIAL_BASE_DISTANCE_M;
   }
   const speedMps = routeLengthMeters(coordinates) / durationSeconds;
-  return clamp(720 + speedMps * 0.32, 800, 1450);
+  return clamp(640 + speedMps * 0.34, 700, 1450);
 }
 
 function sampleElevationAtProgress(elevations: ElevationSamples, progress: number): number | null {

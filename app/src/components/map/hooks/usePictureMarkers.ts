@@ -39,6 +39,8 @@ export function usePictureMarkers({
 
     if (!showPictures) return;
 
+    const createdMarkers: maplibregl.Marker[] = [];
+
     pictures.forEach((picture) => {
       if (picture.id === draggedPictureId || picture.lat === undefined || picture.lon === undefined) return;
 
@@ -59,6 +61,7 @@ export function usePictureMarkers({
         cursor: pointer;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         opacity: ${picture.isPlaceholder ? '0.7' : '1'};
+        will-change: transform;
       `;
       if (picture.isPlaceholder) {
         element.innerHTML = '🖼️';
@@ -82,9 +85,19 @@ export function usePictureMarkers({
         setSelectedPictureId(picture.id);
       });
 
-      new maplibregl.Marker({ element, anchor: 'bottom' })
+      // subpixelPositioning avoids MapLibre's default integer pixel rounding,
+      // which makes picture pins shake by ±1px as the 3D terrain camera moves.
+      const marker = new maplibregl.Marker({ element, anchor: 'bottom', subpixelPositioning: true })
         .setLngLat([picture.lon, picture.lat])
         .addTo(mapRef.current!);
+      createdMarkers.push(marker);
     });
+
+    return () => {
+      createdMarkers.forEach((marker) => {
+        if (typeof marker.remove === 'function') marker.remove();
+        else marker.getElement?.().remove();
+      });
+    };
   }, [isMapLoaded, mapRef, pictures, setSelectedPictureId, showPictures, draggedPictureId]);
 }

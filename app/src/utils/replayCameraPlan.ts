@@ -301,9 +301,12 @@ function aerialFollowPose(options: CameraPlanOptions, center: [number, number]):
   const elevation = options.elevationData[elevationIndex]?.elevation ?? 0;
   const correction = calculateTerrainAwareAdjustments(elevation, options.elevationData, options.progress);
   // Start slightly elevated for the fly-in, then tilt closer to the horizon
-  // (54° → 75°, up to 80° on flats) so the camera skims low over the ground
-  // without needing excessive zoom-in.
-  const opening = clamp(options.progress / 0.10, 0, 1);
+  // (54° → 75°, up to 80° on flats) within the first ~2.5s so short and long
+  // videos alike settle cleanly into low ground-skimming flight.
+  const openingSpan = options.durationSeconds && Number.isFinite(options.durationSeconds) && options.durationSeconds > 0
+    ? clamp(2.5 / options.durationSeconds, 0.03, 0.10)
+    : 0.10;
+  const opening = clamp(options.progress / openingSpan, 0, 1);
   const easedOpening = opening * opening * (3 - 2 * opening);
   const flat = getFlatTerrainBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;
   const climb = getSignedClimbBlend(options.coordinates, options.elevationData, options.progress) * easedOpening;

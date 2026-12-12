@@ -5,12 +5,12 @@ import { effectiveTerrainExaggeration } from './terrainExaggeration';
 
 describe('route-wide aerial terrain plan', () => {
   it('anticipates a ridge and eases back without exceeding its safe pitch', () => {
-    const caps = Array.from({ length: 101 }, (_, i) => i >= 48 && i <= 52 ? 40 : 85);
+    const caps = Array.from({ length: 101 }, (_, i) => i >= 48 && i <= 52 ? 52 : 85);
     const smooth = smoothTerrainPitchCaps(caps, 60);
-    expect(smooth[44]).toBeLessThan(85);
-    expect(smooth[48]).toBeLessThanOrEqual(40);
-    expect(smooth[56]).toBeLessThan(85);
-    for (let i = 1; i < smooth.length; i++) expect(Math.abs(smooth[i] - smooth[i - 1])).toBeLessThanOrEqual(3.61);
+    expect(smooth[46]).toBeLessThan(85);
+    expect(smooth[48]).toBeLessThanOrEqual(52);
+    expect(smooth[54]).toBeLessThan(85);
+    for (let i = 1; i < smooth.length; i++) expect(Math.abs(smooth[i] - smooth[i - 1])).toBeLessThanOrEqual(7.21);
     const plan = [0, 0, 0] as number[] & { pitchCaps?: number[] };
     plan.pitchCaps = [70, 40, 70];
     expect(terrainPlanPitch(plan, 0.5, 75)).toBe(40);
@@ -23,9 +23,10 @@ describe('route-wide aerial terrain plan', () => {
     const elevation = ([lon, lat]: [number, number]) => Math.abs(lon) > 0.002 || lat < -0.002 || lat > 0.012 ? 1000 : 0;
     const plan = buildTerrainCameraPlan(path, elevation, 1, 0, geometry)!;
     const caps = (plan as number[] & { pitchCaps: number[] }).pitchCaps;
-    expect(caps).toHaveLength(101);
+    expect(caps).toHaveLength(151);
     expect(Math.min(...caps)).toBeLessThan(60);
-    for (let i = 1; i < caps.length; i++) expect(Math.abs(caps[i] - caps[i - 1])).toBeLessThanOrEqual(3.61);
+    expect(Math.min(...caps)).toBeGreaterThanOrEqual(48);
+    for (let i = 1; i < caps.length; i++) expect(Math.abs(caps[i] - caps[i - 1])).toBeLessThanOrEqual(4.81);
   });
   it('uses the same terrain scale as the renderer for recorded elevation and unusual settings', () => {
     expect(effectiveTerrainExaggeration({ show3DTerrain: true })).toBe(1);
@@ -87,7 +88,7 @@ describe('route-wide aerial terrain plan', () => {
     const plan = buildTerrainCameraPlan(curve, () => 0, 1);
     expect(plan).not.toBeNull();
     const frontViews = plan!.filter((bearing, i) =>
-      Math.abs(aerialBearingDifference(bearing, getAerialFollowBearing(curve, i / 100))) > 90);
+      Math.abs(aerialBearingDifference(bearing, getAerialFollowBearing(curve, i / (plan!.length - 1)))) > 90);
     expect(frontViews.length).toBeLessThan(10);
   });
   it('detects a narrow ridge between the old sparse sight-line samples', () => {
@@ -133,7 +134,7 @@ describe('route-wide aerial terrain plan', () => {
     });
     const plan = buildTerrainCameraPlan(curve, () => 0, 1)!;
     const camera = (i: number) => {
-      const radians = plan[i] * Math.PI / 180;
+      const radians = terrainPlanBearing(plan, i / (curve.length - 1)) * Math.PI / 180;
       return [curve[i][0] * 111320 - Math.sin(radians) * 1450, curve[i][1] * 111320 - Math.cos(radians) * 1450];
     };
     let stalled = 0;
@@ -221,9 +222,12 @@ describe('route-wide aerial terrain plan', () => {
   });
 
   it('does not globally lower flat-section pitch caps when a single ridge requires a local dip', () => {
-    const raw = Array.from({ length: 101 }, (_, i) => (i >= 46 && i <= 52 ? 40 : 85));
-    const smooth = smoothTerrainPitchCaps(raw, 60);
-    expect(smooth[48]).toBeLessThanOrEqual(40);
+    const raw = Array.from({ length: 101 }, (_, i) => (i >= 46 && i <= 52 ? 52 : 85));
+    const smooth = smoothTerrainPitchCaps(raw, 42);
+    expect(smooth[48]).toBeLessThanOrEqual(52);
+    // Recovers back to full cinematic pitch within ~3.5 s after the summit
+    // instead of lingering top-down for 10+ seconds.
+    expect(smooth[62]).toBeGreaterThan(80);
     // Distant flat sections stay at 85 rather than being dragged down globally.
     expect(smooth[10]).toBeGreaterThan(84);
     expect(smooth[90]).toBeGreaterThan(84);
@@ -284,5 +288,52 @@ describe('route-wide aerial terrain plan', () => {
     expect(plan).not.toBeNull();
     // Must look forward (within 75° of route heading 0°), never from the front (> 90°).
     expect(Math.abs(aerialBearingDifference(plan[0], 0))).toBeLessThan(75);
+  });
+
+  it('produces lower total bearing turn when cameraStability is 0 vs 1', () => {
+    const windingRoute = Array.from({ length: 101 }, (_, i) => {
+      const t = i / 100;
+      return [Math.sin(t * Math.PI * 3) * 0.008, t * 0.04];
+    });
+    const elevationData = windingRoute.map((_, i) => ({ progress: i / 100, elevation: 600 + Math.sin(i / 8) * 120 }));
+    const ridgeDem = ([lon, lat]: [number, number]) => 600 + Math.sin(lon * 250) * 180 + Math.cos(lat * 200) * 120;
+    const totalTurn = (stability: number) => {
+      const plan = buildTerrainCameraPlan(windingRoute, ridgeDem, 1, 0, {
+        elevationData,
+        viewportHeight: 720,
+        durationSeconds: 45,
+        cameraStability: stability,
+      })!;
+      expect(plan).not.toBeNull();
+      return plan.slice(1).reduce((sum, b, idx) => sum + Math.abs(aerialBearingDifference(b, plan[idx])), 0);
+    };
+    expect(totalTurn(0)).toBeLessThan(totalTurn(1));
+  });
+
+  it('does not fly backwards for sustained frames after an out-and-back 180° hairpin', () => {
+    // Head north 2.5 km, make a sharp 180° turnaround, then return south offset slightly east.
+    const out = Array.from({ length: 50 }, (_, i) => [0, i * 0.00045]);
+    const back = Array.from({ length: 51 }, (_, i) => [0.0008, (49 - i) * 0.00045]);
+    const hairpin = [...out, ...back];
+    const elevationData = hairpin.map((_, i) => ({ progress: i / 100, elevation: 500 }));
+    const plan = buildTerrainCameraPlan(hairpin, () => 500, 1, 0, {
+      elevationData,
+      viewportHeight: 720,
+      durationSeconds: 45,
+    })!;
+    expect(plan).not.toBeNull();
+    let maxConsecutiveBack = 0;
+    let consecutiveBack = 0;
+    for (let i = 0; i < plan.length; i++) {
+      const p = i / (plan.length - 1);
+      if (Math.abs(aerialBearingDifference(plan[i], getAerialFollowBearing(hairpin, p))) > 105) {
+        consecutiveBack++;
+        maxConsecutiveBack = Math.max(maxConsecutiveBack, consecutiveBack);
+      } else {
+        consecutiveBack = 0;
+      }
+    }
+    // At 151 samples over 45s (~0.3s/sample), <= 2.5s means <= 8 consecutive samples.
+    expect(maxConsecutiveBack).toBeLessThanOrEqual(8);
   });
 });

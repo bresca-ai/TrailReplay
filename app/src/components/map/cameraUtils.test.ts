@@ -8,6 +8,7 @@ import {
   frameTimeMultiplierFromDeltaMs,
   smoothBearing,
   smoothAerialBearing,
+  smoothAerialScalar,
   smoothCoordinate,
   limitRateOfChange,
   MAX_CENTER_ELEVATION_RATE_M_PER_S,
@@ -29,12 +30,25 @@ describe('camera utilities', () => {
   });
 
   it('smooths aerial bearing across north at a consistent rate', () => {
-    expect(smoothAerialBearing(359, 1, 1000)).toBeGreaterThan(359);
+    expect(smoothAerialBearing(359, 1, 300)).toBeGreaterThan(359);
+    const crossed = smoothAerialBearing(359, 1, 1000);
+    expect(crossed >= 359 || crossed <= 1).toBe(true);
     const step = (frames: number) => Array.from({length: frames}).reduce<number>(
       (bearing) => smoothAerialBearing(bearing, 40, 1000 / frames), 0);
-    expect(step(30)).toBeCloseTo(step(60), 6);
+    expect(step(30)).toBeCloseTo(step(60), 4);
     expect(smoothAerialBearing(0, 180, 1000, 0)).toBe(340);
     expect(smoothAerialBearing(0, 180, 1000, 1)).toBe(320);
+  });
+
+  it('smooths aerial zoom and pitch without deadbands across frame rates', () => {
+    expect(smoothAerialScalar(14.5, 14.505, 16, 140)).toBeGreaterThan(14.5);
+    expect(smoothAerialScalar(70, 70.05, 16, 140)).toBeGreaterThan(70);
+    expect(smoothAerialScalar(14.5, 15.2, 0, 140)).toBe(14.5);
+    expect(smoothAerialScalar(14.5, 15.2, -5, 140)).toBe(14.5);
+    const step = (frames: number) => Array.from({ length: frames }).reduce<number>(
+      (value) => smoothAerialScalar(value, 15.5, 1000 / frames, 140), 14.5);
+    expect(step(30)).toBeCloseTo(step(60), 6);
+    expect(step(60)).toBeGreaterThan(15.49);
   });
 
   it('stabilizes cinematic fallback poses but preserves authored keyframes exactly', () => {

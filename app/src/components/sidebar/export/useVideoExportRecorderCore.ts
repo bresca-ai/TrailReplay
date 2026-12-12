@@ -689,6 +689,8 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       elevationData,
       followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
       followBehindPitch: cameraSettings.followBehindPitch,
+      cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+      cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
       progress: 0,
     });
     if (!introPose) return;
@@ -716,6 +718,8 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         elevationData,
         followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
         followBehindPitch: cameraSettings.followBehindPitch,
+        cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+        cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
         progress,
       });
         return pose;
@@ -741,7 +745,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
 
     map.jumpTo(introStartPose);
     await waitForMapFrame();
-  }, [cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cameraStability, cameraSettings.introStartZoom, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
+  }, [cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset, cameraSettings.cameraStability, cameraSettings.introStartZoom, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
 
   const captureDeterministicPhase = useCallback(async (
     durationMs: number,
