@@ -28,6 +28,14 @@ export interface FileImportStatus {
   kind: 'routes' | 'recipe' | 'project';
   fileName: string;
   fileCount: number;
+  /**
+   * What a route import is doing right now. Parsing runs in a worker; the
+   * banner stays up through `preparingReplay`, until the 3D camera's terrain
+   * plan is ready, so a big route never leaves the page looking frozen.
+   */
+  stage?: 'parsing' | 'organizing' | 'preparingReplay';
+  /** Points read from the files, once parsing is done. */
+  pointCount?: number;
 }
 
 export interface AppState {

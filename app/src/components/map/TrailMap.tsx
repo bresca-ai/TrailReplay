@@ -219,6 +219,12 @@ export function TrailMap(_props: TrailMapProps) {
     };
   }, [cameraMode, cameraPathCoordinates, elevationData, isMapLoaded, terrainExaggeration, aerialHalfWindow, terrainViewportHeight, playback.totalDuration, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset, cameraSettings.cameraStability]);
   const matchingTerrainPlan = terrainPlanState?.coordinates === cameraPathCoordinates && terrainPlanState.elevations === elevationData && terrainPlanState.viewportHeight === terrainViewportHeight && terrainPlanState.exaggeration === terrainExaggeration && terrainPlanState.halfWindow === aerialHalfWindow && terrainPlanState.durationMs === playback.totalDuration && terrainPlanState.zoomOffset === cameraSettings.cinematicZoomOffset && terrainPlanState.pitchOffset === cameraSettings.cinematicPitchOffset && terrainPlanState.stability === cameraSettings.cameraStability ? terrainPlanState : null;
+  const importPreparingReplay = useAppStore((state) => state.fileImportStatus?.stage === 'preparingReplay');
+  const needsTerrainPlan = cameraMode === 'aerial-follow' && Boolean(terrainExaggeration) && cameraPathCoordinates.length >= 2;
+  useEffect(() => {
+    if (!importPreparingReplay || !isMapLoaded) return;
+    if (!needsTerrainPlan || matchingTerrainPlan) useAppStore.getState().setFileImportStatus(null);
+  }, [importPreparingReplay, isMapLoaded, matchingTerrainPlan, needsTerrainPlan]);
   const routeComparisonActive = comparisonMode === 'route' && comparisonTracks.some((track) => track.visible);
   const primaryComparisonTrack = tracks.find((track) => track.id === currentPosition?.trackId) ?? activeTrack ?? null;
   const comparisonActive = comparisonTracks.some((track) => track.visible && (!track.groupId || track.groupId === primaryComparisonTrack?.id));

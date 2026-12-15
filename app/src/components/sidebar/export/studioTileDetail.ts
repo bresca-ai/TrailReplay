@@ -80,9 +80,11 @@ export interface StudioTileZoomPlan {
 
 /**
  * Tiles one export frame may cover at the export's own canvas size. At 256 px
- * RGBA a tile is 256 KB of texture, so this is about 400 MB of imagery.
+ * RGBA a tile is 256 KB of texture, so this is about 150 MB of imagery: what
+ * an ordinary laptop GPU holds alongside terrain without losing the context
+ * (914 tiles lost it on an M-series Mac in a 45 s 5-island export).
  */
-export const STUDIO_TILE_BUDGET = 1600;
+export const STUDIO_TILE_BUDGET = 600;
 
 /** How far below the planned level a tile may be raised to it. */
 const MAX_RAISED_LEVELS = 3;

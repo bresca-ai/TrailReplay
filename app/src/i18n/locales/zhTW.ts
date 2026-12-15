@@ -45,7 +45,7 @@ export const zhTW = {
       unsupportedVersionUnknown: '無法辨識這份專案的格式版本。', missingAsset: '這份專案缺少路線檔案。', tooLarge: '專案檔案過大，無法開啟。',
     },
   },
-  fileImport: { openingProject: '正在開啟重播專案…', applyingRecipe: '正在建立重播…', loadingRoutes: '正在載入路線…', fileCount: '{count} 個檔案', keepOpen: '大型檔案可能需要一些時間，請保持此分頁開啟。' },
+  fileImport: { openingProject: '正在開啟重播專案…', applyingRecipe: '正在建立重播…', loadingRoutes: '正在載入路線…', parsingRoutes: '正在背景讀取路線…', organizingRoutes: '正在整理路線…', preparingReplay: '正在準備地形上的 3D 鏡頭…', pointCount: '{count} 個點', fileCount: '{count} 個檔案', keepOpen: '大型檔案可能需要一些時間，請保持此分頁開啟。' },
   tracks: {
     compareByTime: '依時間比較', compareByRoute: '依路線比較', compareTimeHint: '軌跡依記錄時間移動。', compareRouteHint: '比較路線形狀；分岔至匯合的路段若任一處相距超過 {threshold} 公尺，整段會標成紅色。',
     leaderboard: '即時排名', leaderboardShow: '顯示排名', leaderboardMove: '拖曳排名以移動，拖曳角落以調整大小。使用上方選擇的字體。', leaderboardResize: '調整排名大小', leaderboardSize: '排名大小', leaderboardBackground: '排名背景', leaderboardReset: '重設位置與大小', routeShared: '相同路線', routeSplit: '不同路線', leader: '領先者',

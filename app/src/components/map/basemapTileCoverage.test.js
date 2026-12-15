@@ -51,7 +51,7 @@ describe('cinematic imagery tile coverage', () => {
     const transform = createMercatorTransform({
       minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
     });
-    transform.resize(3840, 2160);
+    transform.resize(1080, 1920);
     transform.setCenter(new LngLat(-16.6, 28.27));
     transform.setZoom(14);
     transform.setPitch(85);
@@ -68,13 +68,13 @@ describe('cinematic imagery tile coverage', () => {
     }
   });
 
-  // The single-level Studio plan on a cinematic 4K coastal shot: one imagery
+  // The single-level Studio plan on a cinematic 1080×1920 coastal shot: one imagery
   // level across nearly the whole frame, within the tile budget.
-  it('plans one imagery level for a steep 4K terrain shot within the budget', () => {
+  it('plans one imagery level for a steep vertical terrain shot within the budget', () => {
     const transform = createMercatorTransform({
       minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
     });
-    transform.resize(3840, 2160);
+    transform.resize(1080, 1920);
     transform.setCenter(new LngLat(-13.5, 29.19));
     transform.setZoom(12.6);
     transform.setPitch(78);

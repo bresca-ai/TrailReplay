@@ -12,10 +12,19 @@ export function FileImportBanner() {
     ? t('fileImport.openingProject')
     : status.kind === 'recipe'
       ? t('fileImport.applyingRecipe')
-      : t('fileImport.loadingRoutes');
-  const detail = status.fileCount > 1
+      : status.stage === 'organizing'
+        ? t('fileImport.organizingRoutes')
+        : status.stage === 'preparingReplay'
+          ? t('fileImport.preparingReplay')
+          : status.stage === 'parsing'
+            ? t('fileImport.parsingRoutes')
+            : t('fileImport.loadingRoutes');
+  const files = status.fileCount > 1
     ? t('fileImport.fileCount', { count: status.fileCount })
     : status.fileName;
+  const detail = status.pointCount
+    ? `${files} · ${t('fileImport.pointCount', { count: status.pointCount.toLocaleString() })}`
+    : files;
 
   return (
     <div

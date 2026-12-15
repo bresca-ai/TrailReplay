@@ -3,14 +3,8 @@ import { CUSTOM_ANIMATION_PREFIX, CUSTOM_MODEL_PREFIX, customAnimationKey, getCu
 import { createElement } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
 
-export const SVG_ACTIVITY_ICON_VALUES = {
-  walking: 'svg-walking',
-  running: 'svg-running',
-  biking: 'svg-biking',
-  swimming: 'svg-swimming',
-} as const;
-
-export const DEFAULT_ACTIVITY_ICON = SVG_ACTIVITY_ICON_VALUES.walking;
+import { SVG_ACTIVITY_ICON_VALUES } from './activityIconValues';
+export { SVG_ACTIVITY_ICON_VALUES, DEFAULT_ACTIVITY_ICON } from './activityIconValues';
 
 type ActivityIconOption = {
   value: string;

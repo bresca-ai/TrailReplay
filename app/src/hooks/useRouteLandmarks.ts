@@ -4,7 +4,7 @@ import { useComputedJourney } from '@/hooks/useComputedJourney';
 import { useAllRouteLandmarks } from '@/hooks/useAllRouteLandmarks';
 import type { GPXTrack } from '@/types';
 import type { NearbyPlacesCoverage, RouteLandmark } from '@/types/landmarks';
-import { projectCoordinateToTrack } from '@/utils/routeProjection';
+import { projectCoordinateToTrackWithin } from '@/utils/routeProjection';
 import {
   buildLandmarkLookupBatches,
   landmarkTrackSignature,
@@ -68,9 +68,9 @@ function projectCachedPlaces(
       (segment) => segment.type === 'track' && segment.trackId === track.id,
     ) ?? [];
     const matches = cached.places
-      .map((place) => ({ place, match: projectCoordinateToTrack(track, place.lat, place.lon, 0) }))
+      .map((place) => ({ place, match: projectCoordinateToTrackWithin(track, place.lat, place.lon, 1_500) }))
       .filter((candidate): candidate is typeof candidate & { match: NonNullable<typeof candidate.match> } => (
-        Boolean(candidate.match && candidate.match.distanceMeters <= 1_500)
+        candidate.match !== null
       ));
     const selectedMatches = selectRouteWidePlaces(matches.map(({ place, match }) => ({
       distanceMeters: match.distanceMeters,
