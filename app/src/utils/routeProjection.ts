@@ -1,6 +1,7 @@
 import type { GPXTrack, RouteTimingMode } from '@/types';
 import type { ComputedJourney, SegmentTiming } from '@/utils/journeyUtils';
 import { calculateDistance, progressForRouteDistance } from '@/utils/journeyUtils';
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 
 export interface RouteMatch {
   progress: number;
@@ -322,7 +323,7 @@ function trackSegmentIndex(track: GPXTrack): TrackSegmentIndex {
   const cached = segmentIndexes.get(track.points);
   if (cached) return cached;
   const latitudes = track.points.map((point) => point.lat);
-  const midLatitude = (Math.min(...latitudes) + Math.max(...latitudes)) / 2;
+  const midLatitude = (arrayMin(latitudes) + arrayMax(latitudes)) / 2;
   const cellLonDegrees = INDEX_CELL_DEGREES / Math.max(0.05, Math.cos((midLatitude * Math.PI) / 180));
   const cells = new Map<string, number[]>();
   for (let index = 0; index < track.points.length - 1; index += 1) {

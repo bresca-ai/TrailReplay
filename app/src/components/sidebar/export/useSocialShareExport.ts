@@ -23,6 +23,7 @@ import { captureSocialMap } from './captureSocialMap';
 import { getSocialShareLogoBox, loadSocialShareLogo } from './socialShareBrand';
 import { loadPosterAssets } from './socialShareMedia';
 import { getSplitMapBox } from './socialShareSplit';
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 
 const BRAND_ORANGE = '#C1652F';
 
@@ -454,7 +455,7 @@ export function useSocialShareExport(enabled = true, editorActive = enabled, cle
       }
     }
     map.fitBounds(
-      [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+      [[arrayMin(lons), arrayMin(lats)], [arrayMax(lons), arrayMax(lats)]],
       { padding, maxZoom: 15, duration: 0 },
     );
   }, [settings.aspectRatio, settings.splitMapFrame, settings.template, tracks]);
