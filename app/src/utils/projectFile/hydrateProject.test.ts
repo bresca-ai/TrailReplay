@@ -85,6 +85,11 @@ describe('hydrateProject', () => {
     parsed.project!.settings!.mapStyle = 'unavailable-provider' as never;
     hydrateProject({ ...parsed, project: parsed.project! }, target.getState());
     expect(target.getState().settings.mapStyle).toBe(createDefaultSettings().mapStyle);
+    // Winter imagery is hidden from the pickers, so saved winter replays open
+    // on the default basemap instead of a style users cannot select.
+    parsed.project!.settings!.mapStyle = 'sentinel-winter';
+    hydrateProject({ ...parsed, project: parsed.project! }, target.getState());
+    expect(target.getState().settings.mapStyle).toBe(createDefaultSettings().mapStyle);
   });
 
   it('preserves 3D building and imagery settings when a replay is saved and reopened', async () => {

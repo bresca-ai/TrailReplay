@@ -218,7 +218,7 @@ const germanCopy: Record<string, string> = {
   'Bring any GPX, KML, or FIT file': 'Beliebige GPX-, KML- oder FIT-Datei laden',
   'Import single activities, combine multi-day journeys, or compare two routes side by side — all parsed locally in your browser.': 'Importieren Sie einzelne Aktivitäten, verbinden Sie mehrtägige Touren oder vergleichen Sie zwei Strecken nebeneinander — alles lokal im Browser verarbeitet.',
   'Pick terrain and map style': 'Gelände und Kartenstil wählen',
-  'Switch between satellite, topographic, winter Sentinel imagery, street maps, 3D terrain relief, and slope or ski overlays.': 'Wechseln Sie zwischen Satellit, Topografie, Winter-Sentinel-Bildern, Straßenkarten, 3D-Gelände sowie Hangneigungs- und Ski-Overlays.',
+  'Switch between satellite, topographic, street maps, 3D terrain relief, and slope or ski overlays.': 'Wechseln Sie zwischen Satellit, Topografie, Straßenkarten, 3D-Gelände sowie Hangneigungs- und Ski-Overlays.',
   'Direct the camera and story': 'Kamera und Geschichte steuern',
   'Use automatic follow modes or set cinematic camera keyframes, then add photos, silent clips, aid-station notes, and live stats.': 'Nutzen Sie automatische Folgemodi oder setzen Sie filmische Kamera-Keyframes und ergänzen Sie Fotos, stumme Clips, Verpflegungs-Hinweise und Live-Statistiken.',
   'Export in any format': 'In jedem Format exportieren',
