@@ -1,5 +1,6 @@
 import { AJAXError } from 'maplibre-gl';
 import { flattenTerrariumSeaFloor, isTerrariumTileUrl } from '@/components/map/seaLevelTerrain';
+import { hideEsriNoImageryTile, isEsriImageryTileUrl } from '@/components/map/esriNoImageryTile';
 // Retain route-adjacent responses independently of the browser HTTP cache.
 // MapLibre's much smaller decoded-tile cache can then be rebuilt without
 // downloading those responses again on every replay.
@@ -109,7 +110,9 @@ export function retainedTileRequest(url: string, resourceType?: string): { url: 
 
 /** Elevation tiles are handed to the map with their sea floor flattened; the cache keeps the original. */
 async function tileDataForMap(url: string, blob: Blob): Promise<ArrayBuffer> {
-  return (isTerrariumTileUrl(url) ? await flattenTerrariumSeaFloor(blob) : blob).arrayBuffer();
+  if (isTerrariumTileUrl(url)) return (await flattenTerrariumSeaFloor(blob)).arrayBuffer();
+  if (isEsriImageryTileUrl(url)) return (await hideEsriNoImageryTile(blob)).arrayBuffer();
+  return blob.arrayBuffer();
 }
 
 /** Return an independent buffer: MapLibre may transfer ownership to a worker. */
