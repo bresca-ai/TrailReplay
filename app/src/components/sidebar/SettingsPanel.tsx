@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { STUDIO_TILE_DETAILS } from '@/components/sidebar/export/studioTileDetail';
 import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
+import { WINTER_BASEMAP_ENABLED } from '@/components/map/mapStyle';
 import type { MapStyle, MapFilter, CameraMode, MapOverlays, CameraSettings } from '@/types';
 import { useI18n } from '@/i18n/useI18n';
 import {
@@ -33,7 +34,7 @@ const MAP_STYLES: { id: MapStyle; nameKey: string }[] = [
   { id: 'street', nameKey: 'settings.mapStyles.street' },
   { id: 'esri-clarity', nameKey: 'settings.mapStyles.esri' },
   { id: 'wayback', nameKey: 'settings.mapStyles.wayback' },
-  { id: 'sentinel-winter', nameKey: 'settings.mapStyles.winter' },
+  ...(WINTER_BASEMAP_ENABLED ? [{ id: 'sentinel-winter' as MapStyle, nameKey: 'settings.mapStyles.winter' }] : []),
   ...(import.meta.env.VITE_MAPBOX_TOKEN
     ? [{ id: 'mapbox-streets' as MapStyle, nameKey: 'settings.mapStyles.mapboxStreets' }]
     : []),

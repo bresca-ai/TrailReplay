@@ -17,6 +17,7 @@ import { compressCoverPhoto } from './socialShareMedia';
 import { createAddedPhotoSlot, createPhotoSlot, PRESET_ORDER, presetSettings } from './socialSharePresets';
 import { getPosterSize } from './socialShareRenderer';
 import { getSplitMapFrame } from './socialShareSplit';
+import { WINTER_BASEMAP_ENABLED } from '@/components/map/mapStyle';
 import type { MapStyle, SocialShareTemplate, SocialShareAspectRatio, SocialShareStat, SocialShareStatMetric, SocialSharePhotoSlot } from '@/types';
 
 const RATIOS: { value: SocialShareAspectRatio; label: string }[] = [
@@ -623,7 +624,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
               { id: 'topo', label: 'settings.mapStyles.topo' },
               { id: 'street', label: 'settings.mapStyles.street' },
               { id: 'sentinel-winter', label: 'settings.mapStyles.winter' },
-            ] as const satisfies Array<{ id: MapStyle; label: string }>).map((option) => <button key={option.id} type="button"
+            ] as const satisfies Array<{ id: MapStyle; label: string }>).filter((option) => WINTER_BASEMAP_ENABLED || option.id !== 'sentinel-winter').map((option) => <button key={option.id} type="button"
               onClick={() => setMapStyle(option.id)} aria-pressed={(mapStyle === option.id || (mapStyle === 'outdoor' && option.id === 'topo'))}
               className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${(mapStyle === option.id || (mapStyle === 'outdoor' && option.id === 'topo')) ? 'bg-[var(--trail-orange)] text-white' : 'bg-white text-[var(--evergreen)] hover:bg-black/10'}`}>
               {t(option.label)}
