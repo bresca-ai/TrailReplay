@@ -79,6 +79,10 @@ export const fr = {
     openingProject: 'Ouverture du replay…',
     applyingRecipe: 'Création du replay…',
     loadingRoutes: 'Chargement des itinéraires…',
+    parsingRoutes: 'Lecture de l’itinéraire en arrière-plan…',
+    organizingRoutes: 'Organisation de l’itinéraire…',
+    preparingReplay: 'Préparation de la caméra 3D sur le relief…',
+    pointCount: '{count} points',
     fileCount: '{count} fichiers',
     keepOpen: 'Les fichiers volumineux peuvent prendre un moment. Gardez cet onglet ouvert.',
   },
@@ -166,6 +170,16 @@ export const fr = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Filtre de la carte',
     mapFilterHint: "S'applique uniquement à l'imagerie de la carte : le tracé garde sa couleur.",
+    studioDetailTitle: "Détail de l'export Studio",
+    studioDetailHint: "Ne concerne que les vidéos exportées en qualité Studio. Plus de détail télécharge davantage d'imagerie pour garder le relief lointain net, ce qui ralentit l'export et demande plus de mémoire graphique. Enregistré sur cet appareil uniquement.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "Élevé",
+    },
+    studioDetailLevelHints: {
+      standard: "Recommandé. Un seul niveau d'imagerie sur tout le cadre pendant toute la vidéo, pour que la carte ne montre jamais de carrés de niveaux de zoom différents.",
+      high: "Le même niveau unique, un cran plus net. Certaines images (la haute mer surtout) changent de source à ce cran, et il télécharge environ 4 fois plus : vérifiez le résultat.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Atténué',
@@ -465,6 +479,8 @@ export const fr = {
     errorSend: 'Impossible d\'envoyer votre avis. Veuillez réessayer.',
   },
   stats: {
+    dayShort: 'j',
+    weekShort: 'sem',
     distance: 'Distance',
     duration: 'Durée',
     movingDuration: 'En mouvement',

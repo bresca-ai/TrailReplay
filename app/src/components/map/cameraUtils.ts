@@ -548,6 +548,25 @@ function meanAbsoluteGradient(
   return sampleCount > 0 ? gradientSum / sampleCount : null;
 }
 
+const lowestElevations = new WeakMap<object, number | null>();
+
+/**
+ * The route's lowest finite elevation, computed once per elevation array.
+ * The camera plan asks for terrain adjustments hundreds of times per route;
+ * recomputing this (and spreading 30 000 values into Math.min, which also
+ * overflows the call stack on very large files) froze slow machines.
+ */
+function lowestFiniteElevation(elevationData: Array<{ elevation: number }>): number | null {
+  const cached = lowestElevations.get(elevationData);
+  if (cached !== undefined) return cached;
+  let lowest: number | null = null;
+  for (const sample of elevationData) {
+    if (Number.isFinite(sample.elevation) && (lowest === null || sample.elevation < lowest)) lowest = sample.elevation;
+  }
+  lowestElevations.set(elevationData, lowest);
+  return lowest;
+}
+
 export function calculateTerrainAwareAdjustments(
   elevation: number,
   elevationData: Array<{ elevation: number; distance?: number; progress?: number }>,
@@ -558,12 +577,7 @@ export function calculateTerrainAwareAdjustments(
   // starts at sea level and climbs 1,500 m needs more room, while a flat route
   // entirely at 1,500 m does not. This also keeps the selected close framing at
   // the start of an alpine route and expands it progressively on the climb.
-  const finiteElevations = elevationData
-    .map((sample) => sample.elevation)
-    .filter(Number.isFinite);
-  const routeBaseElevation = finiteElevations.length > 0
-    ? Math.min(...finiteElevations)
-    : elevation;
+  const routeBaseElevation = lowestFiniteElevation(elevationData) ?? elevation;
   const relativeElevation = Math.max(0, elevation - routeBaseElevation);
   const elevationRisk = Math.min(
     relativeElevation / TERRAIN_CAMERA_SETTINGS.ELEVATION_RISK_METERS,

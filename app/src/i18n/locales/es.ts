@@ -79,6 +79,10 @@ export const es = {
     openingProject: 'Abriendo la reproducción…',
     applyingRecipe: 'Creando la reproducción…',
     loadingRoutes: 'Cargando rutas…',
+    parsingRoutes: 'Leyendo la ruta en segundo plano…',
+    organizingRoutes: 'Organizando la ruta…',
+    preparingReplay: 'Preparando la cámara 3D sobre el terreno…',
+    pointCount: '{count} puntos',
     fileCount: '{count} archivos',
     keepOpen: 'Los archivos grandes pueden tardar un poco. Mantén esta pestaña abierta.',
   },
@@ -166,6 +170,16 @@ export const es = {
     heartRateZone: 'Zona {index}',
     mapFilterTitle: 'Filtro del mapa',
     mapFilterHint: 'Se aplica solo a la imagen del mapa, la ruta mantiene su color.',
+    studioDetailTitle: "Detalle de exportación Studio",
+    studioDetailHint: "Solo afecta a los vídeos exportados con calidad Studio. Más detalle descarga más imágenes del mapa para que el terreno lejano se vea nítido, lo que hace la exportación más lenta y requiere más memoria gráfica. Se guarda solo en este dispositivo.",
+    studioDetailLevels: {
+      standard: "Estándar",
+      high: "Alto",
+    },
+    studioDetailLevelHints: {
+      standard: "Recomendado. Un solo nivel de imagen en todo el encuadre durante todo el vídeo, para que el mapa nunca muestre cuadros de distintos niveles de zoom.",
+      high: "El mismo nivel único, un paso más nítido. Algunas imágenes (sobre todo el mar abierto) cambian de fuente en ese paso y descarga unas 4 veces más, así que revisa el resultado.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Apagado',
@@ -465,6 +479,8 @@ export const es = {
     errorSend: 'No se pudo enviar el feedback. Inténtalo de nuevo.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'sem',
     distance: 'Distancia',
     duration: 'Duración',
     movingDuration: 'En movimiento',

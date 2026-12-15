@@ -126,11 +126,13 @@ export function useGPX() {
       return applyRecipeFiles(recipeFiles[0], fileArray, routeInputMethod);
     }
 
-    setFileImportStatus({
-      kind: 'routes',
+    const importStatus = {
+      kind: 'routes' as const,
       fileName: fileArray[0].name,
       fileCount: fileArray.length,
-    });
+    };
+    setFileImportStatus({ ...importStatus, stage: 'parsing' });
+    let preparingReplay = false;
     setParseError(null);
     trackEvent('route_import_started', {
       route_file_count: fileArray.length,
@@ -143,7 +145,11 @@ export function useGPX() {
       if (tracks.length === 0) {
         throw new Error(t('errors.noValidGpx'));
       }
-      
+      const pointCount = tracks.reduce((total, track) => total + track.points.length, 0);
+      setFileImportStatus({ ...importStatus, stage: 'organizing', pointCount });
+      // Let the banner paint the new stage before grouping runs.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
       // Files recorded during the same window belong in one replay. Whatever
       // time cannot speak for gets a second pass on route shape, so people
       // who ran the same trail still land together — that only puts them in
@@ -210,6 +216,14 @@ export function useGPX() {
       });
 
       addImportedTracks(primaryTracks, comparisonTracks);
+      // The map clears this once its camera plan for the new route is ready
+      // (see TrailMap). The timer only guards against a map that never does.
+      const preparingStatus = { ...importStatus, stage: 'preparingReplay' as const, pointCount };
+      setFileImportStatus(preparingStatus);
+      preparingReplay = true;
+      setTimeout(() => {
+        if (useAppStore.getState().fileImportStatus?.stage === 'preparingReplay') setFileImportStatus(null);
+      }, 30_000);
       if (tracks.some((track) => track.waypoints?.length)) {
         useWaypointImportQueue.getState().enqueue({
           tracks,
@@ -260,7 +274,7 @@ export function useGPX() {
       setError(message);
       throw error;
     } finally {
-      setFileImportStatus(null);
+      if (!preparingReplay) setFileImportStatus(null);
     }
   }, [addImportedTracks, applyRecipeFiles, openProjectFile, setError, setFileImportStatus, t]);
 

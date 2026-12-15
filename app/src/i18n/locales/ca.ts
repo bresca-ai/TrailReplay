@@ -79,6 +79,10 @@ export const ca = {
     openingProject: 'Obrint la reproducció…',
     applyingRecipe: 'Creant la reproducció…',
     loadingRoutes: 'Carregant rutes…',
+    parsingRoutes: 'Llegint la ruta en segon pla…',
+    organizingRoutes: 'Organitzant la ruta…',
+    preparingReplay: 'Preparant la càmera 3D sobre el terreny…',
+    pointCount: '{count} punts',
     fileCount: '{count} fitxers',
     keepOpen: 'Els fitxers grans poden trigar una mica. Mantén aquesta pestanya oberta.',
   },
@@ -166,6 +170,16 @@ export const ca = {
     heartRateZone: 'Zona {index}',
     mapFilterTitle: 'Filtre del mapa',
     mapFilterHint: "S'aplica només a la imatge del mapa; la ruta manté el seu color.",
+    studioDetailTitle: "Detall d'exportació Studio",
+    studioDetailHint: "Només afecta els vídeos exportats amb qualitat Studio. Més detall descarrega més imatges del mapa perquè el terreny llunyà es vegi nítid, cosa que alenteix l'exportació i requereix més memòria gràfica. Es desa només en aquest dispositiu.",
+    studioDetailLevels: {
+      standard: "Estàndard",
+      high: "Alt",
+    },
+    studioDetailLevelHints: {
+      standard: "Recomanat. Un sol nivell d'imatge a tot l'enquadrament durant tot el vídeo, perquè el mapa no mostri mai quadres de nivells de zoom diferents.",
+      high: "El mateix nivell únic, un pas més nítid. Algunes imatges (sobretot el mar obert) canvien de font en aquest pas i descarrega unes 4 vegades més, així que revisa el resultat.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Apagat',
@@ -465,6 +479,8 @@ export const ca = {
     errorSend: 'No s’ha pogut enviar el feedback. Torna-ho a provar.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'set',
     distance: 'Distància',
     duration: 'Durada',
     movingDuration: 'En moviment',

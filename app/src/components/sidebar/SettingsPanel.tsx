@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
+import { STUDIO_TILE_DETAILS } from '@/components/sidebar/export/studioTileDetail';
+import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
 import { WINTER_BASEMAP_ENABLED } from '@/components/map/mapStyle';
 import type { MapStyle, MapFilter, CameraMode, MapOverlays, CameraSettings } from '@/types';
 import { useI18n } from '@/i18n/useI18n';
@@ -114,6 +116,7 @@ const getWaybackItems = async (): Promise<WaybackItem[]> => {
 
 export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | 'camera' }) {
   const { t } = useI18n();
+  const [studioTileDetail, setStudioTileDetail] = useStudioTileDetail();
   const landmarkEditorRequested = useAppStore((state) => state.landmarkEditorRequested);
   const clearLandmarkEditorRequest = useAppStore((state) => state.clearLandmarkEditorRequest);
   const landmarkSectionRef = useRef<HTMLDetailsElement>(null);
@@ -603,6 +606,34 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
           ))}
         </div>
       </div>
+
+      {/* Studio export detail — collapsed and last: a per-device power-user setting */}
+      <details className="rounded-lg border border-[var(--evergreen)]/20">
+        <summary className="cursor-pointer px-3 py-3 text-sm font-bold text-[var(--evergreen)]">
+          {t('settings.studioDetailTitle')}
+          <span className="font-normal text-[var(--evergreen-60)]"> · {t(`settings.studioDetailLevels.${studioTileDetail}`)}</span>
+        </summary>
+        <div className="px-3 pb-3">
+          <p className="text-xs text-[var(--evergreen-60)] mb-2">{t('settings.studioDetailHint')}</p>
+          <div role="radiogroup" aria-label={t('settings.studioDetailTitle')} className="space-y-2">
+            {STUDIO_TILE_DETAILS.map((detail) => (
+              <button
+                key={detail}
+                type="button"
+                role="radio"
+                aria-checked={studioTileDetail === detail}
+                onClick={() => setStudioTileDetail(detail)}
+                className={`w-full rounded-lg border-2 p-2 text-left transition-colors ${studioTileDetail === detail
+                  ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]'
+                  : 'border-[var(--evergreen)]/20 hover:border-[var(--trail-orange)]/50'}`}
+              >
+                <span className="block text-sm font-medium text-[var(--evergreen)]">{t(`settings.studioDetailLevels.${detail}`)}</span>
+                <span className="block text-xs text-[var(--evergreen-60)]">{t(`settings.studioDetailLevelHints.${detail}`)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </details>
       </>}
     </div>
   );

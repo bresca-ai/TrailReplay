@@ -56,11 +56,17 @@ import { assertMapContextAvailable } from './mapContextReadiness';
 import { getOverlayRefreshIntervalMs } from './exportOverlay';
 import { isExportProfilingEnabled, markExportProfileStage } from './exportProfiler';
 import { isWebCodecsMp4Supported, type Mp4CanvasEncoder } from './mp4CanvasEncoder';
+import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
+import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
+import { planStudioTileZoom, type StudioTileZoomPlan, type TileZoomCalculator } from './studioTileDetail';
+import type { CoveringTilesOptions } from 'maplibre-gl';
 import type { StudioDeliveryJob, StudioDeliveryRequest } from './studioDelivery';
 import { useExportOverlayCapture } from './useExportOverlayCapture';
 
 const EXPORT_TILE_PRELOAD_TIMEOUT_MS = 6000;
+/** Route poses sampled to plan a Studio export's imagery level. */
+const STUDIO_TILE_PLAN_SAMPLES = 48;
 const EXPORT_TILE_POSE_TIMEOUT_MS = 350;
 const EXPORT_OPENING_WINDOW_MS = 20000;
 const EXPORT_OPENING_SAMPLE_COUNT = 8;
@@ -198,10 +204,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     visibleStats.forEach((id) => {
       switch (id) {
         case 'duration':
-          values[id] = formatStatsDuration(currentStats.duration);
+          values[id] = formatStatsDuration(currentStats.duration, { day: t('stats.dayShort'), week: t('stats.weekShort') });
           break;
         case 'movingDuration':
-          values[id] = formatStatsDuration(currentStats.movingDuration);
+          values[id] = formatStatsDuration(currentStats.movingDuration, { day: t('stats.dayShort'), week: t('stats.weekShort') });
           break;
         case 'distance':
           values[id] = formatDistance(currentStats.distance, state.settings.unitSystem);
@@ -320,6 +326,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
   }));
   const studioStatsRef = useRef({ frames: 0, timedOutFrames: 0, waitedMs: 0 });
   const studioMapPresentationRestoreRef = useRef<(() => void) | null>(null);
+  const studioTileZoomPlanRef = useRef<StudioTileZoomPlan | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const hiddenSinceRef = useRef<number | null>(null);
   const hiddenMsRef = useRef(0);
@@ -627,14 +634,37 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
    * still be captured mid-fade — which reads as exactly the softness studio
    * mode exists to remove. Disable the transition while recording.
    */
-  const applyStudioMapSettings = useCallback(() => {
+  const applyStudioMapSettings = useCallback((tileZoomPoses?: { poses: ReplayCameraPose[]; routeZooms: number[] }) => {
     const map = mapGlobalRef.current;
     if (!map) return;
 
     studioMapPresentationRestoreRef.current?.();
     const state = useAppStore.getState();
+    const tileDetail = currentStudioTileDetail();
     studioMapPresentationRestoreRef.current = applyStudioMapPresentation(map, {
       highDetail: state.videoExportSettings.qualityMode === 'studio',
+      tileDetail,
+      // Count, without downloading anything, the tiles every planned pose
+      // would cover at the export canvas size, and choose one level for all.
+      planTileZoom: tileZoomPoses && tileZoomPoses.poses.length > 0 ? (budgeted: TileZoomCalculator) => {
+        const sourceId = BASEMAP_PRESENTATIONS[state.settings.mapStyle]?.sourceId;
+        const source = sourceId ? map.getSource(sourceId) as { tileSize?: number; maxzoom?: number } | undefined : undefined;
+        const tileSize = source?.tileSize ?? 256;
+        const terrain = (map as unknown as { terrain?: unknown }).terrain;
+        const maxTilesFor = (calculateTileZoom: TileZoomCalculator) => tileZoomPoses.poses.reduce((most, pose) => {
+          map.jumpTo(pose);
+          const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
+          return Math.max(most, map.coveringTiles(options).length);
+        }, 0);
+        return planStudioTileZoom({
+          base: budgeted,
+          routeZooms: tileZoomPoses.routeZooms,
+          maxTilesFor,
+          detail: tileDetail,
+          tileSizeZoomOffset: Math.log2(512 / tileSize),
+        });
+      } : undefined,
+      onTileZoomPlan: (plan) => { studioTileZoomPlanRef.current = plan; },
       disableRasterFade: state.videoExportSettings.qualityMode === 'studio' || state.settings.show3DBuildings,
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,
@@ -725,6 +755,32 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         return pose;
       }),
     ].filter((pose): pose is ReplayCameraPose => pose !== null));
+    // studioQualityRef is only set once the encoder exists, after this preload,
+    // so read the requested mode: a studio export without WebCodecs stops there.
+    if (useAppStore.getState().videoExportSettings.qualityMode === 'studio') {
+      // Plan the export's single imagery level from the whole route, not just
+      // its opening, so the level holds for every frame.
+      const routePoses = Array.from({ length: STUDIO_TILE_PLAN_SAMPLES + 1 }, (_, index) => getReplayWarmupPose({
+        cameraMode: replayCameraMode,
+        cinematicKeyframes,
+        aerialTerrainPlan: aerialPlan,
+        cameraStability: cameraSettings.cameraStability,
+        totalDurationMs: routeDurationMs,
+        coordinates: cameraPathCoordinates,
+        elevationData,
+        followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
+        followBehindPitch: cameraSettings.followBehindPitch,
+        cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+        cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+        progress: index / STUDIO_TILE_PLAN_SAMPLES,
+      })).filter((pose): pose is ReplayCameraPose => pose !== null);
+      applyStudioMapSettings({
+        poses: [...poses, ...routePoses],
+        routeZooms: routePoses.map((pose) => pose.zoom),
+      });
+      if (isExportProfilingEnabled()) console.info('[export] studio tile zoom plan', studioTileZoomPlanRef.current);
+    }
+
     const deadline = Date.now() + EXPORT_TILE_PRELOAD_TIMEOUT_MS;
 
     for (const pose of poses) {
@@ -745,7 +801,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
 
     map.jumpTo(introStartPose);
     await waitForMapFrame();
-  }, [cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset, cameraSettings.cameraStability, cameraSettings.introStartZoom, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
+  }, [applyStudioMapSettings, cameraPathCoordinates, cameraSettings.followBehindZoomLevel, cameraSettings.followBehindPitch, cameraSettings.cinematicZoomOffset, cameraSettings.cinematicPitchOffset, cameraSettings.cameraStability, cameraSettings.introStartZoom, cameraSettings.mode, cinematicKeyframes, replayCameraMode, elevationData, waitForMapFrame]);
 
   const captureDeterministicPhase = useCallback(async (
     durationMs: number,

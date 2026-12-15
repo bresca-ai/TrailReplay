@@ -41,4 +41,20 @@ describe('FileImportBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading routes…');
     expect(screen.getByRole('status')).toHaveTextContent('3 files');
   });
+
+  it('says what a big route import is doing, with its size', () => {
+    useAppStore.getState().setFileImportStatus({
+      kind: 'routes',
+      fileName: 'circat.gpx',
+      fileCount: 1,
+      stage: 'preparingReplay',
+      pointCount: 30288,
+    });
+
+    render(<FileImportBanner />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing the 3D camera over the terrain…');
+    expect(screen.getByRole('status')).toHaveTextContent('circat.gpx');
+    expect(screen.getByRole('status')).toHaveTextContent((30288).toLocaleString());
+  });
 });

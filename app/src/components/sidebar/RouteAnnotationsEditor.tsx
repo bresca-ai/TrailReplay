@@ -82,6 +82,9 @@ export function RouteAnnotationsEditor() {
       routeSectionSegmentId: undefined,
       progress: playback.progress,
       routeDistance,
+      // Re-anchored from the new distance on the next route sync.
+      routeSegmentId: undefined,
+      routeSegmentDistance: undefined,
       lat: currentPosition.lat,
       lon: currentPosition.lon,
       elevation: currentPosition.elevation > 0 ? currentPosition.elevation : undefined,

@@ -1,5 +1,5 @@
 import type { GPXPoint, GPXTrack, GPXWaypoint } from '@/types';
-import { DEFAULT_ACTIVITY_ICON } from '@/utils/activityIcons';
+import { DEFAULT_ACTIVITY_ICON } from '@/utils/activityIconValues';
 import { calculateElevationGain, calculateElevationLoss } from './elevationGain';
 export { calculateElevationGain, calculateElevationLoss, DEFAULT_ELEVATION_THRESHOLD_METERS } from './elevationGain';
 

@@ -64,18 +64,19 @@ export function StatsOverlay({ compact = false, layout = 'default', variant = 'd
 
   const iconCls = isExportVariant ? 'w-3 h-3' : isNarrowLayout ? 'w-3.5 h-3.5' : 'w-4 h-4';
 
+  const durationLabels = { day: t('stats.dayShort'), week: t('stats.weekShort') };
   const ALL_STATS: Array<{ id: StatId; icon: React.ReactNode; label: string; value: string | null }> = [
     {
       id: 'duration',
       icon: <Timer className={iconCls} />,
       label: t('stats.duration'),
-      value: formatStatsDuration(currentStats.duration),
+      value: formatStatsDuration(currentStats.duration, durationLabels),
     },
     {
       id: 'movingDuration',
       icon: <TimerReset className={iconCls} />,
       label: t('stats.movingDuration'),
-      value: formatStatsDuration(currentStats.movingDuration),
+      value: formatStatsDuration(currentStats.movingDuration, durationLabels),
     },
     {
       id: 'distance',

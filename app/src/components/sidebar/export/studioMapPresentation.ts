@@ -1,14 +1,34 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
-import { BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO } from '@/components/map/basemapTileLod';
+import { basemapTileLodParams } from '@/components/map/basemapTileLod';
 
-import { withStudioForegroundDetail, type TileZoomCalculator } from './studioTileDetail';
+import {
+  withStudioForegroundDetail,
+  withStudioTileZoomPlan,
+  type StudioTileDetail,
+  type StudioTileZoomPlan,
+  type TileZoomCalculator,
+} from './studioTileDetail';
 import { setExportCanvasResolution } from './exportCanvasResolution';
 
 /** Applies reversible, export-only raster quality settings. */
 export function applyStudioMapPresentation(
   map: MapLibreMap,
-  options: { highDetail?: boolean; disableRasterFade?: boolean; mapStyle?: string; resolution?: { width: number; height: number } } = {},
+  options: {
+    highDetail?: boolean;
+    tileDetail?: StudioTileDetail;
+    disableRasterFade?: boolean;
+    mapStyle?: string;
+    resolution?: { width: number; height: number };
+    /**
+     * Plan one imagery level for the whole export from the source's budgeted
+     * calculator (see `planStudioTileZoom`). Runs synchronously once the
+     * export canvas has its final size. Without a plan, Studio keeps its
+     * distance-based foreground detail.
+     */
+    planTileZoom?: (budgeted: TileZoomCalculator) => StudioTileZoomPlan | null;
+    onTileZoomPlan?: (plan: StudioTileZoomPlan | null) => void;
+  } = {},
 ): () => void {
   const restores: Array<() => void> = [];
   const layers = map.getStyle()?.layers ?? [];
@@ -21,14 +41,24 @@ export function applyStudioMapPresentation(
     if (source && sourceId) {
       try {
         const original = source.calculateTileZoom;
-        // The public setter schedules a source update. Wrap its calculator
-        // before that update runs, then restore the previous calculator later.
-        map.setSourceTileLodParams(BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO, sourceId);
-        if (source.calculateTileZoom) source.calculateTileZoom = withStudioForegroundDetail(source.calculateTileZoom);
+        // The public setter installs this source's own budget and schedules a
+        // source update. Wrap its calculator before that update runs.
+        map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
+        const budgeted = source.calculateTileZoom;
+        if (budgeted) {
+          let plan: StudioTileZoomPlan | null = null;
+          try { plan = options.planTileZoom?.(budgeted) ?? null; } catch { plan = null; }
+          options.onTileZoomPlan?.(plan);
+          source.calculateTileZoom = plan
+            ? withStudioTileZoomPlan(budgeted, plan)
+            : withStudioForegroundDetail(budgeted, options.tileDetail);
+        }
         restores.push(() => {
           if (map.getSource(sourceId) !== source) return;
           try {
-            map.setSourceTileLodParams(BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO, sourceId);
+            // Only the setter marks sources dirty for MapLibre; its scheduled
+            // update runs after the original calculator is back in place.
+            map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
             source.calculateTileZoom = original;
           } catch { /* The style may have changed during export. */ }
         });

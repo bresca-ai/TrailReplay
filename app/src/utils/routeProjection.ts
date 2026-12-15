@@ -1,6 +1,7 @@
 import type { GPXTrack, RouteTimingMode } from '@/types';
 import type { ComputedJourney, SegmentTiming } from '@/utils/journeyUtils';
 import { calculateDistance, progressForRouteDistance } from '@/utils/journeyUtils';
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 
 export interface RouteMatch {
   progress: number;
@@ -302,4 +303,92 @@ export function projectCoordinateToJourney(
 
   const firstPoint = coordinates[0];
   return matchSinglePoint(targetLat, targetLon, firstPoint.lat, firstPoint.lon, fallbackProgress);
+}
+
+/** Grid cell size, in degrees of latitude (about 2.2 km). */
+const INDEX_CELL_DEGREES = 0.02;
+
+interface TrackSegmentIndex {
+  cellLonDegrees: number;
+  cells: Map<string, number[]>;
+}
+
+const segmentIndexes = new WeakMap<GPXTrack['points'], TrackSegmentIndex>();
+
+function cellKey(row: number, column: number) {
+  return `${row}:${column}`;
+}
+
+function trackSegmentIndex(track: GPXTrack): TrackSegmentIndex {
+  const cached = segmentIndexes.get(track.points);
+  if (cached) return cached;
+  const latitudes = track.points.map((point) => point.lat);
+  const midLatitude = (arrayMin(latitudes) + arrayMax(latitudes)) / 2;
+  const cellLonDegrees = INDEX_CELL_DEGREES / Math.max(0.05, Math.cos((midLatitude * Math.PI) / 180));
+  const cells = new Map<string, number[]>();
+  for (let index = 0; index < track.points.length - 1; index += 1) {
+    const start = track.points[index];
+    const end = track.points[index + 1];
+    const rowStart = Math.floor(Math.min(start.lat, end.lat) / INDEX_CELL_DEGREES);
+    const rowEnd = Math.floor(Math.max(start.lat, end.lat) / INDEX_CELL_DEGREES);
+    const columnStart = Math.floor(Math.min(start.lon, end.lon) / cellLonDegrees);
+    const columnEnd = Math.floor(Math.max(start.lon, end.lon) / cellLonDegrees);
+    for (let row = rowStart; row <= rowEnd; row += 1) {
+      for (let column = columnStart; column <= columnEnd; column += 1) {
+        const key = cellKey(row, column);
+        const bucket = cells.get(key);
+        if (bucket) bucket.push(index);
+        else cells.set(key, [index]);
+      }
+    }
+  }
+  const index = { cellLonDegrees, cells };
+  segmentIndexes.set(track.points, index);
+  return index;
+}
+
+/**
+ * projectCoordinateToTrack for callers that only want a match within
+ * `maxMeters`: the same projection and the same tie order, but only against
+ * the segments near the target, so projecting hundreds of places onto a
+ * 30 000-point track takes milliseconds rather than freezing the page.
+ * Returns null when no point of the track is within `maxMeters`.
+ */
+export function projectCoordinateToTrackWithin(
+  track: GPXTrack,
+  targetLat: number,
+  targetLon: number,
+  maxMeters: number,
+): RouteMatch | null {
+  if (track.points.length < 2) {
+    const match = projectCoordinateToTrack(track, targetLat, targetLon, 0);
+    return match && match.distanceMeters <= maxMeters ? match : null;
+  }
+  const { cellLonDegrees, cells } = trackSegmentIndex(track);
+  // 10% margin: the grid is in degrees, distances are on the sphere.
+  const radiusLat = (maxMeters * 1.1) / METERS_PER_DEGREE_LAT;
+  const radiusLon = radiusLat / Math.max(0.05, Math.cos((targetLat * Math.PI) / 180));
+  const candidates = new Set<number>();
+  for (let row = Math.floor((targetLat - radiusLat) / INDEX_CELL_DEGREES); row <= Math.floor((targetLat + radiusLat) / INDEX_CELL_DEGREES); row += 1) {
+    for (let column = Math.floor((targetLon - radiusLon) / cellLonDegrees); column <= Math.floor((targetLon + radiusLon) / cellLonDegrees); column += 1) {
+      for (const segment of cells.get(cellKey(row, column)) ?? []) candidates.add(segment);
+    }
+  }
+
+  let bestMatch: RouteMatch | null = null;
+  for (const index of [...candidates].sort((a, b) => a - b)) {
+    const start = track.points[index];
+    const end = track.points[index + 1];
+    const projection = projectOntoSegment(targetLat, targetLon, start.lat, start.lon, end.lat, end.lon);
+    if (bestMatch && projection.distanceMeters >= bestMatch.distanceMeters) continue;
+    const projectedDistance = start.distance + (end.distance - start.distance) * projection.fraction;
+    const progress = track.totalDistance > 0 ? projectedDistance / track.totalDistance : 0;
+    bestMatch = {
+      lat: projection.lat,
+      lon: projection.lon,
+      progress: Math.max(0, Math.min(1, progress)),
+      distanceMeters: projection.distanceMeters,
+    };
+  }
+  return bestMatch && bestMatch.distanceMeters <= maxMeters ? bestMatch : null;
 }

@@ -1,3 +1,4 @@
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 export interface ElevationSectionPoint {
   /** Cumulative route distance, in metres. */
   distance: number;
@@ -96,7 +97,7 @@ function findTrendLegs(samples: Sample[]): Candidate[] {
   if (samples.length < 2) return [];
 
   const elevations = samples.map((sample) => sample.smoothedElevation);
-  const elevationRange = Math.max(...elevations) - Math.min(...elevations);
+  const elevationRange = arrayMax(elevations) - arrayMin(elevations);
   const reversalTolerance = clamp(elevationRange * 0.08, 6, 14);
   const activation = Math.min(4, reversalTolerance / 2);
   const result: Candidate[] = [];

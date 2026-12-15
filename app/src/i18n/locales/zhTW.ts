@@ -45,7 +45,7 @@ export const zhTW = {
       unsupportedVersionUnknown: '無法辨識這份專案的格式版本。', missingAsset: '這份專案缺少路線檔案。', tooLarge: '專案檔案過大，無法開啟。',
     },
   },
-  fileImport: { openingProject: '正在開啟重播專案…', applyingRecipe: '正在建立重播…', loadingRoutes: '正在載入路線…', fileCount: '{count} 個檔案', keepOpen: '大型檔案可能需要一些時間，請保持此分頁開啟。' },
+  fileImport: { openingProject: '正在開啟重播專案…', applyingRecipe: '正在建立重播…', loadingRoutes: '正在載入路線…', parsingRoutes: '正在背景讀取路線…', organizingRoutes: '正在整理路線…', preparingReplay: '正在準備地形上的 3D 鏡頭…', pointCount: '{count} 個點', fileCount: '{count} 個檔案', keepOpen: '大型檔案可能需要一些時間，請保持此分頁開啟。' },
   tracks: {
     compareByTime: '依時間比較', compareByRoute: '依路線比較', compareTimeHint: '軌跡依記錄時間移動。', compareRouteHint: '比較路線形狀；分岔至匯合的路段若任一處相距超過 {threshold} 公尺，整段會標成紅色。',
     leaderboard: '即時排名', leaderboardShow: '顯示排名', leaderboardMove: '拖曳排名以移動，拖曳角落以調整大小。使用上方選擇的字體。', leaderboardResize: '調整排名大小', leaderboardSize: '排名大小', leaderboardBackground: '排名背景', leaderboardReset: '重設位置與大小', routeShared: '相同路線', routeSplit: '不同路線', leader: '領先者',
@@ -84,6 +84,16 @@ export const zhTW = {
     show3dTerrain: '3D 地形', showHeartRate: '心率分色', showPictures: '顯示照片', heartRateZones: '心率區間', heartRateZone: '區間 {index}',
     mapFilterTitle: '地圖濾鏡', mapFilterHint: '僅調整底圖影像，保留路線原有的顏色。',
     mapFilters: { none: '原始', muted: '柔和', mono: '黑白', noir: '高對比黑白' },
+    studioDetailTitle: "Studio 匯出細節",
+    studioDetailHint: "僅影響以 Studio 品質匯出的影片。細節越高，會下載越多地圖影像，讓遠方地形保持清晰，但匯出會變慢並需要更多顯示記憶體。僅儲存在此裝置。",
+    studioDetailLevels: {
+      standard: "標準",
+      high: "高",
+    },
+    studioDetailLevelHints: {
+      standard: "建議使用。整部影片的整個畫面都使用同一個影像層級，地圖不會出現不同縮放層級拼接的方塊。",
+      high: "同樣只用單一層級，但再清晰一級。部分影像（尤其是外海）在這一級會換成不同來源，下載量約為 4 倍，請確認成品效果。",
+    },
     enhancedTerrain: '增強地形陰影',
     winterLoading: '正在尋找冬季影像…',
     winterUnavailable: '此路線沒有可用的冬季影像，顯示衛星影像。',
@@ -234,6 +244,8 @@ export const zhTW = {
     popupBlockedBodyCopied: '瀏覽器封鎖了新分頁，但已複製你的回覆。請先儲存專案，再手動開啟討論並貼上。', error: '發生問題，請再試一次。', errorSend: '無法傳送回饋，請再試一次。',
   },
   stats: {
+    dayShort: '天',
+    weekShort: '週',
     distance: '距離', duration: '總時間', movingDuration: '移動時間', avgPace: '平均配速', pace: '配速', elev: '累積爬升', speed: '速度', altitude: '海拔', heartRateShort: '心率',
     label_distance: '距離', label_duration: '總時間', label_movingDuration: '移動時間', label_pace: '平均配速', label_elevation: '累積爬升', label_heartRate: '心率', label_speed: '速度', label_altitude: '海拔',
     cadence: '步頻／踏頻', power: '功率', bpm: 'bpm', rpm: 'rpm', watts: 'W', track: '軌跡', trackSingle: '條軌跡', trackPlural: '條軌跡', transport: '交通路段', transportSingle: '個轉場', transportPlural: '個轉場',

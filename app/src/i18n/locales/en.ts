@@ -81,6 +81,10 @@ export const en = {
     openingProject: 'Opening replay…',
     applyingRecipe: 'Building replay…',
     loadingRoutes: 'Loading routes…',
+    parsingRoutes: 'Reading the route in the background…',
+    organizingRoutes: 'Organising the route…',
+    preparingReplay: 'Preparing the 3D camera over the terrain…',
+    pointCount: '{count} points',
     fileCount: '{count} files',
     keepOpen: 'Large files can take a moment. Keep this tab open.',
   },
@@ -177,6 +181,16 @@ export const en = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Map filter',
     mapFilterHint: 'Applies to the map imagery only, so the route keeps its color.',
+    studioDetailTitle: "Studio export detail",
+    studioDetailHint: "Only affects videos exported in Studio quality. Higher detail downloads more map imagery so distant terrain stays sharp, which makes exports slower and needs more graphics memory. Saved on this device only.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "High",
+    },
+    studioDetailLevelHints: {
+      standard: "Recommended. One imagery level across the whole frame for the whole video, so the map never shows squares from different zoom levels.",
+      high: "The same single level, one step sharper. Some imagery (open sea in particular) changes source at that step, and it takes about 4 times the downloads, so check the result.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Muted',
@@ -476,6 +490,8 @@ export const en = {
     errorSend: 'Failed to send feedback. Please try again.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'w',
     distance: 'Distance',
     duration: 'Duration',
     movingDuration: 'Moving',

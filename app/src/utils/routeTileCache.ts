@@ -1,4 +1,6 @@
 import { AJAXError } from 'maplibre-gl';
+import { flattenTerrariumSeaFloor, isTerrariumTileUrl } from '@/components/map/seaLevelTerrain';
+import { hideEsriNoImageryTile, isEsriImageryTileUrl } from '@/components/map/esriNoImageryTile';
 // Retain route-adjacent responses independently of the browser HTTP cache.
 // MapLibre's much smaller decoded-tile cache can then be rebuilt without
 // downloading those responses again on every replay.
@@ -106,13 +108,20 @@ export function retainedTileRequest(url: string, resourceType?: string): { url: 
   return { url: retained || canCacheVisibleTile(url) ? `trailcache://${encodeURIComponent(url)}` : url };
 }
 
+/** Elevation tiles are handed to the map with their sea floor flattened; the cache keeps the original. */
+async function tileDataForMap(url: string, blob: Blob): Promise<ArrayBuffer> {
+  if (isTerrariumTileUrl(url)) return (await flattenTerrariumSeaFloor(blob)).arrayBuffer();
+  if (isEsriImageryTileUrl(url)) return (await hideEsriNoImageryTile(blob)).arrayBuffer();
+  return blob.arrayBuffer();
+}
+
 /** Return an independent buffer: MapLibre may transfer ownership to a worker. */
 export async function readRetainedTile(protocolUrl: string, signal?: AbortSignal): Promise<{ data: ArrayBuffer; cacheControl?: string; expires?: string | null }> {
   const originalUrl = decodeURIComponent(protocolUrl.slice('trailcache://'.length));
   if (signal?.aborted) throw new Error('Tile request cancelled');
   const cached = getRetainedTile(originalUrl);
   if (cached) {
-    const data = await cached.arrayBuffer();
+    const data = await tileDataForMap(originalUrl, cached);
     if (signal?.aborted) throw new Error('Tile request cancelled');
     const entry = entries.get(originalUrl);
     return { data, cacheControl: `max-age=${Math.max(0, Math.floor(((entry?.expiresAt ?? Date.now()) - Date.now()) / 1000))}` };
@@ -123,5 +132,5 @@ export async function readRetainedTile(protocolUrl: string, signal?: AbortSignal
   const blob = await response.blob();
   if (signal?.aborted) throw new Error('Tile request cancelled');
   storeTile(originalUrl, blob, cacheLifetime(response));
-  return { data: await blob.arrayBuffer(), cacheControl: response.headers?.get('cache-control') ?? undefined, expires: response.headers?.get('expires') ?? undefined };
+  return { data: await tileDataForMap(originalUrl, blob), cacheControl: response.headers?.get('cache-control') ?? undefined, expires: response.headers?.get('expires') ?? undefined };
 }

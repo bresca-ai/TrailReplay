@@ -1,3 +1,4 @@
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 export interface CanvasPoint { x: number; y: number; }
 
 export interface FitBox { x: number; y: number; w: number; h: number; }
@@ -95,10 +96,10 @@ export function getRouteBboxNorm(
 
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
-  const left = Math.min(...xs) - padding;
-  const top = Math.min(...ys) - padding;
-  const right = Math.max(...xs) + padding;
-  const bottom = Math.max(...ys) + padding;
+  const left = arrayMin(xs) - padding;
+  const top = arrayMin(ys) - padding;
+  const right = arrayMax(xs) + padding;
+  const bottom = arrayMax(ys) + padding;
 
   return {
     x: left / canvasWidth,

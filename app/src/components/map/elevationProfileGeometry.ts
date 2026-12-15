@@ -1,6 +1,7 @@
 import type { GPXTrack } from '@/types';
 import type { SegmentTiming } from '@/utils/journeyUtils';
 import type { ElevationSectionPoint } from './elevationSections';
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 
 export interface NormalizedElevationPoint extends ElevationSectionPoint {
   x: number;
@@ -44,8 +45,8 @@ export function buildElevationProfileGeometry(
     .map((point) => point.elevation);
   if (validElevations.length === 0) return null;
 
-  const minElevation = Math.min(...validElevations);
-  const maxElevation = Math.max(...validElevations);
+  const minElevation = arrayMin(validElevations);
+  const maxElevation = arrayMax(validElevations);
   const elevationRange = maxElevation - minElevation;
   const normalizedPoints = elevationData.map((point): NormalizedElevationPoint => {
     const elevation = point.segmentType === 'transport'

@@ -1,5 +1,6 @@
 import type { CustomElevationSection, ElevationSectionOverride } from '@/types';
 import type { ElevationFocusSection, ElevationSectionPoint } from './elevationSections';
+import { arrayMin, arrayMax } from '@/utils/arrayExtent';
 
 const MATCH_TOLERANCE = 0.000_001;
 
@@ -53,8 +54,8 @@ export function resizeElevationSection(
     startDistance: start.distance,
     endDistance: end.distance,
     distance: end.distance - start.distance,
-    minElevation: Math.min(...elevations),
-    maxElevation: Math.max(...elevations),
+    minElevation: arrayMin(elevations),
+    maxElevation: arrayMax(elevations),
     elevationGain,
     elevationLoss,
   };

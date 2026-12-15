@@ -79,6 +79,10 @@ export const de = {
     openingProject: 'Replay wird geöffnet…',
     applyingRecipe: 'Replay wird erstellt…',
     loadingRoutes: 'Routen werden geladen…',
+    parsingRoutes: 'Route wird im Hintergrund gelesen…',
+    organizingRoutes: 'Route wird aufbereitet…',
+    preparingReplay: '3D-Kamera über dem Gelände wird vorbereitet…',
+    pointCount: '{count} Punkte',
     fileCount: '{count} Dateien',
     keepOpen: 'Große Dateien können etwas länger dauern. Lasse diesen Tab geöffnet.',
   },
@@ -166,6 +170,16 @@ export const de = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Kartenfilter',
     mapFilterHint: 'Gilt nur für die Kartenbilder – die Route behält ihre Farbe.',
+    studioDetailTitle: "Studio-Exportdetail",
+    studioDetailHint: "Betrifft nur Videos, die in Studio-Qualität exportiert werden. Mehr Detail lädt mehr Kartenbilder, damit entferntes Gelände scharf bleibt – der Export dauert dann länger und braucht mehr Grafikspeicher. Wird nur auf diesem Gerät gespeichert.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "Hoch",
+    },
+    studioDetailLevelHints: {
+      standard: "Empfohlen. Eine einzige Bildstufe im ganzen Bild für das ganze Video, damit die Karte nie Quadrate aus verschiedenen Zoomstufen zeigt.",
+      high: "Dieselbe einzelne Stufe, eine Stufe schärfer. Manche Bilder (vor allem offenes Meer) wechseln dort die Quelle, und es lädt etwa viermal so viel – prüfe das Ergebnis.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Gedämpft',
@@ -465,6 +479,8 @@ export const de = {
     errorSend: 'Feedback konnte nicht gesendet werden. Bitte versuche es erneut.',
   },
   stats: {
+    dayShort: 'T',
+    weekShort: 'Wo',
     distance: 'Distanz',
     duration: 'Dauer',
     movingDuration: 'In Bewegung',

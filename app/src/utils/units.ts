@@ -114,8 +114,23 @@ export function formatDuration(seconds: number): string {
   }
 }
 
-export function formatStatsDuration(seconds: number): string {
+const SECONDS_PER_DAY = 86_400;
+const DAYS_BEFORE_WEEKS = 30;
+
+/**
+ * Elapsed time for the stats overlay. Under a day it reads h:mm (or m:ss);
+ * a multi-day trip would otherwise count up to thousands of hours, so from
+ * one day it reads whole days (1d, 2d…) and from 30 days whole weeks.
+ */
+export function formatStatsDuration(
+  seconds: number,
+  labels: { day: string; week: string } = { day: 'd', week: 'w' },
+): string {
   if (!isFinite(seconds) || seconds < 0) return '0:00';
+
+  const days = Math.floor(seconds / SECONDS_PER_DAY);
+  if (days >= DAYS_BEFORE_WEEKS) return `${Math.floor(days / 7)}${labels.week}`;
+  if (days >= 1) return `${days}${labels.day}`;
 
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
