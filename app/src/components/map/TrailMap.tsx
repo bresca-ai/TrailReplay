@@ -420,8 +420,10 @@ export function TrailMap(_props: TrailMapProps) {
     ? activeMarkerTransition(markerTransitions, playback.currentTime, playback.totalDuration)?.transition ?? null
     : null;
   const markerTransitionAnchor = activeMarker?.anchor ?? null;
+  // A card opening a leg plays over that leg's arrival animation, in either
+  // presentation: the camera keeps following and the marker stays visible.
   const activeSectionCard = activeMarker && textAnnotations.find(annotation => annotation.id === _props.activeTextAnnotationId
-    && annotation.presentation === 'side-panel' && annotation.routeSectionSegmentId === activeMarker.segmentId);
+    && annotation.routeSectionSegmentId === activeMarker.segmentId);
 
   useTrailPlaybackCamera({
     activeTrack,
