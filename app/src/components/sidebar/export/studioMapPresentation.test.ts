@@ -69,13 +69,10 @@ describe('studio map presentation', () => {
     expect(zoom(15, 0, 100, 0, 45)).toBe(10);
   });
 
-  it('adds one level everywhere for High and never drops below the target zoom for Maximum', () => {
+  it('adds one level everywhere for High, horizon included', () => {
     const high = withStudioForegroundDetail(() => 10, 'high');
+    expect(high(15, 0, 100, 100, 45)).toBe(11);
     expect(high(15, 1000, 100, 100, 45)).toBe(11);
-    const maximum = withStudioForegroundDetail(() => 10, 'maximum');
-    expect(maximum(15, 1000, 100, 100, 45)).toBe(15);
-    const nearCamera = withStudioForegroundDetail(() => 15, 'maximum');
-    expect(nearCamera(15, 0, 100, 100, 45)).toBe(16);
   });
 
   it('passes the chosen detail to the basemap source and keeps each source budget', () => {

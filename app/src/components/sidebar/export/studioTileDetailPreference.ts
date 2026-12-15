@@ -6,7 +6,7 @@ import { STUDIO_TILE_DETAILS, type StudioTileDetail } from './studioTileDetail';
  * Studio tile detail depends on the machine doing the export (GPU memory,
  * bandwidth), not on the replay, so it is a per-device preference kept out of
  * `.replay` files: a project shared from a powerful desktop must not open
- * with maximum detail on a phone.
+ * with High detail on a phone.
  */
 export const STUDIO_TILE_DETAIL_KEY = 'trailreplay-studio-tile-detail-v1';
 

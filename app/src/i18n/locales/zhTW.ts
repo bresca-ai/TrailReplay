@@ -89,12 +89,10 @@ export const zhTW = {
     studioDetailLevels: {
       standard: "標準",
       high: "高",
-      maximum: "最高",
     },
     studioDetailLevelHints: {
       standard: "建議使用。前景與中景清晰，地平線較精簡。",
-      high: "整個畫面（包含地平線）多一級細節。陡峭視角約需兩倍影像；最適合配備獨立顯示卡的電腦。",
-      maximum: "細節完整延伸至地平線。影像量最多可達十倍：匯出時間大幅增加，效能較低的裝置可能記憶體不足。",
+      high: "整個畫面（包含地平線）多一級細節。主要讓遠方海岸線與地形更清晰；多數鏡頭差異不大。影像載入量最多 2.5 倍，匯出時間會變長。",
     },
     enhancedTerrain: '增強地形陰影',
     winterLoading: '正在尋找冬季影像…',

@@ -47,7 +47,6 @@ describe('cinematic imagery tile coverage', () => {
   it.each([
     ['standard', 650],
     ['high', 1100],
-    ['maximum', 5500],
   ])('keeps %s Studio detail within %i tiles on a steep 4K terrain shot', (detail, ceiling) => {
     const transform = createMercatorTransform({
       minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,

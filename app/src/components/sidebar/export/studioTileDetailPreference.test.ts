@@ -15,14 +15,17 @@ describe('studio tile detail preference', () => {
     expect(readStudioTileDetail()).toBe('standard');
     localStorage.setItem(STUDIO_TILE_DETAIL_KEY, 'ultra');
     expect(readStudioTileDetail()).toBe('standard');
+    // Maximum was offered briefly before it proved unusable; saved choices fall back.
+    localStorage.setItem(STUDIO_TILE_DETAIL_KEY, 'maximum');
+    expect(readStudioTileDetail()).toBe('standard');
   });
 
   it('saves the choice on this device and shares it with the export', () => {
     const { result } = renderHook(() => useStudioTileDetail());
-    act(() => result.current[1]('maximum'));
-    expect(result.current[0]).toBe('maximum');
-    expect(localStorage.getItem(STUDIO_TILE_DETAIL_KEY)).toBe('maximum');
-    expect(currentStudioTileDetail()).toBe('maximum');
+    act(() => result.current[1]('high'));
+    expect(result.current[0]).toBe('high');
+    expect(localStorage.getItem(STUDIO_TILE_DETAIL_KEY)).toBe('high');
+    expect(currentStudioTileDetail()).toBe('high');
 
     act(() => result.current[1]('standard'));
     expect(result.current[0]).toBe('standard');

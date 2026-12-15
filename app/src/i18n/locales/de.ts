@@ -171,12 +171,10 @@ export const de = {
     studioDetailLevels: {
       standard: "Standard",
       high: "Hoch",
-      maximum: "Maximum",
     },
     studioDetailLevelHints: {
       standard: "Empfohlen. Scharfer Vorder- und Mittelgrund, leichterer Horizont.",
-      high: "Eine zusätzliche Detailstufe überall, auch am Horizont. Etwa doppelt so viele Kartenbilder bei steilen Perspektiven; am besten mit dedizierter Grafikkarte.",
-      maximum: "Volles Detail bis zum Horizont. Bis zu zehnmal so viele Kartenbilder: Der Export dauert deutlich länger, und schwächeren Geräten kann der Speicher ausgehen.",
+      high: "Eine zusätzliche Detailstufe überall, auch am Horizont. Schärft vor allem entfernte Küsten und Gelände; bei den meisten Einstellungen ist der Unterschied gering. Lädt bis zu 2,5-mal so viele Kartenbilder, daher dauert der Export länger.",
     },
     mapFilters: {
       none: 'Original',

@@ -182,12 +182,10 @@ export const en = {
     studioDetailLevels: {
       standard: "Standard",
       high: "High",
-      maximum: "Maximum",
     },
     studioDetailLevelHints: {
       standard: "Recommended. Sharp foreground and midground, lighter horizon.",
-      high: "One extra level of detail everywhere, horizon included. About twice the imagery on steep shots; best on a computer with a dedicated graphics card.",
-      maximum: "Full detail all the way to the horizon. Up to ten times the imagery: exports take much longer, and less powerful devices may run out of memory.",
+      high: "One extra level of detail everywhere, horizon included. Mostly sharpens far-off coastlines and terrain; on most shots the difference is subtle. Loads up to 2.5 times the imagery, so exports take longer.",
     },
     mapFilters: {
       none: 'Original',

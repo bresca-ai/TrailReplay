@@ -171,12 +171,10 @@ export const fr = {
     studioDetailLevels: {
       standard: "Standard",
       high: "Élevé",
-      maximum: "Maximum",
     },
     studioDetailLevelHints: {
       standard: "Recommandé. Premier plan et plan moyen nets, horizon plus léger.",
-      high: "Un niveau de détail supplémentaire partout, horizon compris. Environ deux fois plus d'imagerie sur les plans inclinés ; idéal avec une carte graphique dédiée.",
-      maximum: "Détail complet jusqu'à l'horizon. Jusqu'à dix fois plus d'imagerie : l'export est beaucoup plus long et les appareils moins puissants peuvent manquer de mémoire.",
+      high: "Un niveau de détail supplémentaire partout, horizon compris. Affine surtout les côtes et le relief lointains ; sur la plupart des plans, la différence est subtile. Charge jusqu'à 2,5 fois plus d'imagerie, l'export prend donc plus de temps.",
     },
     mapFilters: {
       none: 'Original',
