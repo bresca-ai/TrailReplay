@@ -39,7 +39,7 @@ function standardDetailWeight(distance2d: number, distanceZ: number, centerDista
  * - `high`: one extra zoom level everywhere, horizon included (~1.8× the
  *   tiles of standard on steep shots).
  * - `maximum`: never coarser than the zoom at the camera target, plus the
- *   standard foreground boost (~10× the tiles of standard on steep 4K shots).
+ *   standard foreground boost (~7–9× the tiles of standard on steep shots).
  *
  * MapLibre still caps every tile at the source's own maximum zoom.
  */
