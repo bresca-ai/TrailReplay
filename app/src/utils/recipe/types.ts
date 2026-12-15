@@ -1,4 +1,4 @@
-import type { CameraSettings, AppSettings, LanguageCode, RouteTimingMode, SocialSharePhotoSlot, SocialShareSettings, VideoExportSettings } from '@/types';
+import type { CameraSettings, AppSettings, LanguageCode, RouteTimingMode, TransportMode, SocialSharePhotoSlot, SocialShareSettings, VideoExportSettings } from '@/types';
 import type { LandmarkType } from '@/types/landmarks';
 
 /**
@@ -75,6 +75,13 @@ export interface RecipeTrackSpec {
   duration?: number;
   /** comparisonTracks only: start offset in seconds. */
   offset?: number;
+  /**
+   * How the journey gets here from the previous leg's finish: a ferry between
+   * islands, a drive between trailheads. Stitched legs only; ignored on the
+   * first. A string is the mode; the object form also sets the connector's
+   * screen time in ms (default: by distance, capped at 10 s).
+   */
+  transportFromPrevious?: TransportMode | { mode: TransportMode; duration?: number };
 }
 
 /** `{ files: "*.gpx", order: "chronological" }` — take whatever was dropped. */

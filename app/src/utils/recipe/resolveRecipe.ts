@@ -1,11 +1,15 @@
-import type { GPXTrack, IconChange, JourneySegment, RouteTimingMode, TextAnnotation } from '@/types';
+import type { GPXTrack, IconChange, JourneySegment, RouteTimingMode, TextAnnotation, TransportMode } from '@/types';
 import {
   buildComputedJourney,
   buildJourneyDistanceProfile,
   getJourneyPointAtDistance,
   getJourneyPointAtProgress,
   progressForRouteDistance,
+  routeDistanceForSegmentAnchor,
+  uniformJourneyWithTransportDurations,
 } from '@/utils/journeyUtils';
+import { createTransportSegment } from '@/components/sidebar/journey/createTransportSegment';
+import { createDefaultSettings } from '@/store/defaults';
 import type { RouteLandmark } from '@/types/landmarks';
 import { createId } from '@/utils/id';
 import { anchorOnRoute, buildLegs, type RouteAnchor, type RouteLeg } from './anchorOnRoute';
@@ -60,13 +64,21 @@ function entry(
   };
 }
 
+/** Where an entry sits in the replay's own journey, connectors included. */
+interface JourneyAnchor {
+  progress: number;
+  routeDistance: number;
+  segmentId?: string;
+  segmentDistance: number;
+}
+
 function landmarkFrom(
   spec: RecipeLandmark,
   at: RouteAnchor,
   id: string,
   title: string,
   derived: boolean,
-  progress: number,
+  { progress, routeDistance }: JourneyAnchor,
 ): RouteLandmark {
   return {
     id,
@@ -83,7 +95,7 @@ function landmarkFrom(
     // budget and its 250 m corridor rule, which only prunes below 5.
     importance: spec.importance ?? 5,
     ...(spec.icon ? { icon: spec.icon } : {}),
-    routeDistanceMeters: Math.round(at.routeDistanceMeters),
+    routeDistanceMeters: Math.round(routeDistance),
     ...(spec.color ? { color: spec.color } : {}),
     ...(derived ? { metadata: { tags: { recipe: 'derived' } } } : {}),
   };
@@ -94,7 +106,7 @@ function annotationFrom(
   at: RouteAnchor,
   id: string,
   title: string,
-  progress: number,
+  { progress, routeDistance, segmentId, segmentDistance }: JourneyAnchor,
 ): TextAnnotation {
   // Route annotations are authored for the finished replay. A field note is
   // the readable, timed treatment; map captions remain available when the
@@ -105,7 +117,8 @@ function annotationFrom(
   return {
     id,
     progress,
-    routeDistance: at.routeDistanceMeters,
+    routeDistance,
+    ...(segmentId ? { routeSegmentId: segmentId, routeSegmentDistance: segmentDistance } : {}),
     lat: at.lat,
     lon: at.lon,
     title,
@@ -228,15 +241,36 @@ export function resolveRecipe(
       : 0;
   const activeTrack = resolvedTracks[activeIndex] ?? resolvedTracks[0];
 
-  const journeySegments: JourneySegment[] = (stitched ? resolvedTracks : [activeTrack])
-    .map((track) => ({
-      id: createId(`segment-${track.id}`),
+  const warnings: string[] = [];
+
+  // One track segment per leg, plus any connector a leg asks to arrive by.
+  const legSegmentIds = new Map<GPXTrack, string>();
+  const journeySegments: JourneySegment[] = [];
+  (stitched ? resolvedTracks : [activeTrack]).forEach((track) => {
+    const index = resolvedTracks.indexOf(track);
+    const arrival = stitched && index > 0 ? transportSpec(named[index].spec.transportFromPrevious) : null;
+    if (arrival) {
+      const from = resolvedTracks[index - 1].points.at(-1);
+      const to = track.points[0];
+      if (from && to) {
+        const connector = createTransportSegment(arrival.mode, { lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon });
+        if (arrival.duration !== undefined) connector.duration = Math.max(0, Math.round(arrival.duration));
+        journeySegments.push(connector);
+      }
+    } else if (!stitched && named[index]?.spec.transportFromPrevious) {
+      warnings.push(`"${named[index].name}" has transportFromPrevious, which only applies to stitched legs.`);
+    }
+    const segmentId = createId(`segment-${track.id}`);
+    legSegmentIds.set(named[index].track, segmentId);
+    journeySegments.push({
+      id: segmentId,
       type: 'track' as const,
       trackId: track.id,
       duration: stitched
-        ? durations[resolvedTracks.indexOf(track)]
+        ? durations[index]
         : (recipe.totalDuration ?? DEFAULT_TOTAL_DURATION_MS),
-    }));
+    });
+  });
 
   const timingMode: RouteTimingMode = recipe.routeTimingMode ?? 'recorded';
   const computedJourney = buildComputedJourney(journeySegments, resolvedTracks);
@@ -246,7 +280,7 @@ export function resolveRecipe(
       .map((segment) => segment.trackId),
   );
 
-  const warnings: string[] = [];
+  warnings.push(...unknownSettings(recipe));
 
   if (!stitched && named.length > 1 && recipe.mode === 'alternatives') {
     warnings.push(
@@ -263,7 +297,19 @@ export function resolveRecipe(
    * so a distance ratio only approximates it. Asking the app's own map keeps a
    * recipe exact rather than close.
    */
-  const progressAt = (at: RouteAnchor, label: string): number => {
+  const hasTimedTransport = journeySegments.some((segment) => segment.type === 'transport' && segment.mode !== 'camera');
+
+  const anchorAt = (at: RouteAnchor, label: string): JourneyAnchor => {
+    // Legs count distance without connectors; the journey counts them. The
+    // leg's own segment plus the distance into it is the same place in both.
+    const segmentId = legSegmentIds.get(at.leg.track);
+    const routeDistance = segmentId && computedJourney
+      ? routeDistanceForSegmentAnchor(computedJourney.segmentTimings, segmentId, at.trackMeters) ?? at.routeDistanceMeters
+      : at.routeDistanceMeters;
+    return { progress: progressAt(at, routeDistance, label), routeDistance, segmentId, segmentDistance: at.trackMeters };
+  };
+
+  function progressAt(at: RouteAnchor, routeDistance: number, label: string): number {
     if (!journeyTrackIds.has(at.leg.track.id)) {
       // Its route is loaded but not in the timeline, so this has no moment in
       // the replay at all and would fire wherever its number happens to land.
@@ -278,10 +324,10 @@ export function resolveRecipe(
     return progressForRouteDistance(
       computedJourney.coordinates,
       computedJourney.segmentTimings,
-      at.routeDistanceMeters,
+      routeDistance,
       timingMode,
     ) ?? at.progress;
-  };
+  }
 
   const totalMs = journeySegments.reduce((sum, segment) => sum + segment.duration, 0);
 
@@ -293,9 +339,14 @@ export function resolveRecipe(
    * journey walks several times, or simply mistimed — collapses to this one
    * number, so it is worth measuring rather than reasoning about.
    */
-  const distanceProfile = computedJourney
+  const distanceProfile = computedJourney && !hasTimedTransport
     ? buildJourneyDistanceProfile(computedJourney.coordinates)
     : null;
+  // With a timed connector, Constant Pace plays each segment over its own
+  // duration rather than by journey distance (see useComputedJourney).
+  const playedJourney = computedJourney && hasTimedTransport && timingMode === 'uniform'
+    ? uniformJourneyWithTransportDurations(computedJourney)
+    : computedJourney;
 
   const markerOffAt = (at: RouteAnchor, progress: number): number => {
     if (!computedJourney) return 0;
@@ -305,8 +356,8 @@ export function resolveRecipe(
       ? getJourneyPointAtDistance(distanceProfile, distanceProfile.totalDistance * progress)
       : getJourneyPointAtProgress(
         progress,
-        computedJourney.coordinates,
-        computedJourney.segmentTimings,
+        (playedJourney ?? computedJourney).coordinates,
+        (playedJourney ?? computedJourney).segmentTimings,
       );
     if (!point) return 0;
     return calculateDistance(point.lat, point.lon, at.routeLat, at.routeLon);
@@ -320,17 +371,17 @@ export function resolveRecipe(
       for (const [autoIndex, derived] of expandAuto(spec.auto, legs, warnings, spec.track, label).entries()) {
         const at = anchorOnRoute({ track: derived.track, km: derived.km }, legs, label);
         const title = spec.title ? `${spec.title} ${autoIndex + 1}` : derived.title;
-        const progress = progressAt(at, title);
-        landmarks.push(landmarkFrom(spec, at, spec.id ?? createId('recipe-landmark'), title, true, progress));
-        landmarkEntries.push(entry(title, at, progress, markerOffAt, totalMs, undefined, true));
+        const anchor = anchorAt(at, title);
+        landmarks.push(landmarkFrom(spec, at, spec.id ?? createId('recipe-landmark'), title, true, anchor));
+        landmarkEntries.push(entry(title, at, anchor.progress, markerOffAt, totalMs, undefined, true));
       }
       return;
     }
     const at = anchorOnRoute(spec, legs, label);
     const title = spec.title ?? `Landmark ${index + 1}`;
-    const progress = progressAt(at, title);
-    landmarks.push(landmarkFrom(spec, at, spec.id ?? createId('recipe-landmark'), title, false, progress));
-    landmarkEntries.push(entry(title, at, progress, markerOffAt, totalMs, undefined));
+    const anchor = anchorAt(at, title);
+    landmarks.push(landmarkFrom(spec, at, spec.id ?? createId('recipe-landmark'), title, false, anchor));
+    landmarkEntries.push(entry(title, at, anchor.progress, markerOffAt, totalMs, undefined));
   });
 
   const annotations: TextAnnotation[] = [];
@@ -342,10 +393,10 @@ export function resolveRecipe(
       for (const [autoIndex, derived] of expandAuto(spec.auto, legs, warnings, spec.track, label).entries()) {
         const at = anchorOnRoute({ track: derived.track, km: derived.km }, legs, label);
         const title = spec.title ? `${spec.title} ${autoIndex + 1}` : derived.title;
-        const progress = progressAt(at, title);
-        annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, progress));
+        const anchor = anchorAt(at, title);
+        annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, anchor));
         annotationEntries.push(entry(
-          title, at, progress, markerOffAt, totalMs,
+          title, at, anchor.progress, markerOffAt, totalMs,
           spec.displayDuration ?? DEFAULT_ANNOTATION_MS, true,
         ));
         annotationLegs.push(at.leg.name);
@@ -354,10 +405,10 @@ export function resolveRecipe(
     }
     const at = anchorOnRoute(spec, legs, label);
     const title = spec.title ?? '';
-    const progress = progressAt(at, title);
-    annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, progress));
+    const anchor = anchorAt(at, title);
+    annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, anchor));
     annotationEntries.push(entry(
-      title, at, progress, markerOffAt, totalMs, spec.displayDuration ?? DEFAULT_ANNOTATION_MS,
+      title, at, anchor.progress, markerOffAt, totalMs, spec.displayDuration ?? DEFAULT_ANNOTATION_MS,
     ));
     annotationLegs.push(at.leg.name);
   });
@@ -368,11 +419,12 @@ export function resolveRecipe(
     const label = `iconChanges[${index}]`;
     if (!spec.icon) throw new RecipeError(`${label}: "icon" is required`);
     const at = anchorOnRoute(spec, legs, label);
-    const progress = progressAt(at, spec.label ?? spec.icon);
+    const { progress, routeDistance, segmentId, segmentDistance } = anchorAt(at, spec.label ?? spec.icon);
     iconChanges.push({
       id: spec.id ?? createId('recipe-icon'),
       progress,
-      routeDistance: at.routeDistanceMeters,
+      routeDistance,
+      ...(segmentId ? { routeSegmentId: segmentId, routeSegmentDistance: segmentDistance } : {}),
       icon: spec.icon,
       ...(spec.label ? { label: spec.label } : {}),
     });
@@ -384,7 +436,7 @@ export function resolveRecipe(
   warnings.push(...collidingPins(landmarks));
   warnings.push(...overlappingCards(
     annotations.map((card, index) => ({ card, legName: annotationLegs[index] })),
-    recipe.totalDuration ?? DEFAULT_TOTAL_DURATION_MS,
+    totalMs,
     stitched,
   ));
 
@@ -513,4 +565,29 @@ function overlappingCards(
     }
   }
   return warnings;
+}
+
+function transportSpec(
+  value: TransportMode | { mode: TransportMode; duration?: number } | undefined,
+): { mode: TransportMode; duration?: number } | null {
+  if (!value) return null;
+  return typeof value === 'string' ? { mode: value } : value;
+}
+
+/**
+ * Settings the app has no such key for are dropped without a trace: a
+ * `settings.markerType` instead of `settings.trailStyle.markerType` silently
+ * rendered a whole video with a dot instead of the chosen 3D marker.
+ */
+function unknownSettings(recipe: Recipe): string[] {
+  const authored = recipe.settings as Record<string, unknown> | undefined;
+  if (!authored) return [];
+  const defaults = createDefaultSettings() as unknown as Record<string, unknown>;
+  const trailStyle = defaults.trailStyle as Record<string, unknown>;
+  return Object.keys(authored)
+    .filter((key) => !(key in defaults))
+    .map((key) => (
+      `settings.${key} is not a setting, so it is ignored.`
+      + (key in trailStyle ? ` Did you mean settings.trailStyle.${key}?` : '')
+    ));
 }

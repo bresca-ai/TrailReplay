@@ -493,4 +493,55 @@ describe('resolveRecipe', () => {
     expect(card.markerOffMeters).toBeLessThan(50);
     expect(resolved.report.warnings).toEqual([]);
   });
+
+  describe('connectors between legs', () => {
+    // Two 10 km legs with a 22 km gap of sea between them.
+    const islands = tracksFrom([
+      { name: 'day-1.gpx', gpx: leg({ name: 'Island A', startLat: 28, points: 101 }) },
+      { name: 'day-2.gpx', gpx: leg({ name: 'Island B', startLat: 28.29, points: 101 }) },
+    ]);
+    const recipe = {
+      routeTimingMode: 'uniform' as const,
+      tracks: [
+        { file: 'day-1.gpx', duration: 6000 },
+        { file: 'day-2.gpx', duration: 6000, transportFromPrevious: { mode: 'ferry' as const, duration: 3000 } },
+      ],
+      annotations: [{ track: 1, km: 3, title: 'Day 2' }],
+      iconChanges: [{ track: 1, km: 1, icon: '3d-hiker' }],
+    };
+
+    it('puts the ferry between the legs that asked for it', () => {
+      const resolved = resolveRecipe(recipe, islands.tracks, islands.names);
+      expect(resolved.journeySegments.map((segment) => segment.type === 'transport' ? segment.mode : 'track'))
+        .toEqual(['track', 'ferry', 'track']);
+      expect(resolved.journeySegments[1].duration).toBe(3000);
+    });
+
+    it('places a card by the distance into its own leg, after the crossing', () => {
+      const resolved = resolveRecipe(recipe, islands.tracks, islands.names);
+      const [card] = resolved.textAnnotations;
+      const secondLeg = resolved.journeySegments[2];
+      const journey = buildComputedJourney(resolved.journeySegments, resolved.tracks)!;
+      const legStart = journey.segmentTimings[2];
+
+      expect(card.routeSegmentId).toBe(secondLeg.id);
+      expect(card.routeSegmentDistance).toBeCloseTo(3000, -1);
+      // After the 6 s leg and the 3 s ferry: 9 s + 3/10 of the second leg.
+      expect(card.progress * 15).toBeCloseTo(9 + 1.8, 1);
+      expect(card.routeDistance).toBeCloseTo(legStart.startDistance + 3000, -1);
+      expect(resolved.iconChanges[0].routeSegmentId).toBe(secondLeg.id);
+      expect(resolved.report.warnings.filter((warning) => warning.includes('marker is'))).toEqual([]);
+    });
+  });
+
+  it('names settings the app does not have, and suggests the trail style key', () => {
+    const resolved = resolveRecipe(
+      { tracks: [{ file: 'race.gpx' }], settings: { markerType: 'icon' } as never },
+      single.tracks,
+      single.names,
+    );
+    expect(resolved.report.warnings).toContain(
+      'settings.markerType is not a setting, so it is ignored. Did you mean settings.trailStyle.markerType?',
+    );
+  });
 });
