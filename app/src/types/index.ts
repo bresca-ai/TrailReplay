@@ -186,6 +186,10 @@ export interface IconChange {
   progress: number;
   /** Stable distance from the journey start, used when timing mode changes. */
   routeDistance?: number;
+  /** Stable journey-segment anchor, so a connector added before it does not move it. */
+  routeSegmentId?: string;
+  /** Distance in metres from the start of `routeSegmentId`. */
+  routeSegmentDistance?: number;
   icon: string;
   label?: string;
 }
@@ -199,6 +203,15 @@ export interface TextAnnotation {
   progress: number;
   /** Stable distance from the journey start, used when timing mode changes. */
   routeDistance?: number;
+  /**
+   * Stable journey-segment anchor. A journey-wide distance shifts by the
+   * length of any connector (a ferry, a drive) inserted before it, which put
+   * an island's day card out at sea on the previous crossing; the segment and
+   * the distance into it do not.
+   */
+  routeSegmentId?: string;
+  /** Distance in metres from the start of `routeSegmentId`. */
+  routeSegmentDistance?: number;
   lat: number;
   lon: number;
   title: string;

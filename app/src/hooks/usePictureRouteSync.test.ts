@@ -65,6 +65,50 @@ describe('usePictureRouteSync route actions', () => {
   });
 });
 
+describe('usePictureRouteSync connectors', () => {
+  beforeEach(() => useAppStore.setState(initialState, true));
+
+  it('keeps a card on its own leg when a ferry is added before it', async () => {
+    const first = unevenTrack();
+    const second = { ...unevenTrack(), id: 'island-b', points: unevenTrack().points.map((point) => ({ ...point, lat: point.lat + 0.3 })) };
+    useAppStore.setState((state) => {
+      state.tracks = [first, second];
+      state.activeTrackId = first.id;
+      state.journeySegments = [
+        { id: 'leg-a', type: 'track', trackId: first.id, duration: 10_000 },
+        { id: 'leg-b', type: 'track', trackId: second.id, duration: 10_000 },
+      ];
+      state.textAnnotations = [{
+        ...legacyAnnotation(second),
+        id: 'day-2',
+        routeDistance: first.totalDistance + 2_000,
+        progress: 0.6,
+      }];
+      state.playback.routeTimingMode = 'uniform';
+    });
+
+    renderHook(() => usePictureRouteSync());
+    await waitFor(() => expect(useAppStore.getState().textAnnotations[0].routeSegmentId).toBe('leg-b'));
+
+    const end = first.points.at(-1)!;
+    const start = second.points[0];
+    act(() => useAppStore.setState((state) => {
+      state.journeySegments.splice(1, 0, {
+        id: 'ferry', type: 'transport', mode: 'ferry', duration: 5_000, distance: 0,
+        from: { lat: end.lat, lon: end.lon }, to: { lat: start.lat, lon: start.lon },
+      });
+    }));
+
+    await waitFor(() => {
+      const [card] = useAppStore.getState().textAnnotations;
+      // 10 s leg + 5 s ferry, then 2 of the 9 km of the second leg.
+      expect(card.progress * 25).toBeGreaterThan(15);
+      expect(card.routeSegmentId).toBe('leg-b');
+      expect(card.routeSegmentDistance).toBeCloseTo(2_000, -1);
+    });
+  });
+});
+
 describe('media timing', () => {
   beforeEach(() => useAppStore.setState(initialState, true));
 

@@ -164,7 +164,11 @@ export interface AppState {
   setSelectedVideoId: (videoId: string | null) => void;
   addIconChange: (iconChange: IconChange) => void;
   removeIconChange: (iconChangeId: string) => void;
-  updateIconChangePosition: (iconChangeId: string, progress: number) => void;
+  updateIconChangePosition: (
+    iconChangeId: string,
+    progress: number,
+    anchor?: { routeDistance: number; routeSegmentId?: string; routeSegmentDistance?: number },
+  ) => void;
   addTextAnnotation: (annotation: TextAnnotation) => void;
   updateTextAnnotation: (annotationId: string, updates: Partial<TextAnnotation>) => void;
   removeTextAnnotation: (annotationId: string) => void;

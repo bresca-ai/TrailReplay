@@ -79,6 +79,26 @@ Or name them, when you want to control each one:
 Other keys: `name`, `color`, `activityIcon`, `visible`, `duration` (this leg's
 screen time in ms, overriding the automatic share).
 
+When a leg does not start where the previous one finished — the next island,
+the next trailhead — say how the journey got there with
+`transportFromPrevious`. The replay then travels between the two legs with
+that mode's marker (a boat for `ferry`) instead of jumping:
+
+```json
+"tracks": [
+  { "file": "lanzarote.gpx", "activityIcon": "3d-gravel-bike" },
+  { "file": "fuerteventura.gpx", "activityIcon": "3d-gravel-bike",
+    "transportFromPrevious": { "mode": "ferry", "duration": 3000 } }
+]
+```
+
+`mode` is one of `car` `bus` `train` `plane` `bike` `walk` `ferry`; the plain
+string form (`"transportFromPrevious": "ferry"`) is the same without a
+`duration`. `duration` is the crossing's screen time in ms (default: by
+distance, at most 10 s). Annotations, landmarks and icon changes on a leg stay
+measured along that leg, so a `km: 3` card on the second island appears 3 km
+after the ferry lands, not out at sea.
+
 ### How the routes relate
 
 | Key | Meaning |

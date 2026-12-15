@@ -166,10 +166,16 @@ export const createMediaSlice: AppSliceCreator<MediaSlice> = (set) => ({
       state.iconChanges = state.iconChanges.filter((entry) => entry.id !== iconChangeId);
     }),
 
-  updateIconChangePosition: (iconChangeId, progress) =>
+  updateIconChangePosition: (iconChangeId, progress, anchor) =>
     set((state) => {
       const iconChange = state.iconChanges.find((entry) => entry.id === iconChangeId);
-      if (iconChange) iconChange.progress = progress;
+      if (!iconChange) return;
+      iconChange.progress = progress;
+      if (anchor) {
+        iconChange.routeDistance = anchor.routeDistance;
+        iconChange.routeSegmentId = anchor.routeSegmentId;
+        iconChange.routeSegmentDistance = anchor.routeSegmentDistance;
+      }
     }),
 
   addTextAnnotation: (annotation) =>

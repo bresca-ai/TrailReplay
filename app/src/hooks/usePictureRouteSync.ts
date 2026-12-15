@@ -131,19 +131,44 @@ export function usePictureRouteSync() {
     }
 
     // Recipe-authored annotations and icon changes are route actions too.
-    // Retain a distance anchor so Constant Pace can move them with the marker.
+    // They are anchored like photos: a journey segment plus the distance into
+    // it. A journey-wide distance alone shifts by the length of any connector
+    // inserted before it, which once put an island's day card on the previous
+    // ferry crossing.
     const retimeAction = (
-      item: { id: string; progress: number; routeDistance?: number },
-      apply: (progress: number) => void,
+      item: { id: string; progress: number; routeDistance?: number; routeSegmentId?: string; routeSegmentDistance?: number },
+      apply: (update: { progress: number; routeDistance: number; routeSegmentId?: string; routeSegmentDistance?: number }) => void,
     ) => {
-      if (item.routeDistance === undefined) return;
+      let anchor = item.routeSegmentId !== undefined && item.routeSegmentDistance !== undefined
+        ? { segmentId: item.routeSegmentId, segmentDistance: item.routeSegmentDistance }
+        : null;
+      let anchoredDistance = anchor
+        ? routeDistanceForSegmentAnchor(computedJourney.segmentTimings, anchor.segmentId, anchor.segmentDistance)
+        : null;
+      if (anchoredDistance === null) {
+        // No anchor yet, or its segment was removed: adopt one from the
+        // journey-wide distance under the current layout.
+        if (item.routeDistance === undefined) return;
+        anchor = segmentAnchorForRouteDistance(computedJourney.segmentTimings, item.routeDistance);
+        anchoredDistance = item.routeDistance;
+      }
       const progress = progressForRouteDistance(
         computedJourney.coordinates,
         computedJourney.segmentTimings,
-        item.routeDistance,
+        anchoredDistance,
         routeTimingMode,
       );
-      if (progress !== null && Math.abs(progress - item.progress) > TOLERANCE) apply(progress);
+      if (progress === null) return;
+      const anchorChanged = item.routeSegmentId !== anchor?.segmentId
+        || item.routeSegmentDistance !== anchor?.segmentDistance
+        || item.routeDistance === undefined
+        || Math.abs(item.routeDistance - anchoredDistance) > TOLERANCE;
+      if (!anchorChanged && Math.abs(progress - item.progress) <= TOLERANCE) return;
+      apply({
+        progress,
+        routeDistance: anchoredDistance,
+        ...(anchor ? { routeSegmentId: anchor.segmentId, routeSegmentDistance: anchor.segmentDistance } : {}),
+      });
     };
 
     store.textAnnotations.forEach((annotation) => {
@@ -158,7 +183,7 @@ export function usePictureRouteSync() {
       // the annotation's map coordinate. Resolve it once and persist the
       // missing anchor; otherwise switching to Constant Pace silently leaves
       // the annotation on its old point-counted timeline position.
-      if (annotation.routeDistance === undefined) {
+      if (annotation.routeDistance === undefined && annotation.routeSegmentId === undefined) {
         const match = projectCoordinateToJourney(
           computedJourney,
           annotation.lat,
@@ -170,18 +195,19 @@ export function usePictureRouteSync() {
           store.updateTextAnnotation(annotation.id, {
             progress: match.progress,
             routeDistance: match.routeDistance,
+            ...(match.routeSegmentId !== undefined && match.routeSegmentDistance !== undefined
+              ? { routeSegmentId: match.routeSegmentId, routeSegmentDistance: match.routeSegmentDistance }
+              : {}),
           });
         }
         return;
       }
 
-      retimeAction(annotation, (progress) => {
-        store.updateTextAnnotation(annotation.id, { progress });
-      });
+      retimeAction(annotation, (update) => store.updateTextAnnotation(annotation.id, update));
     });
     store.iconChanges.forEach((iconChange) => retimeAction(
       iconChange,
-      (progress) => store.updateIconChangePosition(iconChange.id, progress),
+      (update) => store.updateIconChangePosition(iconChange.id, update.progress, update),
     ));
   }, [annotationCount, iconChangeCount, isExporting, journeySegments, pictureCount, routeTimingMode, tracks, videoCount]);
 }
