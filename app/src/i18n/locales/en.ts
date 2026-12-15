@@ -490,6 +490,8 @@ export const en = {
     errorSend: 'Failed to send feedback. Please try again.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'w',
     distance: 'Distance',
     duration: 'Duration',
     movingDuration: 'Moving',

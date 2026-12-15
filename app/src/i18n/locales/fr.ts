@@ -479,6 +479,8 @@ export const fr = {
     errorSend: 'Impossible d\'envoyer votre avis. Veuillez réessayer.',
   },
   stats: {
+    dayShort: 'j',
+    weekShort: 'sem',
     distance: 'Distance',
     duration: 'Durée',
     movingDuration: 'En mouvement',

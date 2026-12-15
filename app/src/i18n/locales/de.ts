@@ -479,6 +479,8 @@ export const de = {
     errorSend: 'Feedback konnte nicht gesendet werden. Bitte versuche es erneut.',
   },
   stats: {
+    dayShort: 'T',
+    weekShort: 'Wo',
     distance: 'Distanz',
     duration: 'Dauer',
     movingDuration: 'In Bewegung',

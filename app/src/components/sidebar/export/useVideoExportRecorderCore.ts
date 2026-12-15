@@ -204,10 +204,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     visibleStats.forEach((id) => {
       switch (id) {
         case 'duration':
-          values[id] = formatStatsDuration(currentStats.duration);
+          values[id] = formatStatsDuration(currentStats.duration, { day: t('stats.dayShort'), week: t('stats.weekShort') });
           break;
         case 'movingDuration':
-          values[id] = formatStatsDuration(currentStats.movingDuration);
+          values[id] = formatStatsDuration(currentStats.movingDuration, { day: t('stats.dayShort'), week: t('stats.weekShort') });
           break;
         case 'distance':
           values[id] = formatDistance(currentStats.distance, state.settings.unitSystem);

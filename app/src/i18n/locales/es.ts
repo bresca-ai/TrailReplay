@@ -479,6 +479,8 @@ export const es = {
     errorSend: 'No se pudo enviar el feedback. Inténtalo de nuevo.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'sem',
     distance: 'Distancia',
     duration: 'Duración',
     movingDuration: 'En movimiento',

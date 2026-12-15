@@ -244,6 +244,8 @@ export const zhTW = {
     popupBlockedBodyCopied: '瀏覽器封鎖了新分頁，但已複製你的回覆。請先儲存專案，再手動開啟討論並貼上。', error: '發生問題，請再試一次。', errorSend: '無法傳送回饋，請再試一次。',
   },
   stats: {
+    dayShort: '天',
+    weekShort: '週',
     distance: '距離', duration: '總時間', movingDuration: '移動時間', avgPace: '平均配速', pace: '配速', elev: '累積爬升', speed: '速度', altitude: '海拔', heartRateShort: '心率',
     label_distance: '距離', label_duration: '總時間', label_movingDuration: '移動時間', label_pace: '平均配速', label_elevation: '累積爬升', label_heartRate: '心率', label_speed: '速度', label_altitude: '海拔',
     cadence: '步頻／踏頻', power: '功率', bpm: 'bpm', rpm: 'rpm', watts: 'W', track: '軌跡', trackSingle: '條軌跡', trackPlural: '條軌跡', transport: '交通路段', transportSingle: '個轉場', transportPlural: '個轉場',

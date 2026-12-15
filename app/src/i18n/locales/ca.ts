@@ -479,6 +479,8 @@ export const ca = {
     errorSend: 'No s’ha pogut enviar el feedback. Torna-ho a provar.',
   },
   stats: {
+    dayShort: 'd',
+    weekShort: 'set',
     distance: 'Distància',
     duration: 'Durada',
     movingDuration: 'En moviment',
