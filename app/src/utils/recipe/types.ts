@@ -137,6 +137,12 @@ export interface RecipeAnnotation extends RecipeAnchor {
   holdDuration?: number;
   translations?: Partial<Record<LanguageCode, { title: string; subtitle?: string; eyebrow?: string; meta?: string; description?: string }>>;
   auto?: 'overnight-stops';
+  /**
+   * Open the leg named by `track`: the card sits at the leg's start and shares
+   * its slowdown with the marker's arrival animation (boat → bike…), so it adds
+   * no stop of its own and the marker stays on screen. `km` is ignored.
+   */
+  section?: boolean;
 }
 
 export interface RecipeIconChange extends RecipeAnchor {

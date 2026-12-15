@@ -53,8 +53,13 @@ export function markerClipDurations(icon: string): { enter: number; exit: number
   return CLIP_SECONDS[icon] ?? { enter: 0, exit: 0 };
 }
 
-/** Clips play a little faster than the standalone previews so the hold stays short. */
-export const MARKER_TRANSITION_SPEED = 1.15;
+/**
+ * Clips play much faster than the standalone previews. At 1.15 a bike → boat
+ * change held the replay for ~7.6 s, so a 5-island route with four ferries
+ * spent more time getting on and off boats than riding; ~3.2 s keeps the
+ * choreography readable without taking over the video.
+ */
+export const MARKER_TRANSITION_SPEED = 2.75;
 
 /** The user can stretch or squeeze the clips within these bounds (ms). */
 export const MARKER_TRANSITION_MIN_MS = 2000;

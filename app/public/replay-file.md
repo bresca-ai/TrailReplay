@@ -99,6 +99,18 @@ distance, at most 10 s). Annotations, landmarks and icon changes on a leg stay
 measured along that leg, so a `km: 3` card on the second island appears 3 km
 after the ferry lands, not out at sea.
 
+To open each leg with a card ("Day 2 – Fuerteventura"), give the annotation
+`"section": true` and its `track`. The card sits at the leg's start and shares
+the slowdown of the marker's arrival animation (the rider getting off the boat
+and back on the bike), so it adds no stop of its own and the marker stays on
+screen; `km` is ignored. On a leg with no arrival animation (the first one) the
+card's own `holdDuration` applies:
+
+```json
+{ "track": 1, "section": true, "title": "Día 2 - Fuerteventura",
+  "subtitle": "25 ene · 150 km · +2.068 m", "holdDuration": 2500 }
+```
+
 ### How the routes relate
 
 | Key | Meaning |
