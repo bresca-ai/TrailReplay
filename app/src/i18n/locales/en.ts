@@ -177,6 +177,18 @@ export const en = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Map filter',
     mapFilterHint: 'Applies to the map imagery only, so the route keeps its color.',
+    studioDetailTitle: "Studio export detail",
+    studioDetailHint: "Only affects videos exported in Studio quality. Higher detail downloads more map imagery so distant terrain stays sharp, which makes exports slower and needs more graphics memory. Saved on this device only.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "High",
+      maximum: "Maximum",
+    },
+    studioDetailLevelHints: {
+      standard: "Recommended. Sharp foreground and midground, lighter horizon.",
+      high: "One extra level of detail everywhere, horizon included. About twice the imagery on steep shots; best on a computer with a dedicated graphics card.",
+      maximum: "Full detail all the way to the horizon. Up to ten times the imagery: exports take much longer, and less powerful devices may run out of memory.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Muted',

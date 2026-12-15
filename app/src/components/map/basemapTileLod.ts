@@ -13,6 +13,13 @@ export const BASEMAP_TILE_COUNT_RATIO = 2;
 export const WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS = 11;
 export const WINTER_BASEMAP_TILE_COUNT_RATIO = 2;
 
+/** The bounded tile LOD parameters MapLibre should use for a basemap source. */
+export function basemapTileLodParams(sourceId: string): [maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number] {
+  return sourceId === 'sentinel-winter'
+    ? [WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO]
+    : [BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO];
+}
+
 /** Apply the same bounded imagery detail policy in preview and tile warmup. */
 export function applyConsistentBasemapTileLod(
   map: MapLibreMap,
@@ -24,11 +31,7 @@ export function applyConsistentBasemapTileLod(
   for (const sourceId of [presentation.sourceId, presentation.fallbackSourceId]) {
     if (!map.getSource(sourceId)) continue;
     try {
-      map.setSourceTileLodParams(
-        sourceId === 'sentinel-winter' ? WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS : BASEMAP_MAX_TILE_ZOOM_LEVELS,
-        sourceId === 'sentinel-winter' ? WINTER_BASEMAP_TILE_COUNT_RATIO : BASEMAP_TILE_COUNT_RATIO,
-        sourceId,
-      );
+      map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
       appliedSourceIds.push(sourceId);
     } catch {
       // Custom sources may not support MapLibre's tile LOD controls.

@@ -166,6 +166,18 @@ export const es = {
     heartRateZone: 'Zona {index}',
     mapFilterTitle: 'Filtro del mapa',
     mapFilterHint: 'Se aplica solo a la imagen del mapa, la ruta mantiene su color.',
+    studioDetailTitle: "Detalle de exportación Studio",
+    studioDetailHint: "Solo afecta a los vídeos exportados con calidad Studio. Más detalle descarga más imágenes del mapa para que el terreno lejano se vea nítido, lo que hace la exportación más lenta y requiere más memoria gráfica. Se guarda solo en este dispositivo.",
+    studioDetailLevels: {
+      standard: "Estándar",
+      high: "Alto",
+      maximum: "Máximo",
+    },
+    studioDetailLevelHints: {
+      standard: "Recomendado. Primer plano y plano medio nítidos, horizonte más ligero.",
+      high: "Un nivel de detalle extra en todo el encuadre, también en el horizonte. Aproximadamente el doble de imágenes en planos inclinados; ideal con una tarjeta gráfica dedicada.",
+      maximum: "Detalle completo hasta el horizonte. Hasta diez veces más imágenes: la exportación tarda mucho más y los dispositivos menos potentes pueden quedarse sin memoria.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Apagado',

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyStudioMapPresentation } from './studioMapPresentation';
-import { withStudioForegroundDetail } from './studioTileDetail';
+import { STUDIO_DETAIL_FADE_END_RATIO, STUDIO_DETAIL_FULL_RATIO, withStudioForegroundDetail, type TileZoomCalculator } from './studioTileDetail';
+import { WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO } from '@/components/map/basemapTileLod';
 
 function createMap() {
   const paint = new Map([['background:raster-fade-duration', 250]]);
@@ -55,5 +56,36 @@ describe('studio map presentation', () => {
     const zoom = withStudioForegroundDetail(() => 10);
     expect(zoom(15, 0, 100, 100, 45)).toBe(11);
     expect(zoom(15, 1000, 100, 100, 45)).toBe(10);
+  });
+
+  it('keeps the full boost through the midground and fades it out by 2.5x the target distance', () => {
+    const zoom = withStudioForegroundDetail(() => 10);
+    // Distances are camera-to-tile over camera-to-target (100).
+    expect(zoom(15, 0, STUDIO_DETAIL_FULL_RATIO * 100, 100, 45)).toBe(11);
+    expect(zoom(15, 0, 210, 100, 45)).toBeCloseTo(10.5);
+    expect(zoom(15, 0, STUDIO_DETAIL_FADE_END_RATIO * 100, 100, 45)).toBe(10);
+    expect(zoom(15, 0, 300, 100, 45)).toBe(10);
+    // A zero target distance must not boost the whole frame.
+    expect(zoom(15, 0, 100, 0, 45)).toBe(10);
+  });
+
+  it('adds one level everywhere for High and never drops below the target zoom for Maximum', () => {
+    const high = withStudioForegroundDetail(() => 10, 'high');
+    expect(high(15, 1000, 100, 100, 45)).toBe(11);
+    const maximum = withStudioForegroundDetail(() => 10, 'maximum');
+    expect(maximum(15, 1000, 100, 100, 45)).toBe(15);
+    const nearCamera = withStudioForegroundDetail(() => 15, 'maximum');
+    expect(nearCamera(15, 0, 100, 100, 45)).toBe(16);
+  });
+
+  it('passes the chosen detail to the basemap source and keeps each source budget', () => {
+    const { map, source } = createMap();
+    applyStudioMapPresentation(map, { highDetail: true, tileDetail: 'high', mapStyle: 'esri-clarity' });
+    expect((source.calculateTileZoom as TileZoomCalculator)(15, 1000, 100, 100, 45)).toBe(11);
+
+    const winter = createMap();
+    (winter.calls.getSource as ReturnType<typeof vi.fn>).mockImplementation((id: string) => id === 'sentinel-winter' ? winter.source : undefined);
+    applyStudioMapPresentation(winter.map, { highDetail: true, mapStyle: 'sentinel-winter' });
+    expect(winter.calls.setSourceTileLodParams).toHaveBeenCalledWith(WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO, 'sentinel-winter');
   });
 });

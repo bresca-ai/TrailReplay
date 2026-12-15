@@ -166,6 +166,18 @@ export const fr = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Filtre de la carte',
     mapFilterHint: "S'applique uniquement à l'imagerie de la carte : le tracé garde sa couleur.",
+    studioDetailTitle: "Détail de l'export Studio",
+    studioDetailHint: "Ne concerne que les vidéos exportées en qualité Studio. Plus de détail télécharge davantage d'imagerie pour garder le relief lointain net, ce qui ralentit l'export et demande plus de mémoire graphique. Enregistré sur cet appareil uniquement.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "Élevé",
+      maximum: "Maximum",
+    },
+    studioDetailLevelHints: {
+      standard: "Recommandé. Premier plan et plan moyen nets, horizon plus léger.",
+      high: "Un niveau de détail supplémentaire partout, horizon compris. Environ deux fois plus d'imagerie sur les plans inclinés ; idéal avec une carte graphique dédiée.",
+      maximum: "Détail complet jusqu'à l'horizon. Jusqu'à dix fois plus d'imagerie : l'export est beaucoup plus long et les appareils moins puissants peuvent manquer de mémoire.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Atténué',

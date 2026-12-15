@@ -56,6 +56,7 @@ import { assertMapContextAvailable } from './mapContextReadiness';
 import { getOverlayRefreshIntervalMs } from './exportOverlay';
 import { isExportProfilingEnabled, markExportProfileStage } from './exportProfiler';
 import { isWebCodecsMp4Supported, type Mp4CanvasEncoder } from './mp4CanvasEncoder';
+import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import type { StudioDeliveryJob, StudioDeliveryRequest } from './studioDelivery';
 import { useExportOverlayCapture } from './useExportOverlayCapture';
@@ -635,6 +636,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     const state = useAppStore.getState();
     studioMapPresentationRestoreRef.current = applyStudioMapPresentation(map, {
       highDetail: state.videoExportSettings.qualityMode === 'studio',
+      tileDetail: currentStudioTileDetail(),
       disableRasterFade: state.videoExportSettings.qualityMode === 'studio' || state.settings.show3DBuildings,
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,

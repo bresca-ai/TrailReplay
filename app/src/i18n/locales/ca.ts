@@ -166,6 +166,18 @@ export const ca = {
     heartRateZone: 'Zona {index}',
     mapFilterTitle: 'Filtre del mapa',
     mapFilterHint: "S'aplica només a la imatge del mapa; la ruta manté el seu color.",
+    studioDetailTitle: "Detall d'exportació Studio",
+    studioDetailHint: "Només afecta els vídeos exportats amb qualitat Studio. Més detall descarrega més imatges del mapa perquè el terreny llunyà es vegi nítid, cosa que alenteix l'exportació i requereix més memòria gràfica. Es desa només en aquest dispositiu.",
+    studioDetailLevels: {
+      standard: "Estàndard",
+      high: "Alt",
+      maximum: "Màxim",
+    },
+    studioDetailLevelHints: {
+      standard: "Recomanat. Primer pla i pla mitjà nítids, horitzó més lleuger.",
+      high: "Un nivell de detall extra a tot l'enquadrament, també a l'horitzó. Aproximadament el doble d'imatges en plans inclinats; ideal amb una targeta gràfica dedicada.",
+      maximum: "Detall complet fins a l'horitzó. Fins a deu vegades més imatges: l'exportació triga molt més i els dispositius menys potents es poden quedar sense memòria.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Apagat',

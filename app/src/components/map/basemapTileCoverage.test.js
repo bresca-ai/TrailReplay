@@ -40,4 +40,32 @@ describe('cinematic imagery tile coverage', () => {
     expect(bounded.length).toBeLessThan(unbounded.length / 3);
     expect(Math.max(...bounded.map((tile) => tile.canonical.z))).toBeGreaterThanOrEqual(15);
   });
+
+  // Studio tile budgets on a steep 4K shot over 3D terrain, where MapLibre
+  // varies tile zoom at every pitch. These ceilings catch a tweak that
+  // quietly multiplies the imagery an export downloads.
+  it.each([
+    ['standard', 650],
+    ['high', 1100],
+    ['maximum', 5500],
+  ])('keeps %s Studio detail within %i tiles on a steep 4K terrain shot', (detail, ceiling) => {
+    const transform = createMercatorTransform({
+      minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
+    });
+    transform.resize(3840, 2160);
+    transform.setCenter(new LngLat(-16.6, 28.27));
+    transform.setZoom(14);
+    transform.setPitch(85);
+    transform.setBearing(320);
+    const terrain = { getMinMaxElevation: () => ({ minElevation: 0, maxElevation: 2500 }) };
+    const cover = (calculateTileZoom) => coveringTiles(transform, {
+      tileSize: 256, minzoom: 0, maxzoom: 19, calculateTileZoom, terrain,
+    }).length;
+    const budgeted = createCalculateTileZoomFunction(4, 2);
+    const tiles = cover(withStudioForegroundDetail(budgeted, detail));
+    expect(tiles).toBeLessThan(ceiling);
+    if (detail !== 'standard') {
+      expect(tiles).toBeGreaterThan(cover(withStudioForegroundDetail(budgeted, 'standard')));
+    }
+  });
 });

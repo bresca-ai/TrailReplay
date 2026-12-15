@@ -166,6 +166,18 @@ export const de = {
     heartRateZone: 'Zone {index}',
     mapFilterTitle: 'Kartenfilter',
     mapFilterHint: 'Gilt nur für die Kartenbilder – die Route behält ihre Farbe.',
+    studioDetailTitle: "Studio-Exportdetail",
+    studioDetailHint: "Betrifft nur Videos, die in Studio-Qualität exportiert werden. Mehr Detail lädt mehr Kartenbilder, damit entferntes Gelände scharf bleibt – der Export dauert dann länger und braucht mehr Grafikspeicher. Wird nur auf diesem Gerät gespeichert.",
+    studioDetailLevels: {
+      standard: "Standard",
+      high: "Hoch",
+      maximum: "Maximum",
+    },
+    studioDetailLevelHints: {
+      standard: "Empfohlen. Scharfer Vorder- und Mittelgrund, leichterer Horizont.",
+      high: "Eine zusätzliche Detailstufe überall, auch am Horizont. Etwa doppelt so viele Kartenbilder bei steilen Perspektiven; am besten mit dedizierter Grafikkarte.",
+      maximum: "Volles Detail bis zum Horizont. Bis zu zehnmal so viele Kartenbilder: Der Export dauert deutlich länger, und schwächeren Geräten kann der Speicher ausgehen.",
+    },
     mapFilters: {
       none: 'Original',
       muted: 'Gedämpft',

@@ -84,6 +84,18 @@ export const zhTW = {
     show3dTerrain: '3D 地形', showHeartRate: '心率分色', showPictures: '顯示照片', heartRateZones: '心率區間', heartRateZone: '區間 {index}',
     mapFilterTitle: '地圖濾鏡', mapFilterHint: '僅調整底圖影像，保留路線原有的顏色。',
     mapFilters: { none: '原始', muted: '柔和', mono: '黑白', noir: '高對比黑白' },
+    studioDetailTitle: "Studio 匯出細節",
+    studioDetailHint: "僅影響以 Studio 品質匯出的影片。細節越高，會下載越多地圖影像，讓遠方地形保持清晰，但匯出會變慢並需要更多顯示記憶體。僅儲存在此裝置。",
+    studioDetailLevels: {
+      standard: "標準",
+      high: "高",
+      maximum: "最高",
+    },
+    studioDetailLevelHints: {
+      standard: "建議使用。前景與中景清晰，地平線較精簡。",
+      high: "整個畫面（包含地平線）多一級細節。陡峭視角約需兩倍影像；最適合配備獨立顯示卡的電腦。",
+      maximum: "細節完整延伸至地平線。影像量最多可達十倍：匯出時間大幅增加，效能較低的裝置可能記憶體不足。",
+    },
     enhancedTerrain: '增強地形陰影',
     winterLoading: '正在尋找冬季影像…',
     winterUnavailable: '此路線沒有可用的冬季影像，顯示衛星影像。',
