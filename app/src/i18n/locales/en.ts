@@ -184,8 +184,8 @@ export const en = {
       high: "High",
     },
     studioDetailLevelHints: {
-      standard: "Recommended. Sharp foreground and midground, lighter horizon.",
-      high: "One extra level of detail everywhere, horizon included. Mostly sharpens far-off coastlines and terrain; on most shots the difference is subtle. Loads up to 2.5 times the imagery, so exports take longer.",
+      standard: "Recommended. One imagery level across the whole frame for the whole video, so the map never shows squares from different zoom levels.",
+      high: "The same single level, one step sharper. Some imagery (open sea in particular) changes source at that step, and it takes about 4 times the downloads, so check the result.",
     },
     mapFilters: {
       none: 'Original',

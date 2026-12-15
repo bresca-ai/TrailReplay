@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyStudioMapPresentation } from './studioMapPresentation';
-import { STUDIO_DETAIL_FADE_END_RATIO, STUDIO_DETAIL_FULL_RATIO, withStudioForegroundDetail, type TileZoomCalculator } from './studioTileDetail';
+import { STUDIO_DETAIL_FADE_END_RATIO, STUDIO_DETAIL_FULL_RATIO, planStudioTileZoom, withStudioForegroundDetail, withStudioTileZoomPlan, type TileZoomCalculator } from './studioTileDetail';
 import { WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO } from '@/components/map/basemapTileLod';
 
 function createMap() {
@@ -84,5 +84,54 @@ describe('studio map presentation', () => {
     (winter.calls.getSource as ReturnType<typeof vi.fn>).mockImplementation((id: string) => id === 'sentinel-winter' ? winter.source : undefined);
     applyStudioMapPresentation(winter.map, { highDetail: true, mapStyle: 'sentinel-winter' });
     expect(winter.calls.setSourceTileLodParams).toHaveBeenCalledWith(WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO, 'sentinel-winter');
+  });
+
+  describe('one imagery level for the whole export', () => {
+    // Budgeted zoom falls one level per 100 units of distance: 13 at the camera.
+    const base: TileZoomCalculator = (_zoom, distance2d) => 13.5 - distance2d / 100;
+
+    it('draws every tile from the planned level down to fromZoom at that level, the far band as before', () => {
+      const zoom = withStudioTileZoomPlan(base, { zoom: 13, fromZoom: 11 });
+      expect(zoom(12, 0, 0, 1, 45)).toBe(13);
+      expect(zoom(12, 200, 0, 1, 45)).toBe(13);
+      expect(zoom(12, 300, 0, 1, 45)).toBe(10.5);
+    });
+
+    it('plans the native level for the route zoom and widens it until the budget is reached', () => {
+      // Tiles grow 4x per extra raised level.
+      const maxTilesFor = (calculate: TileZoomCalculator) => {
+        const raised = [0, 100, 200, 300].filter((distance) => calculate(12, distance, 0, 1, 45) === 13).length;
+        return 100 * 4 ** raised;
+      };
+      expect(planStudioTileZoom({ base, routeZooms: [12.4, 12.6, 12.7], maxTilesFor, budget: 7000 }))
+        .toEqual({ zoom: 13, fromZoom: 11, maxTiles: 6400 });
+      expect(planStudioTileZoom({ base, routeZooms: [12.4, 12.6, 12.7], maxTilesFor, budget: 2000 }))
+        .toEqual({ zoom: 13, fromZoom: 12, maxTiles: 1600 });
+    });
+
+    it('raises the level for High detail and gives up when nothing fits', () => {
+      const calls: number[] = [];
+      const plan = planStudioTileZoom({
+        base, routeZooms: [12.6], detail: 'high', budget: 10,
+        maxTilesFor: (calculate) => { calls.push(calculate(12, 0, 0, 1, 45)); return 100; },
+      });
+      expect(calls[0]).toBe(14);
+      expect(plan).toBeNull();
+      expect(planStudioTileZoom({ base, routeZooms: [], maxTilesFor: () => 0 })).toBeNull();
+    });
+
+    it('installs the plan on the basemap source and reports it', () => {
+      const { map, source, original } = createMap();
+      const reported: unknown[] = [];
+      const restore = applyStudioMapPresentation(map, {
+        highDetail: true, mapStyle: 'esri-clarity',
+        planTileZoom: (budgeted) => { expect(budgeted).toBe(original); return { zoom: 12, fromZoom: 9, maxTiles: 50 }; },
+        onTileZoomPlan: (plan) => reported.push(plan),
+      });
+      expect(reported).toEqual([{ zoom: 12, fromZoom: 9, maxTiles: 50 }]);
+      expect((source.calculateTileZoom as TileZoomCalculator)(15, 0, 0, 1, 45)).toBe(12);
+      restore();
+      expect(source.calculateTileZoom).toBe(original);
+    });
   });
 });

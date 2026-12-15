@@ -173,8 +173,8 @@ export const ca = {
       high: "Alt",
     },
     studioDetailLevelHints: {
-      standard: "Recomanat. Primer pla i pla mitjà nítids, horitzó més lleuger.",
-      high: "Un nivell de detall extra a tot l'enquadrament, també a l'horitzó. Sobretot afina costes i relleu llunyans; en la majoria de plans la diferència és subtil. Carrega fins a 2,5 vegades més imatges, de manera que l'exportació triga més.",
+      standard: "Recomanat. Un sol nivell d'imatge a tot l'enquadrament durant tot el vídeo, perquè el mapa no mostri mai quadres de nivells de zoom diferents.",
+      high: "El mateix nivell únic, un pas més nítid. Algunes imatges (sobretot el mar obert) canvien de font en aquest pas i descarrega unes 4 vegades més, així que revisa el resultat.",
     },
     mapFilters: {
       none: 'Original',

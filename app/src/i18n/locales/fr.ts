@@ -173,8 +173,8 @@ export const fr = {
       high: "Élevé",
     },
     studioDetailLevelHints: {
-      standard: "Recommandé. Premier plan et plan moyen nets, horizon plus léger.",
-      high: "Un niveau de détail supplémentaire partout, horizon compris. Affine surtout les côtes et le relief lointains ; sur la plupart des plans, la différence est subtile. Charge jusqu'à 2,5 fois plus d'imagerie, l'export prend donc plus de temps.",
+      standard: "Recommandé. Un seul niveau d'imagerie sur tout le cadre pendant toute la vidéo, pour que la carte ne montre jamais de carrés de niveaux de zoom différents.",
+      high: "Le même niveau unique, un cran plus net. Certaines images (la haute mer surtout) changent de source à ce cran, et il télécharge environ 4 fois plus : vérifiez le résultat.",
     },
     mapFilters: {
       none: 'Original',

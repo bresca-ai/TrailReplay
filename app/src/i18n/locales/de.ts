@@ -173,8 +173,8 @@ export const de = {
       high: "Hoch",
     },
     studioDetailLevelHints: {
-      standard: "Empfohlen. Scharfer Vorder- und Mittelgrund, leichterer Horizont.",
-      high: "Eine zusätzliche Detailstufe überall, auch am Horizont. Schärft vor allem entfernte Küsten und Gelände; bei den meisten Einstellungen ist der Unterschied gering. Lädt bis zu 2,5-mal so viele Kartenbilder, daher dauert der Export länger.",
+      standard: "Empfohlen. Eine einzige Bildstufe im ganzen Bild für das ganze Video, damit die Karte nie Quadrate aus verschiedenen Zoomstufen zeigt.",
+      high: "Dieselbe einzelne Stufe, eine Stufe schärfer. Manche Bilder (vor allem offenes Meer) wechseln dort die Quelle, und es lädt etwa viermal so viel – prüfe das Ergebnis.",
     },
     mapFilters: {
       none: 'Original',

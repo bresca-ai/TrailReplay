@@ -56,3 +56,74 @@ export function withStudioForegroundDetail(base: TileZoomCalculator, detail: Stu
     return budgeted + standardDetailWeight(distance2d, distanceZ, centerDistance);
   };
 }
+
+/**
+ * One imagery zoom level for the whole export.
+ *
+ * Every tile whose budgeted zoom reaches `fromZoom` is drawn at `zoom`; only
+ * the far band below that keeps MapLibre's distance-based levels.
+ *
+ * Satellite imagery is not one picture at many resolutions: each zoom level
+ * can come from a different source. Esri World Imagery draws the sea as a
+ * flat navy up to z13 and as a different, patchy photo from z14, and land
+ * shifts palette at the same step. With distance-based levels a pitched frame
+ * mixes those sources, so squares of a different sea and land colour move
+ * through every shot. A single level for the whole route keeps the frame one
+ * picture.
+ */
+export interface StudioTileZoomPlan {
+  zoom: number;
+  fromZoom: number;
+  /** Largest tile count of any planned camera pose, for diagnostics. */
+  maxTiles: number;
+}
+
+/**
+ * Tiles one export frame may cover at the export's own canvas size. At 256 px
+ * RGBA a tile is 256 KB of texture, so this is about 400 MB of imagery.
+ */
+export const STUDIO_TILE_BUDGET = 1600;
+
+/** How far below the planned level a tile may be raised to it. */
+const MAX_RAISED_LEVELS = 3;
+
+export function withStudioTileZoomPlan(base: TileZoomCalculator, plan: Pick<StudioTileZoomPlan, 'zoom' | 'fromZoom'>): TileZoomCalculator {
+  return (zoom, distance2d, distanceZ, centerDistance, fov) => {
+    const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
+    return Math.floor(budgeted) >= plan.fromZoom ? plan.zoom : budgeted;
+  };
+}
+
+/**
+ * Pick the export's imagery level before recording.
+ *
+ * The level is the one that draws imagery at its native resolution at the
+ * route camera's typical zoom (one higher for `high` detail). The uniform
+ * region then grows towards the horizon for as long as the busiest planned
+ * pose stays within `budget` tiles; if even the camera's own surroundings do
+ * not fit, the level steps down. `maxTilesFor` returns the busiest pose's
+ * tile count for a calculator. Returns null when nothing fits, which keeps
+ * the distance-based Studio detail.
+ */
+export function planStudioTileZoom(options: {
+  base: TileZoomCalculator;
+  routeZooms: number[];
+  maxTilesFor: (calculate: TileZoomCalculator) => number;
+  detail?: StudioTileDetail;
+  budget?: number;
+  /** Zoom offset from the map's 512 px tile size to the source's 256 px tiles. */
+  tileSizeZoomOffset?: number;
+}): StudioTileZoomPlan | null {
+  const { base, routeZooms, maxTilesFor, detail = 'standard', budget = STUDIO_TILE_BUDGET, tileSizeZoomOffset = 1 } = options;
+  const zooms = routeZooms.filter(Number.isFinite).sort((a, b) => a - b);
+  if (zooms.length === 0) return null;
+  const median = zooms[Math.floor(zooms.length / 2)];
+  const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0);
+  for (let zoom = native; zoom >= native - 2; zoom -= 1) {
+    for (let fromZoom = zoom - MAX_RAISED_LEVELS; fromZoom <= zoom; fromZoom += 1) {
+      const maxTiles = maxTilesFor(withStudioTileZoomPlan(base, { zoom, fromZoom }));
+      if (maxTiles <= budget) return { zoom, fromZoom, maxTiles };
+    }
+  }
+  return null;
+}

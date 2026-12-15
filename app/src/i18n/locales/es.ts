@@ -173,8 +173,8 @@ export const es = {
       high: "Alto",
     },
     studioDetailLevelHints: {
-      standard: "Recomendado. Primer plano y plano medio nítidos, horizonte más ligero.",
-      high: "Un nivel de detalle extra en todo el encuadre, también en el horizonte. Sobre todo afina costas y relieve lejanos; en la mayoría de planos la diferencia es sutil. Carga hasta 2,5 veces más imágenes, así que la exportación tarda más.",
+      standard: "Recomendado. Un solo nivel de imagen en todo el encuadre durante todo el vídeo, para que el mapa nunca muestre cuadros de distintos niveles de zoom.",
+      high: "El mismo nivel único, un paso más nítido. Algunas imágenes (sobre todo el mar abierto) cambian de fuente en ese paso y descarga unas 4 veces más, así que revisa el resultado.",
     },
     mapFilters: {
       none: 'Original',
