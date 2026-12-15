@@ -223,6 +223,13 @@ full-frame reset before drawing the map: a transparent map pixel otherwise leave
 terrain, labels or a cover from the previous recording frame behind, producing
 repeated ground textures above the horizon during steep pans.
 
+The Terrarium elevation tiles include bathymetry, so offshore pixels hold the
+sea-floor depth (about -3 km 40 km off Tenerife). Draped over that relief, the
+ocean sloped away from the coast and met the sky in a tilted edge.
+`seaLevelTerrain.ts` raises every below-sea-level pixel to 0 m as tiles are
+read through the `trailcache` protocol, so the sea is a flat surface with a
+level horizon. Dry land below sea level (Dead Sea, Death Valley) is raised too.
+
 ### Cinematic tile budget
 
 `basemapTileLod.ts` keeps imagery at one zoom level with hysteresis. Its
