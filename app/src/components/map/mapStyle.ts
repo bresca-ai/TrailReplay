@@ -15,6 +15,17 @@ export function winterLowResTileUrl(date: string): string {
   return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 }
 
+// Winter (Sentinel) imagery is hidden from map pickers while its pipeline is
+// reworked. Its sources, API and hooks stay in place so it can be re-enabled
+// by flipping this flag. Projects saved with it open on the default basemap.
+export const WINTER_BASEMAP_ENABLED = false;
+
+/** Whether a stored map style can be offered to and restored for users. */
+export function isSelectableMapStyle(style: string): boolean {
+  if (!Object.hasOwn(BASEMAP_PRESENTATIONS, style)) return false;
+  return WINTER_BASEMAP_ENABLED || style !== 'sentinel-winter';
+}
+
 export const BASEMAP_PRESENTATIONS: Record<string, {
   fallbackLayerId: string;
   fallbackSourceId: string;

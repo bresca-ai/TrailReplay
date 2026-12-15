@@ -280,7 +280,7 @@ export const SEO_LANDING_PAGES: Record<SeoLandingSlug, SeoLandingPageConfig> = {
     stepsIntro: 'Drop any GPS file from Strava, Garmin, Coros, Suunto, or Wikiloc directly into TrailReplay and customize every detail before exporting.',
     steps: [
       { title: 'Bring any GPX, KML, or FIT file', body: 'Import single activities, combine multi-day journeys, or compare two routes side by side — all parsed locally in your browser.' },
-      { title: 'Pick terrain and map style', body: 'Switch between satellite, topographic, winter Sentinel imagery, street maps, 3D terrain relief, and slope or ski overlays.' },
+      { title: 'Pick terrain and map style', body: 'Switch between satellite, topographic, street maps, 3D terrain relief, and slope or ski overlays.' },
       { title: 'Direct the camera and story', body: 'Use automatic follow modes or set cinematic camera keyframes, then add photos, silent clips, aid-station notes, and live stats.' },
       { title: 'Export in any format', body: 'Download MP4 or WebM videos in 16:9 landscape, 9:16 vertical, 4:5 portrait, or 1:1 square with no subscription lock.' },
     ],
