@@ -107,6 +107,7 @@ function annotationFrom(
   id: string,
   title: string,
   { progress, routeDistance, segmentId, segmentDistance }: JourneyAnchor,
+  sectionSegmentId?: string,
 ): TextAnnotation {
   // Route annotations are authored for the finished replay. A field note is
   // the readable, timed treatment; map captions remain available when the
@@ -119,6 +120,7 @@ function annotationFrom(
     progress,
     routeDistance,
     ...(segmentId ? { routeSegmentId: segmentId, routeSegmentDistance: segmentDistance } : {}),
+    ...(sectionSegmentId ? { routeSectionSegmentId: sectionSegmentId } : {}),
     lat: at.lat,
     lon: at.lon,
     title,
@@ -403,10 +405,11 @@ export function resolveRecipe(
       }
       return;
     }
-    const at = anchorOnRoute(spec, legs, label);
+    const at = anchorOnRoute(spec.section ? { track: spec.track, km: 0 } : spec, legs, label);
     const title = spec.title ?? '';
     const anchor = anchorAt(at, title);
-    annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, anchor));
+    const sectionSegmentId = spec.section ? legSegmentIds.get(at.leg.track) : undefined;
+    annotations.push(annotationFrom(spec, at, spec.id ?? createId('recipe-note'), title, anchor, sectionSegmentId));
     annotationEntries.push(entry(
       title, at, anchor.progress, markerOffAt, totalMs, spec.displayDuration ?? DEFAULT_ANNOTATION_MS,
     ));

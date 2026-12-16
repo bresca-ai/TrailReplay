@@ -3,6 +3,7 @@ import { parseGPX } from '@/utils/gpxParser';
 import { buildComputedJourney, progressForRouteDistance } from '@/utils/journeyUtils';
 import { resolveRecipe } from './resolveRecipe';
 import { RecipeError } from './types';
+import { combineAnnotationAndMarkerHolds, computeMarkerTransitions, markerTransitionHolds } from '@/utils/markerTransitions';
 
 /** A straight north-bound leg, so distances are easy to reason about. */
 function leg(options: {
@@ -531,6 +532,29 @@ describe('resolveRecipe', () => {
       expect(card.routeDistance).toBeCloseTo(legStart.startDistance + 3000, -1);
       expect(resolved.iconChanges[0].routeSegmentId).toBe(secondLeg.id);
       expect(resolved.report.warnings.filter((warning) => warning.includes('marker is'))).toEqual([]);
+    });
+
+    it('opens a leg with a section card that shares the arrival animation', () => {
+      const resolved = resolveRecipe({
+        ...recipe,
+        tracks: recipe.tracks.map((track) => ({ ...track, activityIcon: '3d-gravel-bike' })),
+        annotations: [{ track: 1, km: 3, title: 'Day 2', section: true, holdDuration: 2500 }],
+        iconChanges: [],
+      }, islands.tracks, islands.names);
+      const [card] = resolved.textAnnotations;
+      const secondLeg = resolved.journeySegments[2];
+      const transitions = computeMarkerTransitions({
+        segments: resolved.journeySegments, tracks: resolved.tracks, routeTimingMode: 'uniform',
+        markerType: 'icon', comparisonActive: false,
+      });
+      const arrival = transitions.find((transition) => transition.segmentId === secondLeg.id)!;
+
+      expect(card.routeSectionSegmentId).toBe(secondLeg.id);
+      // At the leg's start (9 s of 15), the moment the boat → bike animation plays.
+      expect(card.progress).toBeCloseTo(arrival.progress, 3);
+      // It rides that animation's slowdown instead of adding its own.
+      const [combined] = combineAnnotationAndMarkerHolds(resolved.textAnnotations, markerTransitionHolds(transitions));
+      expect(combined.holdDuration).toBe(0);
     });
   });
 

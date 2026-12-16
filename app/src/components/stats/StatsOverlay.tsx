@@ -97,7 +97,11 @@ export function StatsOverlay({ compact = false, layout = 'default', variant = 'd
       id: 'elevation',
       icon: <Mountain className={iconCls} />,
       label: t('stats.elev'),
-      value: isInTransport ? '--' : formatElevation(currentStats.elevationGain, settings.unitSystem),
+      // A ferry adds no climb: the running total holds. Per-day stats have no
+      // day to report between legs.
+      value: isInTransport && settings.journeyStatsMode === 'per-track'
+        ? '--'
+        : formatElevation(currentStats.elevationGain, settings.unitSystem),
     },
     {
       id: 'speed',

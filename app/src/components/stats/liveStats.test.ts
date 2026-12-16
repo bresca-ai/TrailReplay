@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GPXPoint, GPXTrack, TrackSegment } from '@/types';
+import type { GPXPoint, GPXTrack, JourneySegment, TrackSegment } from '@/types';
 import { createDefaultSettings } from '@/store/defaults';
 import { buildComputedJourney } from '@/utils/journeyUtils';
 import { calculateCurrentLiveStats, elapsedTrackTime } from './liveStats';
@@ -165,6 +165,46 @@ describe('calculateCurrentLiveStats', () => {
     });
 
     expect(stats.elevationGain).toBe(0);
+  });
+
+  it('does not count a ferry between legs as distance', () => {
+    const tracks = [track('first', [100, 150, 200]), track('second', [300, 320, 310])];
+    // Second leg starts 50 km north of where the first ends, across the sea.
+    tracks[1].points = tracks[1].points.map((entry) => ({ ...entry, lat: entry.lat + 0.45 }));
+    const end = tracks[0].points.at(-1)!;
+    const start = tracks[1].points[0];
+    const segments: JourneySegment[] = [
+      { id: 'segment-first', type: 'track', trackId: 'first', duration: 1000 },
+      { id: 'ferry', type: 'transport', mode: 'ferry', from: { lat: end.lat, lon: end.lon }, to: { lat: start.lat, lon: start.lon }, duration: 1000, distance: 50_000 },
+      { id: 'segment-second', type: 'track', trackId: 'second', duration: 1000 },
+    ];
+    const computedJourney = buildComputedJourney(segments, tracks)!;
+    const ferry = computedJourney.segmentTimings[1];
+    expect(ferry.endDistance - ferry.startDistance).toBeGreaterThan(40_000);
+    const common = {
+      activeTrack: tracks[0],
+      computedJourney,
+      playbackProgress: 0.5,
+      restartPerTrack: false,
+      segmentTimings: computedJourney.segmentTimings,
+      totalDistance: computedJourney.totalDistance,
+      tracks,
+    };
+
+    const midCrossing = calculateCurrentLiveStats({
+      ...common,
+      currentPosition: { ...end, distance: (ferry.endDistance - ferry.startDistance) / 2, segmentIndex: 1, segmentType: 'transport' as const },
+    });
+    const onSecondLeg = calculateCurrentLiveStats({
+      ...common,
+      playbackProgress: 0.85,
+      currentPosition: { ...tracks[1].points[1], segmentIndex: 2, segmentType: 'track' as const, trackId: 'second' },
+    });
+
+    expect(midCrossing.distance).toBe(1000);
+    expect(midCrossing.elevationGain).toBe(100);
+    expect(onSecondLeg.distance).toBe(1500);
+    expect(onSecondLeg.elevationGain).toBe(120);
   });
 
   it('can restart distance, duration, pace basis, and elevation for each track', () => {
