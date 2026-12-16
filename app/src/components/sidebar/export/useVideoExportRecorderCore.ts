@@ -223,7 +223,8 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
               );
           break;
         case 'elevation':
-          values[id] = isInTransport
+          // Same rule as StatsOverlay: the running climb holds across a ferry.
+          values[id] = isInTransport && state.settings.journeyStatsMode === 'per-track'
             ? '--'
             : formatElevation(currentStats.elevationGain, state.settings.unitSystem);
           break;

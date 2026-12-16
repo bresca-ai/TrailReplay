@@ -300,10 +300,31 @@ export function calculateCurrentLiveStats({
     : activeTrack;
   const resetThisSegment = restartPerTrack && segmentTimings.length > 1;
 
-  let distance = totalDistance * playbackProgress;
-  if (currentTiming) distance = currentTiming.startDistance + (currentPosition.distance ?? 0);
-  else distance = currentPosition.distance ?? distance;
-  if (resetThisSegment) distance = currentPosition.distance ?? 0;
+  // Position along the whole journey, transport legs included: the rolling
+  // speed looks coordinates up by this distance.
+  let journeyDistance = totalDistance * playbackProgress;
+  if (currentTiming) journeyDistance = currentTiming.startDistance + (currentPosition.distance ?? 0);
+  else journeyDistance = currentPosition.distance ?? journeyDistance;
+
+  // The distance stat is what was ridden or run: a ferry or flight between
+  // legs adds nothing, so the counter holds still while the boat moves.
+  const riddenDistance = (timing: SegmentTiming) => (
+    timing.type === 'track' ? Math.max(0, timing.endDistance - timing.startDistance) : 0
+  );
+  const inTransport = currentTiming !== undefined && currentTiming.type !== 'track';
+  let distance = journeyDistance;
+  if (resetThisSegment) {
+    // Between legs, keep showing the leg that just finished until the next starts.
+    const finishedLeg = inTransport
+      ? [...segmentTimings].reverse().find((timing) => timing.type === 'track' && timing.segmentIndex < currentTiming.segmentIndex)
+      : undefined;
+    distance = inTransport ? (finishedLeg ? riddenDistance(finishedLeg) : 0) : (currentPosition.distance ?? 0);
+  } else if (currentTiming) {
+    distance = segmentTimings
+      .filter((timing) => timing.segmentIndex < currentTiming.segmentIndex)
+      .reduce((sum, timing) => sum + riddenDistance(timing), 0)
+      + (inTransport ? 0 : (currentPosition.distance ?? 0));
+  }
 
   const durationForMode = (mode: DurationMode): number => {
     if (!resetThisSegment) {
@@ -322,7 +343,7 @@ export function calculateCurrentLiveStats({
   const movingDuration = durationForMode('moving');
 
   const rollingSpeed = completedKilometerSpeed(
-    distance,
+    resetThisSegment ? distance : journeyDistance,
     resetThisSegment && currentTrack
       ? (targetMeters) => coordinateAtDistance(currentTrack.points, targetMeters)
       : (targetMeters) => coordinateAtJourneyDistance(
