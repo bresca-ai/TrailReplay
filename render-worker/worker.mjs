@@ -87,18 +87,31 @@ async function reencodeWithFfmpeg(inputPath, outputPath) {
     '-y',
     '-i',
     inputPath,
+    '-vf',
+    'unsharp=3:3:0.35:3:3:0.0',
     '-c:v',
     'libx264',
+    '-profile:v',
+    'high',
     '-preset',
-    'medium',
+    'slow',
     '-crf',
-    '18',
+    '16',
     '-pix_fmt',
     'yuv420p',
     '-movflags',
     '+faststart',
     outputPath,
   ]);
+}
+
+async function isFfmpegAvailable() {
+  try {
+    await execFileAsync('ffmpeg', ['-version']);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function renderReplay({
@@ -130,7 +143,8 @@ async function renderReplay({
   try {
     const context = await browser.newContext({
       acceptDownloads: true,
-      viewport: { width: 1280, height: 720 },
+      viewport: { width: 1920, height: 1080 },
+      deviceScaleFactor: 2,
     });
     const page = await context.newPage();
 
@@ -139,7 +153,7 @@ async function renderReplay({
     });
 
     const targetUrl = `${appUrl.replace(/\/$/, '')}/?headlessRender=1&localStudioDownload=1`;
-    await onProgress(15, 'Opening TrailReplay renderer');
+    await onProgress(10, 'Opening TrailReplay studio renderer');
     await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
 
     await page.waitForFunction(
@@ -148,11 +162,15 @@ async function renderReplay({
       { timeout: 60_000 }
     );
 
-    await onProgress(30, 'Loading .replay payload');
+    await onProgress(18, 'Loading .replay project');
     const replayBase64 = replayBuffer.toString('base64');
     await page.evaluate(
       async ({ base64, renderQuality, renderFps }) => {
-        await window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, {
+        const api = window.__TRAILREPLAY_RENDER__;
+        await api.loadReplayBase64(base64, 'project.replay');
+        api.setExportSettings({
+          format: 'mp4',
+          qualityMode: 'studio',
           quality: renderQuality,
           fps: renderFps,
         });
@@ -160,30 +178,49 @@ async function renderReplay({
       { base64: replayBase64, renderQuality: quality, renderFps: fps }
     );
 
-    await onProgress(45, 'Rendering video');
+    await onProgress(25, 'Preloading high-detail map & terrain tiles along route');
+    await page.evaluate(async () => {
+      if (typeof window.__TRAILREPLAY_RENDER__?.preloadRouteTiles === 'function') {
+        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(32);
+      }
+    });
+
+    await onProgress(35, 'Starting Studio frame-by-frame render');
     const downloadPromise = page.waitForEvent('download', { timeout: timeoutMs });
 
-    await page.evaluate(
-      async ({ renderQuality, renderFps }) => {
-        const api = window.__TRAILREPLAY_RENDER__;
-        if (typeof api.startExport === 'function') {
-          await api.startExport({ quality: renderQuality, fps: renderFps });
-        } else if (typeof api.exportVideo === 'function') {
-          await api.exportVideo({ quality: renderQuality, fps: renderFps });
-        } else {
-          throw new Error('window.__TRAILREPLAY_RENDER__.startExport is not available');
-        }
-      },
-      { renderQuality: quality, renderFps: fps }
-    );
+    await page.evaluate(async () => {
+      await window.__TRAILREPLAY_RENDER__.startExport();
+    });
 
-    const download = await downloadPromise;
-    await onProgress(80, 'Saving rendered video');
+    let lastReported = 35;
+    const progressTimer = setInterval(async () => {
+      try {
+        const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
+        if (status && typeof status.exportProgress === 'number') {
+          const mapped = Math.min(85, Math.max(35, Math.round(35 + (status.exportProgress / 100) * 50)));
+          if (mapped > lastReported) {
+            lastReported = mapped;
+            await onProgress(mapped, status.exportStage || 'Rendering frames');
+          }
+        }
+      } catch {
+        // Ignore transient evaluation errors while download completes.
+      }
+    }, 1500);
+
+    let download;
+    try {
+      download = await downloadPromise;
+    } finally {
+      clearInterval(progressTimer);
+    }
+
+    await onProgress(88, 'Saving rendered video');
     await download.saveAs(rawOutputPath);
 
     let resultPath = rawOutputPath;
-    if (useFfmpeg) {
-      await onProgress(90, 'Re-encoding with FFmpeg');
+    if (useFfmpeg && (await isFfmpegAvailable())) {
+      await onProgress(92, 'Mastering video with FFmpeg (CRF 16)');
       await reencodeWithFfmpeg(rawOutputPath, finalOutputPath);
       resultPath = finalOutputPath;
     }
@@ -213,7 +250,7 @@ async function reportJobUpdate(updateUrl, secret, payload) {
 
 async function uploadJobVideo(updateUrl, secret, mp4Buffer) {
   const response = await fetch(updateUrl, {
-    method: 'PUT',
+    method: 'POST',
     headers: {
       Authorization: `Bearer ${secret}`,
       'Content-Type': 'video/mp4',
@@ -259,7 +296,9 @@ async function runPollingLoop(args) {
   const secret = process.env.RENDER_WORKER_SECRET;
   const appUrl = (args.url || process.env.APP_URL || apiBaseUrl).replace(/\/$/, '');
   const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS || DEFAULT_POLL_INTERVAL_MS);
-  const useFfmpeg = args.ffmpeg || /^(1|true|yes)$/i.test(process.env.USE_FFMPEG || '');
+  const useFfmpeg = process.env.USE_FFMPEG
+    ? /^(1|true|yes)$/i.test(process.env.USE_FFMPEG)
+    : true;
   const timeoutMs = Number(process.env.RENDER_TIMEOUT_MS || args.timeout || DEFAULT_RENDER_TIMEOUT_MS);
 
   let stopping = false;

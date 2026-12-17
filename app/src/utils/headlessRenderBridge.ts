@@ -1,5 +1,6 @@
 import { useAppStore } from '@/store/useAppStore';
 import type { VideoExportSettings } from '@/types';
+import { mapGlobalRef } from '@/utils/mapRef';
 import { hydrateProject } from '@/utils/projectFile/hydrateProject';
 import { parseReplayArchive } from '@/utils/projectFile/parseReplayArchive';
 
@@ -19,6 +20,14 @@ export interface HeadlessRenderBridge {
   ) => Promise<{ trackCount: number; pictureCount: number }>;
   getStatus: () => HeadlessRenderStatus;
   setExportSettings: (partial: Partial<VideoExportSettings>) => void;
+  preloadRouteTiles: (sampleCount?: number) => Promise<{ sampled: number }>;
+  startExport: () => Promise<void>;
+}
+
+let registeredExportStarter: (() => void) | null = null;
+
+export function registerHeadlessExportStarter(starter: (() => void) | null): void {
+  registeredExportStarter = starter;
 }
 
 declare global {
@@ -72,6 +81,65 @@ export function installHeadlessRenderBridge(): void {
 
     setExportSettings(partial: Partial<VideoExportSettings>) {
       useAppStore.getState().setVideoExportSettings(partial);
+    },
+
+    async preloadRouteTiles(sampleCount = 32) {
+      const map = mapGlobalRef.current;
+      const state = useAppStore.getState();
+      const allPoints = state.tracks.flatMap((track) => track.points);
+      if (!map || allPoints.length === 0) return { sampled: 0 };
+
+      const count = Math.max(2, Math.min(sampleCount, allPoints.length));
+      const zoom = Math.max(13, state.cameraSettings.zoom || 14);
+      const pitch = state.cameraSettings.pitch ?? 55;
+      const savedCenter = map.getCenter();
+      const savedZoom = map.getZoom();
+      const savedPitch = map.getPitch();
+      const savedBearing = map.getBearing();
+
+      const waitForIdle = (timeoutMs = 4_000) =>
+        new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            window.clearTimeout(timer);
+            map.off('idle', finish);
+            resolve();
+          };
+          const timer = window.setTimeout(finish, timeoutMs);
+          if (map.loaded() && map.areTilesLoaded()) {
+            finish();
+            return;
+          }
+          map.once('idle', finish);
+        });
+
+      for (let i = 0; i < count; i += 1) {
+        const idx = Math.min(
+          allPoints.length - 1,
+          Math.round((i / (count - 1)) * (allPoints.length - 1)),
+        );
+        const pt = allPoints[idx];
+        map.jumpTo({ center: [pt.lon, pt.lat], zoom, pitch });
+        await waitForIdle();
+      }
+
+      map.jumpTo({
+        center: savedCenter,
+        zoom: savedZoom,
+        pitch: savedPitch,
+        bearing: savedBearing,
+      });
+      await waitForIdle(2_000);
+      return { sampled: count };
+    },
+
+    async startExport() {
+      if (!registeredExportStarter) {
+        throw new Error('Export starter is not mounted; ensure activePanel is set to export');
+      }
+      registeredExportStarter();
     },
   };
 

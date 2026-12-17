@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useProjectFile } from '@/hooks/useProjectFile';
 import { CloudRenderCard } from './export/CloudRenderCard';
+import { registerHeadlessExportStarter } from '@/utils/headlessRenderBridge';
 import { ExportSettingsModal } from './export/ExportSettingsModal';
 import { getResolution, QUALITY_OPTIONS } from './export/exportConfig';
 import { VideoSettingsInline } from './export/VideoSettingsInline';
@@ -87,6 +88,13 @@ export function ExportPanel() {
     },
     coverImageUrl: videoExportSettings.includeCover ? coverPreviewUrl : null,
   });
+
+  useEffect(() => {
+    registerHeadlessExportStarter(() => {
+      void handleStartExport();
+    });
+    return () => registerHeadlessExportStarter(null);
+  }, [handleStartExport]);
   const studioEmailValid = localStudioDownload || isValidDeliveryEmail(studioDeliveryEmail);
   const coverMode = videoExportSettings.includeCover;
   const effectiveQuality = QUALITY_OPTIONS.find((option) => {
