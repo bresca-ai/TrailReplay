@@ -19,6 +19,11 @@ type RenderJobState = {
 };
 
 const POLL_INTERVAL_MS = 3000;
+const DEFAULT_RENDER_WORKER_URL = 'https://trailreplay-render-worker.reserbee.workers.dev';
+const RENDER_API_BASE = (
+  (import.meta.env.VITE_RENDER_WORKER_URL as string | undefined)
+  ?? DEFAULT_RENDER_WORKER_URL
+).replace(/\/$/, '');
 
 async function readErrorMessage(response: Response): Promise<string> {
   try {
@@ -46,14 +51,16 @@ export function CloudRenderCard({ disabled, t }: Props) {
   const isBusy = submitting || isJobActive;
   const canSubmit = !disabled && !isBusy && email.trim().length > 0 && password.trim().length > 0;
 
+  const activeJobId = job && (job.status === 'queued' || job.status === 'rendering') ? job.jobId : null;
+
   useEffect(() => {
-    if (!job || (job.status !== 'queued' && job.status !== 'rendering')) return;
+    if (!activeJobId) return;
     let cancelled = false;
-    const jobId = job.jobId;
+    const jobId = activeJobId;
 
     const poll = async () => {
       try {
-        const response = await fetch(`/api/render-jobs/${encodeURIComponent(jobId)}`);
+        const response = await fetch(`${RENDER_API_BASE}/api/render-jobs/${encodeURIComponent(jobId)}`);
         if (cancelled) return;
         if (!response.ok) {
           const message = await readErrorMessage(response);
@@ -103,7 +110,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [job?.jobId, job?.status]);
+  }, [activeJobId]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -121,7 +128,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
       formData.append('client', 'web');
       formData.append('archive', archive, 'project.trailreplay');
 
-      const response = await fetch('/api/render-jobs', {
+      const response = await fetch(`${RENDER_API_BASE}/api/render-jobs`, {
         method: 'POST',
         body: formData,
       });

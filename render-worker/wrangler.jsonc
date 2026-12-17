@@ -26,11 +26,21 @@
       "new_sqlite_classes": ["RenderContainer"]
     }
   ],
-  "triggers": {
-    "crons": ["* * * * *"]
-  },
+  "d1_databases": [
+    {
+      "binding": "LEADS_DB",
+      "database_name": "trailreplay-leads",
+      "database_id": "98e674c5-7281-4853-baab-04d2663003b2"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "EXPORTS_BUCKET",
+      "bucket_name": "trailreplay-exports"
+    }
+  ],
   "vars": {
-    "API_BASE_URL": "https://feat-low-resource-export.trailreplay-web.pages.dev",
+    "API_BASE_URL": "https://trailreplay-render-worker.reserbee.workers.dev",
     "APP_URL": "https://feat-low-resource-export.trailreplay-web.pages.dev"
   }
 }

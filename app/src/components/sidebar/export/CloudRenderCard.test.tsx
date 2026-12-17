@@ -73,7 +73,7 @@ describe('CloudRenderCard', () => {
 
     expect(mockBuildReplayArchive).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/render-jobs',
+      expect.stringContaining('/api/render-jobs'),
       expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
     );
     const formData = fetchMock.mock.calls[0][1].body as FormData;
@@ -136,7 +136,7 @@ describe('CloudRenderCard', () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
 
-    expect(fetchMock).toHaveBeenCalledWith('/api/render-jobs/job-123');
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/render-jobs/job-123'));
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '45');
 
     await act(async () => {
