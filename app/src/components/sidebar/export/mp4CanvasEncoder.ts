@@ -30,12 +30,30 @@ export interface Mp4CanvasEncoder {
   close(): void;
 }
 
+export interface HeadlessFrameSink {
+  init: (config: { width: number; height: number; fps: number }) => Promise<void>;
+  pushFrame: (jpegBase64: string) => Promise<void>;
+  finish: () => Promise<void>;
+  abort: () => Promise<void>;
+}
+
+declare global {
+  interface Window {
+    __TRAILREPLAY_FRAME_SINK__?: HeadlessFrameSink;
+  }
+}
+
+export function isHeadlessFrameSinkAvailable(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.__TRAILREPLAY_FRAME_SINK__);
+}
+
 // Hardware H.264 encoding produces a clean, seekable MP4 with a real moov/duration,
 // which avoids the "freezes after the first fragment" problem of MediaRecorder fMP4.
 export function isWebCodecsMp4Supported(): boolean {
-  return typeof window !== 'undefined'
-    && typeof VideoEncoder !== 'undefined'
-    && typeof VideoFrame !== 'undefined';
+  return isHeadlessFrameSinkAvailable()
+    || (typeof window !== 'undefined'
+      && typeof VideoEncoder !== 'undefined'
+      && typeof VideoFrame !== 'undefined');
 }
 
 interface AvcLevel {
@@ -140,9 +158,53 @@ export function blobFromLargeBuffer(buffer: ArrayBuffer, type: string, maxPartBy
   return new Blob(parts, { type });
 }
 
+async function createHeadlessFrameSinkEncoder(
+  options: Mp4CanvasEncoderOptions,
+  sink: HeadlessFrameSink,
+): Promise<Mp4CanvasEncoder> {
+  await sink.init({ width: options.width, height: options.height, fps: options.fps });
+  let finalized = false;
+
+  return {
+    config: Object.freeze({
+      codec: 'avc1.640033',
+      width: options.width,
+      height: options.height,
+      bitrate: options.bitrate,
+      framerate: options.fps,
+    }),
+    hardwareAccelerated: true,
+    diskBacked: true,
+    async encodeCanvas(canvas) {
+      if (finalized) throw new Error('Cannot encode a frame after the MP4 encoder has finished');
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.96);
+      const commaIdx = dataUrl.indexOf(',');
+      const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      await sink.pushFrame(base64);
+    },
+    pendingFrames() {
+      return 0;
+    },
+    async finalize() {
+      if (finalized) throw new Error('The MP4 encoder has already finished');
+      finalized = true;
+      await sink.finish();
+      return new Blob([], { type: 'video/mp4' });
+    },
+    close() {
+      if (finalized) return;
+      finalized = true;
+      void sink.abort().catch(() => {});
+    },
+  };
+}
+
 export async function createMp4CanvasEncoder(
   options: Mp4CanvasEncoderOptions
 ): Promise<Mp4CanvasEncoder | null> {
+  if (isHeadlessFrameSinkAvailable() && window.__TRAILREPLAY_FRAME_SINK__) {
+    return createHeadlessFrameSinkEncoder(options, window.__TRAILREPLAY_FRAME_SINK__);
+  }
   if (!isWebCodecsMp4Supported()) return null;
 
   const resolved = await resolveSupportedConfig(options);

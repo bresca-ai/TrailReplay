@@ -116,7 +116,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
 
     try {
       const blob = await encoder.finalize();
-      if (blob.size > 0) {
+      if (encoder.diskBacked || blob.size > 0) {
         finishExportProfile('completed', exportProfileMetadata('webcodecs', blob.size));
         const studioStats = studioStatsRef.current;
         const wasStudioQuality = studioQualityRef.current;

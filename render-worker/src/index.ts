@@ -87,7 +87,7 @@ function isAuthorizedWorker(request: Request, env: Env): boolean {
 }
 
 async function wakeContainer(env: Env): Promise<Response> {
-  const container = getContainer(env.RENDER_CONTAINER, 'primary');
+  const container = getContainer(env.RENDER_CONTAINER, 'runner-v2');
   return container.fetch(new Request('http://container/process', { method: 'POST' }));
 }
 

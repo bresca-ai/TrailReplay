@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -141,6 +141,8 @@ async function renderReplay({
     ],
   });
 
+  const ffmpegReady = await isFfmpegAvailable();
+
   try {
     const context = await browser.newContext({
       acceptDownloads: true,
@@ -152,6 +154,90 @@ async function renderReplay({
     page.on('pageerror', (err) => {
       console.error('[browser pageerror]', err.message);
     });
+
+    // Native FFmpeg frame-pipe sink: bypasses browser WebCodecs completely and
+    // encodes composited frames in a single pass with libx264 CRF 16.
+    let ffmpegProc = null;
+    let ffmpegDone = null;
+    let sinkCompletedResolve = null;
+    let sinkCompletedReject = null;
+    const sinkCompletedPromise = new Promise((resolve, reject) => {
+      sinkCompletedResolve = resolve;
+      sinkCompletedReject = reject;
+    });
+
+    if (ffmpegReady) {
+      await page.exposeFunction('__trSinkInit', async ({ fps: targetFps }) => {
+        const stderrChunks = [];
+        ffmpegProc = spawn(
+          'ffmpeg',
+          [
+            '-y',
+            '-f', 'image2pipe',
+            '-vcodec', 'mjpeg',
+            '-framerate', String(targetFps || 30),
+            '-i', 'pipe:0',
+            '-vf', 'unsharp=3:3:0.35:3:3:0.0',
+            '-c:v', 'libx264',
+            '-profile:v', 'high',
+            '-preset', 'medium',
+            '-crf', '16',
+            '-pix_fmt', 'yuv420p',
+            '-movflags', '+faststart',
+            finalOutputPath,
+          ],
+          { stdio: ['pipe', 'ignore', 'pipe'] },
+        );
+        ffmpegProc.stderr.on('data', (chunk) => stderrChunks.push(chunk));
+        ffmpegDone = new Promise((resolve, reject) => {
+          ffmpegProc.on('error', reject);
+          ffmpegProc.on('close', (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`ffmpeg exited with code ${code}: ${Buffer.concat(stderrChunks).toString().slice(-400)}`));
+          });
+        });
+      });
+
+      await page.exposeFunction('__trSinkPushFrame', async (jpegBase64) => {
+        if (!ffmpegProc || !ffmpegProc.stdin.writable) {
+          throw new Error('FFmpeg stdin is not writable');
+        }
+        const buf = Buffer.from(jpegBase64, 'base64');
+        if (!ffmpegProc.stdin.write(buf)) {
+          await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
+        }
+      });
+
+      await page.exposeFunction('__trSinkFinish', async () => {
+        try {
+          if (ffmpegProc && ffmpegProc.stdin.writable) {
+            ffmpegProc.stdin.end();
+          }
+          if (ffmpegDone) await ffmpegDone;
+          sinkCompletedResolve();
+        } catch (err) {
+          sinkCompletedReject(err);
+          throw err;
+        }
+      });
+
+      await page.exposeFunction('__trSinkAbort', async () => {
+        try {
+          ffmpegProc?.kill('SIGKILL');
+        } catch {
+          // ignore
+        }
+      });
+
+      await page.addInitScript(() => {
+        window.__TRAILREPLAY_FRAME_SINK__ = {
+          init: (cfg) => window.__trSinkInit(cfg),
+          pushFrame: (b64) => window.__trSinkPushFrame(b64),
+          finish: () => window.__trSinkFinish(),
+          abort: () => window.__trSinkAbort(),
+        };
+      });
+    }
 
     const targetUrl = `${appUrl.replace(/\/$/, '')}/?headlessRender=1&localStudioDownload=1`;
     await onProgress(10, 'Opening TrailReplay studio renderer');
@@ -189,8 +275,8 @@ async function renderReplay({
       }
     });
 
-    await onProgress(35, 'Starting Studio frame-by-frame render');
-    const downloadPromise = page.waitForEvent('download', { timeout: timeoutMs });
+    await onProgress(35, 'Streaming Studio frames directly to FFmpeg');
+    const downloadPromise = ffmpegReady ? null : page.waitForEvent('download', { timeout: timeoutMs });
 
     await page.evaluate(async () => {
       await window.__TRAILREPLAY_RENDER__.startExport();
@@ -201,35 +287,39 @@ async function renderReplay({
       try {
         const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
         if (status && typeof status.exportProgress === 'number') {
-          const mapped = Math.min(85, Math.max(35, Math.round(35 + (status.exportProgress / 100) * 50)));
+          const mapped = Math.min(92, Math.max(35, Math.round(35 + (status.exportProgress / 100) * 57)));
           if (mapped > lastReported) {
             lastReported = mapped;
             await onProgress(mapped, status.exportStage || 'Rendering frames');
           }
         }
       } catch {
-        // Ignore transient evaluation errors while download completes.
+        // Ignore transient evaluation errors while finalizing.
       }
     }, 1500);
 
-    let download;
     try {
-      download = await downloadPromise;
+      if (ffmpegReady) {
+        await Promise.race([
+          sinkCompletedPromise,
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(`Render timed out after ${timeoutMs}ms`)), timeoutMs),
+          ),
+        ]);
+        return await readFile(finalOutputPath);
+      }
+      const download = await downloadPromise;
+      await onProgress(90, 'Saving rendered video');
+      await download.saveAs(rawOutputPath);
+      return await readFile(rawOutputPath);
     } finally {
       clearInterval(progressTimer);
+      try {
+        ffmpegProc?.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
     }
-
-    await onProgress(88, 'Saving rendered video');
-    await download.saveAs(rawOutputPath);
-
-    let resultPath = rawOutputPath;
-    if (useFfmpeg && (await isFfmpegAvailable())) {
-      await onProgress(92, 'Mastering video with FFmpeg (CRF 16)');
-      await reencodeWithFfmpeg(rawOutputPath, finalOutputPath);
-      resultPath = finalOutputPath;
-    }
-
-    return await readFile(resultPath);
   } finally {
     await browser.close().catch(() => {});
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
