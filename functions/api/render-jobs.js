@@ -59,18 +59,27 @@ export async function onRequest({ request, env }) {
   const inputKey = `inputs/${jobId}.replay`;
   const now = nowIso();
 
-  await env.EXPORTS_BUCKET.put(inputKey, await archive.arrayBuffer(), {
-    httpMetadata: { contentType: 'application/zip' },
-    customMetadata: { jobId, client, email },
-  });
+  try {
+    await env.EXPORTS_BUCKET.put(inputKey, await archive.arrayBuffer(), {
+      httpMetadata: { contentType: 'application/zip' },
+      customMetadata: { jobId, client, email },
+    });
 
-  await env.LEADS_DB.prepare(
-    `INSERT INTO render_jobs (
-      id, status, progress, client, email, locale, input_key, created_at, updated_at
-    ) VALUES (?, 'queued', 0, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(jobId, client, email, locale, inputKey, now, now)
-    .run();
+    await env.LEADS_DB.prepare(
+      `INSERT INTO render_jobs (
+        id, status, progress, client, email, locale, input_key, created_at, updated_at
+      ) VALUES (?, 'queued', 0, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(jobId, client, email, locale, inputKey, now, now)
+      .run();
+  } catch (err) {
+    console.error('Failed to enqueue render job:', err);
+    return errorResponse(
+      'render_enqueue_failed',
+      err instanceof Error ? err.message : 'Failed to enqueue render job',
+      500,
+    );
+  }
 
   return json(
     {
