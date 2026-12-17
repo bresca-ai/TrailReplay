@@ -120,6 +120,28 @@ describe('studio map presentation', () => {
       expect(planStudioTileZoom({ base, routeZooms: [], maxTilesFor: () => 0 })).toBeNull();
     });
 
+    it('steps down one zoom level when preferHorizonUniformity is enabled to avoid close colour seams', () => {
+      // Simulate tiles growing 4x per zoom level above 11: native z13 cannot
+      // cover to z10 within budget 2000, whereas z12 covers z9..z12 in 800 tiles.
+      const maxTilesFor = (calculate: TileZoomCalculator) => {
+        const atTarget = calculate(12, 0, 0, 1, 45);
+        const atHorizon = calculate(12, 300, 0, 1, 45);
+        const uniformToHorizon = atHorizon === atTarget;
+        if (atTarget >= 13) return uniformToHorizon ? 6000 : 1200;
+        return uniformToHorizon ? 800 : 300;
+      };
+      expect(
+        planStudioTileZoom({
+          base,
+          routeZooms: [12.5],
+          maxTilesFor,
+          budget: 2000,
+          maxRaisedLevels: 3,
+          preferHorizonUniformity: true,
+        }),
+      ).toEqual({ zoom: 12, fromZoom: 9, maxTiles: 800 });
+    });
+
     it('installs the plan on the basemap source and reports it', () => {
       const { map, source, original } = createMap();
       const reported: unknown[] = [];

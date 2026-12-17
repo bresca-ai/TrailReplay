@@ -675,6 +675,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           detail: tileDetail,
           budget: isCloudGpu ? CLOUD_STUDIO_TILE_BUDGET : STUDIO_TILE_BUDGET,
           maxRaisedLevels: isCloudGpu ? CLOUD_MAX_RAISED_LEVELS : 3,
+          preferHorizonUniformity: isCloudGpu,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
         });
       } : undefined,

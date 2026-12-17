@@ -123,6 +123,12 @@ export function planStudioTileZoom(options: {
   detail?: StudioTileDetail;
   budget?: number;
   maxRaisedLevels?: number;
+  /**
+   * When true, prefer stepping down one imagery zoom level (`native - 1`) so
+   * the uniform zoom band reaches the distant horizon instead of keeping
+   * `native` with a close midground colour seam.
+   */
+  preferHorizonUniformity?: boolean;
   /** Zoom offset from the map's 512 px tile size to the source's 256 px tiles. */
   tileSizeZoomOffset?: number;
 }): StudioTileZoomPlan | null {
@@ -133,12 +139,28 @@ export function planStudioTileZoom(options: {
     detail = 'standard',
     budget = STUDIO_TILE_BUDGET,
     maxRaisedLevels = MAX_RAISED_LEVELS,
+    preferHorizonUniformity = false,
     tileSizeZoomOffset = 1,
   } = options;
   const zooms = routeZooms.filter(Number.isFinite).sort((a, b) => a - b);
   if (zooms.length === 0) return null;
   const median = zooms[Math.floor(zooms.length / 2)];
   const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0);
+
+  if (preferHorizonUniformity) {
+    // Pass 1: prioritise pushing the colour seam all the way to the horizon
+    // (covering 5, then 4, then 3 zoom levels below `zoom`), stepping down
+    // from `native` to `native - 1` / `native - 2` before shrinking the horizon.
+    const minHorizonSpan = Math.min(maxRaisedLevels, 3);
+    for (let span = maxRaisedLevels; span >= minHorizonSpan; span -= 1) {
+      for (let zoom = native; zoom >= native - 2; zoom -= 1) {
+        const fromZoom = zoom - span;
+        const maxTiles = maxTilesFor(withStudioTileZoomPlan(base, { zoom, fromZoom }));
+        if (maxTiles <= budget) return { zoom, fromZoom, maxTiles };
+      }
+    }
+  }
+
   for (let zoom = native; zoom >= native - 2; zoom -= 1) {
     for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= zoom; fromZoom += 1) {
       const maxTiles = maxTilesFor(withStudioTileZoomPlan(base, { zoom, fromZoom }));
