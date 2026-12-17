@@ -45,7 +45,7 @@ export async function onRequest({ request, env }) {
 
   const clientRaw = String(formData.get('client') || 'web').toLowerCase();
   const client = clientRaw === 'expo' ? 'expo' : 'web';
-  const locale = normalizeLocale(formData.get('locale'));
+  const locale = normalizeLocale(formData.get('locale')) || 'en';
 
   const archive = formData.get('archive');
   if (!archive || typeof archive === 'string' || typeof archive.arrayBuffer !== 'function') {
