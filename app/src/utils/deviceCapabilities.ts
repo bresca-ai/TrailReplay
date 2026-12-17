@@ -44,7 +44,8 @@ export function classifyDeviceTier(signals: DeviceCapabilitySignals): DeviceTier
   if (
     typeof hardwareConcurrency === 'number'
     && hardwareConcurrency <= 4
-    && (deviceMemory === undefined || deviceMemory <= 4)
+    && typeof deviceMemory === 'number'
+    && deviceMemory <= 4
   ) {
     return 'low';
   }

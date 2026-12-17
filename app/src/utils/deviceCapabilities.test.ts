@@ -16,7 +16,7 @@ describe('deviceCapabilities', () => {
   it('classifies low-end and old devices as low tier', () => {
     expect(classifyDeviceTier({ hardwareConcurrency: 2, deviceMemory: 8 })).toBe('low');
     expect(classifyDeviceTier({ hardwareConcurrency: 8, deviceMemory: 4 })).toBe('low');
-    expect(classifyDeviceTier({ hardwareConcurrency: 4 })).toBe('low');
+    expect(classifyDeviceTier({ hardwareConcurrency: 4, deviceMemory: 4 })).toBe('low');
     expect(classifyDeviceTier({ hardwareConcurrency: 8, gpuRenderer: 'Google SwiftShader' })).toBe('low');
     expect(classifyDeviceTier({ hardwareConcurrency: 8, gpuRenderer: 'Intel(R) HD Graphics 4000' })).toBe('low');
   });
