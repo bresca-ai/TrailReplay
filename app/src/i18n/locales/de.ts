@@ -64,6 +64,9 @@ export const de = {
   },
   projectFile: {
     confirmReplace: 'Beim Öffnen eines Projekts wird Deine aktuelle Arbeit ersetzt. Fortfahren?',
+    draftFound: 'Nicht gespeichertes Projekt aus deiner letzten Sitzung wiederhergestellt.',
+    draftRestore: 'Wiederherstellen',
+    draftDismiss: 'Verwerfen',
     saving: 'Wird gespeichert...',
     opening: 'Wird geöffnet...',
     opened: 'Projekt geladen.',
@@ -943,6 +946,8 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     stageResetting: 'Zurücksetzen zum Starten...',
     stageSetupRecorder: 'Rekorder einrichten...',
     stageComplete: 'Vollständig!',
+    slowExportWarning: 'Dieser Export läuft langsam (~{eta} verbleibend). Ein Wechsel auf 720p mit 24 fps geht deutlich schneller.',
+    switchToFastMode: 'Auf 720p wechseln (Schnell)',
     stageFailedNoData: 'Export fehlgeschlagen – keine Daten aufgezeichnet',
     stageStartingRecording: 'Aufnahme wird gestartet...',
     stageRecordingAnimation: 'Animation aufnehmen...',

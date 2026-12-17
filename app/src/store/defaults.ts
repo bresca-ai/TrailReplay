@@ -5,6 +5,8 @@ import {
   getFollowBehindZoomLevelForPreset,
 } from '@/utils/followBehindCamera';
 import { DEFAULT_ACTIVITY_ICON } from '@/utils/activityIcons';
+import { detectDeviceCapabilities } from '@/utils/deviceCapabilities';
+import { getResolution } from '@/components/sidebar/export/exportConfig';
 import { DEFAULT_INTRO_DURATION, DEFAULT_INTRO_START_ZOOM } from '@/utils/locationChapterCamera';
 
 export function createDefaultPlayback(): PlaybackState {
@@ -131,12 +133,14 @@ export function createDefaultCameraSettings(): CameraSettings {
 }
 
 export function createDefaultVideoExportSettings(): VideoExportSettings {
+  const { tier, recommendedQuality, recommendedFps } = detectDeviceCapabilities();
+  const quality = tier === 'low' ? recommendedQuality : 'high';
   return {
     format: 'mp4',
-    quality: 'high',
+    quality,
     qualityMode: 'standard',
-    fps: 30,
-    resolution: { width: 1920, height: 1080 },
+    fps: recommendedFps,
+    resolution: tier === 'low' ? getResolution(recommendedQuality, '16:9') : { width: 1920, height: 1080 },
     aspectRatio: '16:9',
     includeAudio: false,
     includeCover: false,

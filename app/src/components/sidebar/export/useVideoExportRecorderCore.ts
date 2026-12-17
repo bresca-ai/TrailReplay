@@ -54,6 +54,7 @@ import { createExportMapClock } from './exportMapClock';
 import { waitForSettledFrame } from './exportMapSettle';
 import { assertMapContextAvailable } from './mapContextReadiness';
 import { getOverlayRefreshIntervalMs } from './exportOverlay';
+import { detectDeviceCapabilities } from '@/utils/deviceCapabilities';
 import { isExportProfilingEnabled, markExportProfileStage } from './exportProfiler';
 import { isWebCodecsMp4Supported, type Mp4CanvasEncoder } from './mp4CanvasEncoder';
 import { currentStudioTileDetail } from './studioTileDetailPreference';
@@ -87,7 +88,8 @@ export type StudioDeliveryStatus = 'idle' | 'registering' | 'uploading' | 'email
 // tune with ?holdOverlayEvery=<frames>; 1 restores the old behaviour.
 function getHoldOverlayEvery(): number {
   const value = Number(new URLSearchParams(window.location.search).get('holdOverlayEvery'));
-  return Number.isFinite(value) && value >= 1 ? Math.round(value) : 6;
+  if (Number.isFinite(value) && value >= 1) return Math.round(value);
+  return detectDeviceCapabilities().tier === 'low' ? 12 : 6;
 }
 
 export interface UseVideoExportRecorderOptions {

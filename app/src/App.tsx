@@ -11,6 +11,7 @@ import { useGPX } from '@/hooks/useGPX';
 import { useEditHistory } from '@/hooks/useEditHistory';
 import { useUnsavedWorkGuard } from '@/hooks/useUnsavedWorkGuard';
 import { usePictureRouteSync } from '@/hooks/usePictureRouteSync';
+import { useProjectAutoSave } from '@/hooks/useProjectAutoSave';
 import { usePlaybackMediaPopups } from '@/hooks/usePlaybackMediaPopups';
 import { useAvailableStats } from '@/hooks/useAvailableStats';
 import { installFocusModalityTracking } from '@/utils/focusModality';
@@ -131,6 +132,7 @@ function App() {
   // Keeps photo placement on the route current when the timing mode is
   // switched after import, or when a saved project brings an older value.
   usePictureRouteSync();
+  useProjectAutoSave();
   const tracks = useAppStore((state) => state.tracks);
   const showSidebar = useAppStore((state) => state.isSidebarOpen);
   const setShowSidebar = useAppStore((state) => state.setSidebarOpen);

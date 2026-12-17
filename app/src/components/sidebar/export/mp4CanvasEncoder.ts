@@ -13,6 +13,8 @@ export interface Mp4CanvasEncoderOptions {
 export interface Mp4CanvasEncoder {
   /** The exact WebCodecs configuration selected after capability probing. */
   readonly config: Readonly<VideoEncoderConfig>;
+  /** Whether the selected encoder config requested hardware acceleration. */
+  readonly hardwareAccelerated: boolean;
   readonly diskBacked: boolean;
   /**
    * Encode the current contents of the canvas at the given presentation time
@@ -76,29 +78,48 @@ export function getAvcCodecCandidates(width: number, height: number, fps: number
 
 async function resolveSupportedConfig(
   options: Mp4CanvasEncoderOptions
-): Promise<VideoEncoderConfig | null> {
-  for (const codec of getAvcCodecCandidates(options.width, options.height, options.fps)) {
-    const config: VideoEncoderConfig = {
-      codec,
-      width: options.width,
-      height: options.height,
-      bitrate: options.bitrate,
-      framerate: options.fps,
-      avc: { format: 'avc' },
-      // Export is allowed to take longer than playback. Prefer preserving every
-      // submitted frame over the low-latency behaviour useful for live video.
-      latencyMode: 'quality',
-      bitrateMode: 'variable',
-      alpha: 'discard',
-    };
-    try {
-      const support = await VideoEncoder.isConfigSupported(config);
-      if (support.supported) return config;
-    } catch {
-      // Try the next candidate codec.
+): Promise<{ config: VideoEncoderConfig; hardwareAccelerated: boolean } | null> {
+  const candidates = getAvcCodecCandidates(options.width, options.height, options.fps);
+  const preferences: Array<{ hardwareAcceleration: HardwareAcceleration; isHardware: boolean }> = [
+    { hardwareAcceleration: 'prefer-hardware', isHardware: true },
+    { hardwareAcceleration: 'no-preference', isHardware: false },
+  ];
+
+  for (const { hardwareAcceleration, isHardware } of preferences) {
+    for (const codec of candidates) {
+      const config: VideoEncoderConfig = {
+        codec,
+        width: options.width,
+        height: options.height,
+        bitrate: options.bitrate,
+        framerate: options.fps,
+        avc: { format: 'avc' },
+        hardwareAcceleration,
+        // Export is allowed to take longer than playback. Prefer preserving every
+        // submitted frame over the low-latency behaviour useful for live video.
+        latencyMode: 'quality',
+        bitrateMode: 'variable',
+        alpha: 'discard',
+      };
+      try {
+        const support = await VideoEncoder.isConfigSupported(config);
+        if (support.supported) {
+          return { config, hardwareAccelerated: isHardware };
+        }
+      } catch {
+        // Try the next candidate codec.
+      }
     }
   }
   return null;
+}
+
+export async function probeHardwareMp4Support(
+  options: Pick<Mp4CanvasEncoderOptions, 'width' | 'height' | 'fps' | 'bitrate'>
+): Promise<boolean> {
+  if (!isWebCodecsMp4Supported()) return false;
+  const resolved = await resolveSupportedConfig(options);
+  return resolved?.hardwareAccelerated ?? false;
 }
 
 /**
@@ -124,8 +145,9 @@ export async function createMp4CanvasEncoder(
 ): Promise<Mp4CanvasEncoder | null> {
   if (!isWebCodecsMp4Supported()) return null;
 
-  const config = await resolveSupportedConfig(options);
-  if (!config) return null;
+  const resolved = await resolveSupportedConfig(options);
+  if (!resolved) return null;
+  const { config, hardwareAccelerated } = resolved;
 
   const expectedFrameCount = options.expectedFrameCount;
   const fastStart = Number.isSafeInteger(expectedFrameCount) && expectedFrameCount! > 0
@@ -222,6 +244,7 @@ export async function createMp4CanvasEncoder(
 
   return {
     config: Object.freeze({ ...config }),
+    hardwareAccelerated,
     diskBacked: stream !== null,
     async encodeCanvas(canvas, timestampMicros, durationMicros = frameDurationMicros) {
       if (finalized) throw new Error('Cannot encode a frame after the MP4 encoder has finished');

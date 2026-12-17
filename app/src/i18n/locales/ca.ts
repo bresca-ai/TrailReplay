@@ -64,6 +64,9 @@ export const ca = {
   },
   projectFile: {
     confirmReplace: 'Obrir un projecte substituirà la teva feina actual. Vols continuar?',
+    draftFound: 'S’ha recuperat un projecte no desat de la teva última sessió.',
+    draftRestore: 'Restaurar',
+    draftDismiss: 'Descartar',
     saving: 'Desant...',
     opening: 'Obrint...',
     opened: 'Projecte carregat.',
@@ -943,6 +946,8 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     stageResetting: 'Reiniciant a l\'inici...',
     stageSetupRecorder: 'Configurant enregistrador...',
     stageComplete: 'Completat!',
+    slowExportWarning: 'Aquesta exportació va lenta (~{eta} restants). Canviar a 720p a 24 fps acabarà molt més ràpid.',
+    switchToFastMode: 'Canviar a 720p (Ràpid)',
     stageFailedNoData: 'L\'exportació ha fallat: no s\'han enregistrat dades',
     stageStartingRecording: 'Iniciant gravació...',
     stageRecordingAnimation: 'Gravant animació...',

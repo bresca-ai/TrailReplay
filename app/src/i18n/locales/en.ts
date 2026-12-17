@@ -66,6 +66,9 @@ export const en = {
   },
   projectFile: {
     confirmReplace: 'Opening a project will replace your current work. Continue?',
+    draftFound: 'Unsaved project recovered from your last session.',
+    draftRestore: 'Restore',
+    draftDismiss: 'Dismiss',
     saving: 'Saving...',
     opening: 'Opening...',
     opened: 'Project loaded.',
@@ -954,6 +957,8 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     stageResetting: 'Resetting to start...',
     stageSetupRecorder: 'Setting up recorder...',
     stageComplete: 'Complete!',
+    slowExportWarning: 'This export is running slowly (~{eta} left). Switching to 720p at 24 fps will finish much faster.',
+    switchToFastMode: 'Switch to 720p (Fast)',
     stageFailedNoData: 'Export failed - no data recorded',
     stageStartingRecording: 'Starting recording...',
     stageRecordingAnimation: 'Recording animation...',

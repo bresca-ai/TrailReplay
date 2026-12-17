@@ -75,6 +75,7 @@ export function ExportPanel() {
     isExporting,
     mp4Supported,
     resetExportResult,
+    slowExportEta,
     studioDeliveryError,
     studioDeliveryStatus,
     studioSupported,
@@ -307,6 +308,30 @@ export function ExportPanel() {
                 <div className="mb-4 flex items-start gap-2 rounded border border-yellow-200 bg-yellow-50 p-2 text-xs text-yellow-800">
                   <AlertTriangle className="mt-0.5 h-3 w-3 flex-shrink-0" />
                   {t('export.studioTabWarning')}
+                </div>
+              )}
+
+              {slowExportEta && (videoExportSettings.quality !== 'low' || videoExportSettings.fps > 24 || videoExportSettings.qualityMode === 'studio') && (
+                <div className="mb-4 space-y-2 rounded border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                    <span>{t('export.slowExportWarning', { eta: slowExportEta })}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCancelExport();
+                      setVideoExportSettings({
+                        quality: 'low',
+                        fps: 24,
+                        qualityMode: 'standard',
+                        resolution: getResolution('low', videoExportSettings.aspectRatio),
+                      });
+                    }}
+                    className="w-full rounded bg-amber-700 px-2.5 py-1.5 font-semibold text-white hover:bg-amber-800"
+                  >
+                    {t('export.switchToFastMode')}
+                  </button>
                 </div>
               )}
 

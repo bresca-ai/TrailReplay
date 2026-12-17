@@ -21,6 +21,7 @@ import {
 import { getTriggeredPlaybackItems, getTriggeredPlaybackPictures } from '@/utils/playbackPictures';
 import fixWebmDuration from 'fix-webm-duration';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatExportEta } from './exportWatchdog';
 import { startExportTiming } from './exportTiming';
 import { getSupportedMimeType, getVideoBitrate } from './exportConfig';
 import { finishExportProfile, startExportProfile } from './exportProfiler';
@@ -59,6 +60,27 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
 
   const exportTimingRef = useRef<ReturnType<typeof startExportTiming> | null>(null);
   useEffect(() => () => { exportTimingRef.current?.(); }, []);
+
+  const [slowExportEta, setSlowExportEta] = useState<string | null>(null);
+  const exportWatchStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isExporting) {
+      exportWatchStartRef.current = null;
+      setSlowExportEta(null);
+      return;
+    }
+    if (exportWatchStartRef.current === null) {
+      exportWatchStartRef.current = performance.now();
+    }
+    if (exportProgress <= 1 || exportProgress >= 95) return;
+    const elapsedMs = performance.now() - exportWatchStartRef.current;
+    if (elapsedMs < 10_000) return;
+    const remainingMs = elapsedMs * ((100 - exportProgress) / exportProgress);
+    if (remainingMs >= 10 * 60 * 1000) {
+      setSlowExportEta(formatExportEta(remainingMs));
+    }
+  }, [exportProgress, isExporting]);
 
   const exportProfileMetadata = useCallback((encoderPath: string, blobSize = 0) => ({
     encoderPath,
@@ -961,6 +983,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     isExporting,
     mp4Supported,
     resetExportResult,
+    slowExportEta,
     studioDeliveryError,
     studioDeliveryStatus,
     studioSupported,
