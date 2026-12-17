@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 
 const DEFAULT_APP_URL = 'http://localhost:5173';
 const DEFAULT_POLL_INTERVAL_MS = 5000;
-const DEFAULT_RENDER_TIMEOUT_MS = 10 * 60 * 1000;
+const DEFAULT_RENDER_TIMEOUT_MS = 14 * 60 * 1000;
 
 function parseArgs(argv) {
   const args = {
@@ -167,7 +167,7 @@ async function renderReplay({
     const context = await browser.newContext({
       acceptDownloads: true,
       viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
-      deviceScaleFactor: gpuEnabled ? 2 : 1,
+      deviceScaleFactor: 1,
     });
     const page = await context.newPage();
 
@@ -208,8 +208,8 @@ async function renderReplay({
             '-vf', 'unsharp=3:3:0.35:3:3:0.0',
             '-c:v', 'libx264',
             '-profile:v', 'high',
-            '-preset', gpuEnabled ? 'slow' : 'medium',
-            '-crf', gpuEnabled ? '15' : '16',
+            '-preset', 'medium',
+            '-crf', gpuEnabled ? '17' : '18',
             '-pix_fmt', 'yuv420p',
             '-movflags', '+faststart',
             finalOutputPath,
@@ -380,6 +380,7 @@ async function renderReplay({
       return await readFile(rawOutputPath);
     } finally {
       clearInterval(progressTimer);
+      ffmpegDone?.catch(() => {});
       try {
         ffmpegProc?.kill('SIGKILL');
       } catch {
