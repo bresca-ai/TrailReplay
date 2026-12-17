@@ -17,7 +17,7 @@ export function useProjectAutoSave() {
   const { t } = useI18n();
   const trackCount = useAppStore((state) => state.tracks.length);
   const pictureCount = useAppStore((state) => state.pictures.length);
-  const annotationCount = useAppStore((state) => state.annotations.length);
+  const annotationCount = useAppStore((state) => state.textAnnotations.length);
   const segmentCount = useAppStore((state) => state.journeySegments.length);
   const isExporting = useAppStore((state) => state.isExporting);
   const promptedRef = useRef(false);
