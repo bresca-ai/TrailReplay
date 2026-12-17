@@ -115,6 +115,21 @@ async function isFfmpegAvailable() {
   }
 }
 
+async function isNvencAvailable() {
+  try {
+    await execFileAsync('ffmpeg', [
+      '-f', 'lavfi',
+      '-i', 'color=c=black:s=128x128:d=0.1',
+      '-c:v', 'h264_nvenc',
+      '-f', 'null',
+      '-',
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function renderChunkOnPage({
   page,
   replayBase64,
@@ -123,6 +138,7 @@ async function renderChunkOnPage({
   fps,
   gpuEnabled,
   ffmpegReady,
+  nvencReady,
   useWebCodecs,
   chunkIndex,
   chunkCount,
@@ -155,6 +171,24 @@ async function renderChunkOnPage({
   if (useFfmpegSink) {
     await page.exposeFunction('__trSinkInit', async ({ fps: targetFps }) => {
       const stderrChunks = [];
+      const videoCodecArgs = nvencReady
+        ? [
+            '-c:v', 'h264_nvenc',
+            '-profile:v', 'high',
+            '-preset', 'p4',
+            '-rc', 'vbr',
+            '-cq', '19',
+            '-maxrate', '10M',
+            '-bufsize', '20M',
+          ]
+        : [
+            '-c:v', 'libx264',
+            '-profile:v', 'high',
+            '-preset', 'medium',
+            '-crf', gpuEnabled ? '19' : '20',
+            '-maxrate', '10M',
+            '-bufsize', '20M',
+          ];
       ffmpegProc = spawn(
         'ffmpeg',
         [
@@ -164,12 +198,7 @@ async function renderChunkOnPage({
           '-framerate', String(targetFps || 30),
           '-i', 'pipe:0',
           '-vf', 'unsharp=3:3:0.35:3:3:0.0',
-          '-c:v', 'libx264',
-          '-profile:v', 'high',
-          '-preset', 'medium',
-          '-crf', gpuEnabled ? '19' : '20',
-          '-maxrate', '10M',
-          '-bufsize', '20M',
+          ...videoCodecArgs,
           '-pix_fmt', 'yuv420p',
           '-movflags', '+faststart',
           outputPath,
@@ -401,6 +430,7 @@ async function renderReplay({
   });
 
   const ffmpegReady = await isFfmpegAvailable();
+  const nvencReady = gpuEnabled && ffmpegReady ? await isNvencAvailable() : false;
   const contexts = [];
 
   try {
@@ -469,11 +499,16 @@ async function renderReplay({
     });
 
     const useWebCodecs = gpuEnabled && probe.webCodecsH264 && process.env.FORCE_FFMPEG_SINK !== '1';
+    const encoderLabel = useWebCodecs
+      ? 'WebCodecs-direct'
+      : nvencReady
+        ? 'FFmpeg-h264_nvenc'
+        : 'FFmpeg-libx264';
     console.log(
-      `[worker] WebGL=${probe.renderer} (gpu=${gpuEnabled}), encoder=${useWebCodecs ? 'WebCodecs-direct' : 'FFmpeg-pipe'}`,
+      `[worker] WebGL=${probe.renderer} (gpu=${gpuEnabled}), encoder=${encoderLabel}`,
     );
 
-    await onProgress(18, `Loading .replay project (${useWebCodecs ? 'WebCodecs GPU' : 'FFmpeg'})`);
+    await onProgress(18, `Loading .replay project (${encoderLabel})`);
     const replayBase64 = replayBuffer.toString('base64');
     const loaded = await page0.evaluate(
       async ({ base64 }) => window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, 'project.replay'),
@@ -483,13 +518,14 @@ async function renderReplay({
     const requestedChunks = gpuEnabled
       ? Math.max(1, Math.min(4, Number(process.env.PARALLEL_CHUNKS || 3)))
       : 1;
+    const effectiveDurationMs = loaded?.totalDurationMs > 0 ? loaded.totalDurationMs : 30_000;
     const chunkCount =
-      requestedChunks > 1 && ffmpegReady && (loaded?.totalDurationMs ?? 0) >= 12_000
+      requestedChunks > 1 && ffmpegReady && effectiveDurationMs >= 12_000
         ? requestedChunks
         : 1;
 
     console.log(
-      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${loaded?.totalDurationMs ?? 0}ms)`,
+      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${effectiveDurationMs}ms, encoder=${encoderLabel})`,
     );
     await onProgress(24, `Rendering ${chunkCount > 1 ? `${chunkCount} parallel chunks` : 'video'} on NVIDIA L4`);
 
@@ -516,6 +552,7 @@ async function renderReplay({
         fps,
         gpuEnabled,
         ffmpegReady,
+        nvencReady,
         useWebCodecs,
         chunkIndex: 0,
         chunkCount,
