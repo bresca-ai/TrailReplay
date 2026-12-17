@@ -134,7 +134,9 @@ async function renderReplay({
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
+        '--disable-gpu-sandbox',
         '--enable-webgl',
+        '--enable-gpu-rasterization',
         '--ignore-gpu-blocklist',
         '--use-gl=angle',
         '--use-angle=vulkan',
@@ -155,6 +157,7 @@ async function renderReplay({
 
   const browser = await chromium.launch({
     headless: true,
+    ...(gpuEnabled ? { channel: 'chromium' } : {}),
     args: browserArgs,
   });
 
@@ -283,7 +286,23 @@ async function renderReplay({
       { timeout: 60_000 }
     );
 
-    await onProgress(18, 'Loading .replay project');
+    const webglInfo = await page.evaluate(() => {
+      try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        if (!gl) return { vendor: 'none', renderer: 'none' };
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        return {
+          vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+          renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        };
+      } catch (e) {
+        return { vendor: 'error', renderer: String(e) };
+      }
+    });
+    console.log(`[worker] WebGL renderer: ${webglInfo.renderer} (vendor=${webglInfo.vendor}, gpuEnabled=${gpuEnabled})`);
+
+    await onProgress(18, `Loading .replay project (${webglInfo.renderer})`);
     const replayBase64 = replayBuffer.toString('base64');
     await page.evaluate(
       async ({ base64, renderQuality, renderFps, isGpu }) => {
@@ -659,10 +678,70 @@ async function runContainerHttpServer(args) {
       res.end(JSON.stringify({ ok: true, draining }));
       return;
     }
+    if (reqUrl.pathname === '/gpu-check') {
+      void (async () => {
+        const result = {
+          gpuEnabled: /^(1|true|yes)$/i.test(process.env.GPU_ENABLED || ''),
+          nvidiaSmi: null,
+          vulkanSummary: null,
+          nvidiaLibs: null,
+          backends: {},
+        };
+        try {
+          const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=name,driver_version,memory.total', '--format=csv,noheader']);
+          result.nvidiaSmi = stdout.trim();
+        } catch (err) {
+          result.nvidiaSmi = `err: ${err.message}`;
+        }
+        try {
+          const { stdout } = await execFileAsync('sh', ['-c', 'ls /usr/local/nvidia/lib64 2>/dev/null | grep -iE "egl|glx|vk|vulkan" | head -n 20']);
+          result.nvidiaLibs = stdout.trim().split('\n').filter(Boolean);
+        } catch (err) {
+          result.nvidiaLibs = [`err: ${err.message}`];
+        }
+        try {
+          const { stdout } = await execFileAsync('sh', ['-c', 'vulkaninfo --summary 2>&1 | grep -iE "deviceName|driverName|GPU" | head -n 10']);
+          result.vulkanSummary = stdout.trim().split('\n').filter(Boolean);
+        } catch (err) {
+          result.vulkanSummary = [`err: ${err.message}`];
+        }
+        const candidates = {
+          vulkan: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu-rasterization'],
+          egl: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl-egl', '--enable-gpu-rasterization'],
+          glEgl: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu-sandbox', '--enable-webgl', '--ignore-gpu-blocklist', '--use-gl=egl', '--enable-gpu-rasterization'],
+        };
+        for (const [name, cArgs] of Object.entries(candidates)) {
+          let b;
+          try {
+            b = await chromium.launch({ headless: true, channel: 'chromium', args: cArgs });
+            const p = await b.newPage();
+            result.backends[name] = await p.evaluate(() => {
+              const c = document.createElement('canvas');
+              const gl = c.getContext('webgl2') || c.getContext('webgl');
+              if (!gl) return 'no-webgl';
+              const ext = gl.getExtension('WEBGL_debug_renderer_info');
+              return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+            });
+          } catch (err) {
+            result.backends[name] = `err: ${err.message}`;
+          } finally {
+            await b?.close().catch(() => {});
+          }
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(result, null, 2));
+      })();
+      return;
+    }
     if (reqUrl.pathname === '/process' && req.method === 'POST') {
       const expectedAuth = `Bearer ${secret}`;
       const providedAuth = req.headers.authorization || '';
-      if (process.env.REQUIRE_PROCESS_AUTH === '1' && providedAuth !== expectedAuth) {
+      const providedHeaderSecret = req.headers['x-worker-secret'] || '';
+      if (
+        process.env.REQUIRE_PROCESS_AUTH === '1' &&
+        providedAuth !== expectedAuth &&
+        providedHeaderSecret !== secret
+      ) {
         res.writeHead(401, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ error: 'unauthorized' }));
         return;
