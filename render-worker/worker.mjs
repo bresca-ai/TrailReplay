@@ -134,6 +134,8 @@ async function renderReplay({
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
+      '--disable-gpu-memory-buffer-video-frames',
+      '--renderer-process-limit=1',
       '--enable-webgl',
       '--enable-unsafe-swiftshader',
       '--ignore-gpu-blocklist',
@@ -286,10 +288,10 @@ async function renderReplay({
       { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null }
     );
 
-    await onProgress(25, 'Preloading high-detail map & terrain tiles along route');
+    await onProgress(25, 'Warming tile cache along route');
     await page.evaluate(async () => {
       if (typeof window.__TRAILREPLAY_RENDER__?.preloadRouteTiles === 'function') {
-        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(16);
+        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(4);
       }
     });
 
