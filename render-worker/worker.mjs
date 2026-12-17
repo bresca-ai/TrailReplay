@@ -135,6 +135,7 @@ async function renderReplay({
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--enable-webgl',
+      '--enable-unsafe-swiftshader',
       '--ignore-gpu-blocklist',
       '--use-gl=angle',
       '--use-angle=swiftshader-webgl',
@@ -164,6 +165,7 @@ async function renderReplay({
 
     // Native FFmpeg frame-pipe sink: bypasses browser WebCodecs completely and
     // encodes composited frames in a single pass with libx264 CRF 16.
+    let lastReported = 35;
     let ffmpegProc = null;
     let ffmpegDone = null;
     let sinkCompletedResolve = null;
@@ -205,6 +207,7 @@ async function renderReplay({
         });
       });
 
+      let sinkFramesPushed = 0;
       await page.exposeFunction('__trSinkPushFrame', async (jpegBase64) => {
         if (!ffmpegProc || !ffmpegProc.stdin.writable) {
           throw new Error('FFmpeg stdin is not writable');
@@ -212,6 +215,14 @@ async function renderReplay({
         const buf = Buffer.from(jpegBase64, 'base64');
         if (!ffmpegProc.stdin.write(buf)) {
           await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
+        }
+        sinkFramesPushed += 1;
+        if (sinkFramesPushed === 1 || sinkFramesPushed % 15 === 0) {
+          const introPct = Math.min(44, 36 + Math.floor(sinkFramesPushed / 15));
+          if (introPct > lastReported) {
+            lastReported = introPct;
+            void onProgress(introPct, `Rendering frames (${sinkFramesPushed})`);
+          }
         }
       });
 
@@ -289,7 +300,6 @@ async function renderReplay({
       await window.__TRAILREPLAY_RENDER__.startExport();
     });
 
-    let lastReported = 35;
     let idleChecks = 0;
     const progressTimer = setInterval(async () => {
       try {
@@ -308,8 +318,8 @@ async function renderReplay({
           } else {
             idleChecks = 0;
           }
-          const mapped = Math.min(92, Math.max(35, Math.round(35 + (status.exportProgress / 100) * 57)));
-          if (mapped > lastReported) {
+          const mapped = Math.min(94, Math.max(44, Math.round(44 + (status.exportProgress / 100) * 50)));
+          if (status.exportProgress > 0 && mapped > lastReported) {
             lastReported = mapped;
             await onProgress(mapped, status.exportStage || 'Rendering frames');
           }
