@@ -7,8 +7,8 @@ export const DEFAULT_SKY_COLOR = '#87CEEB';
 // (`fog-ground-blend: 0.72`) that softens distant satellite tile-zoom seams.
 export const DEFAULT_MAP_SKY = {
   'sky-color': DEFAULT_SKY_COLOR,
-  'horizon-color': '#c7e3f5',
-  'fog-color': '#c7e3f5',
+  'horizon-color': DEFAULT_SKY_COLOR,
+  'fog-color': DEFAULT_SKY_COLOR,
   'sky-horizon-blend': 0.35,
   'horizon-fog-blend': 0.5,
   'fog-ground-blend': 0.72,

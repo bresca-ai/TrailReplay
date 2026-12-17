@@ -104,7 +104,7 @@ describe('opaque sky in replay exports', () => {
 
   it('defines opaque blue sky with subtle horizon haze in the shared map style', () => {
     expect(MAP_STYLE.sky['sky-color']).toBe(DEFAULT_SKY_COLOR);
-    expect(MAP_STYLE.sky['horizon-color']).toBe('#c7e3f5');
+    expect(MAP_STYLE.sky['horizon-color']).toBe(DEFAULT_SKY_COLOR);
     expect(MAP_STYLE.sky['sky-horizon-blend']).toBe(0.35);
     expect(MAP_STYLE.sky['fog-ground-blend']).toBe(0.72);
   });
