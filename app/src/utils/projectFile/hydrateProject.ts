@@ -16,12 +16,29 @@ import { isSelectableMapStyle } from '@/components/map/mapStyle';
 /** Hydration is only reachable once a resolved project is known to be present. */
 export type ResolvedParsedProject = ParsedProject & { project: ReplayProjectFile };
 
-function hydratePicture(serialized: SerializedPicture): PictureAnnotation {
+function hydratePicture(
+  serialized: SerializedPicture,
+  mediaBlobs?: Record<string, Uint8Array>,
+): PictureAnnotation {
+  const bundledBytes = serialized.mediaFile ? mediaBlobs?.[serialized.mediaFile] : undefined;
+  let file: File | null = null;
+  let url = '';
+  let isPlaceholder = true;
+  if (bundledBytes && bundledBytes.byteLength > 0) {
+    const ext = (serialized.originalFileName.split('.').pop() || 'jpg').toLowerCase();
+    const mimeType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+    file = new File([bundledBytes as BlobPart], serialized.originalFileName || 'photo.jpg', {
+      type: mimeType,
+    });
+    url = URL.createObjectURL(file);
+    isPlaceholder = false;
+  }
+
   return {
     id: serialized.id,
-    file: null,
-    url: '',
-    isPlaceholder: true,
+    file,
+    url,
+    isPlaceholder,
     originalFileName: serialized.originalFileName,
     lat: serialized.lat,
     lon: serialized.lon,
@@ -137,7 +154,7 @@ export function hydrateProject(parsed: ResolvedParsedProject, store: AppState): 
     // field means "same as a plain upload", not "no journey at all".
     ...(project.journey ? { journey: project.journey } : {}),
     ...(project.journeySegments ? { journeySegments: project.journeySegments } : {}),
-    pictures: (project.pictures ?? []).map(hydratePicture),
+    pictures: (project.pictures ?? []).map((pic) => hydratePicture(pic, parsed.mediaBlobs)),
     videos: (project.videos ?? []).map(hydrateVideo),
     iconChanges: project.iconChanges ?? [],
     textAnnotations: project.textAnnotations ?? [],
@@ -155,7 +172,13 @@ export function hydrateProject(parsed: ResolvedParsedProject, store: AppState): 
     // to preserve their original timing rather than leaving it undefined. Built from the
     // defaults rather than `store.playback`, since `store` was captured
     // before `store.reset()` above and still holds the pre-reset value.
-    playback: { ...createDefaultPlayback(), routeTimingMode: project.routeTimingMode ?? 'recorded' },
+    playback: {
+      ...createDefaultPlayback(),
+      routeTimingMode: project.routeTimingMode ?? 'recorded',
+      ...(typeof project.totalDuration === 'number' && project.totalDuration > 0
+        ? { totalDuration: project.totalDuration }
+        : {}),
+    },
     cameraPosition: project.cameraPosition ?? null,
     // Merge defaults so projects saved before newer presentation controls
     // (such as statsScale) retain the original 1x appearance. trailStyle and

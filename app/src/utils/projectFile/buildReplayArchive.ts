@@ -48,7 +48,10 @@ function buildRouteFiles(
   return { metas, files };
 }
 
-function serializePicture(picture: AppState['pictures'][number]): SerializedPicture {
+function serializePicture(
+  picture: AppState['pictures'][number],
+  mediaFile?: string,
+): SerializedPicture {
   return {
     id: picture.id,
     originalFileName: picture.file?.name ?? picture.originalFileName ?? 'unknown',
@@ -64,6 +67,7 @@ function serializePicture(picture: AppState['pictures'][number]): SerializedPict
     title: picture.title,
     description: picture.description,
     displayDuration: picture.displayDuration,
+    ...(mediaFile ? { mediaFile } : {}),
   };
 }
 
@@ -85,13 +89,36 @@ function serializeVideo(video: AppState['videos'][number]): SerializedVideo {
   };
 }
 
-export async function buildReplayArchive(state: AppState): Promise<Blob> {
+export interface BuildReplayArchiveOptions {
+  /** Bundle picture file bytes into media/pictures/ (used by Cloud Render and crash autosave). */
+  includeMedia?: boolean;
+}
+
+export async function buildReplayArchive(
+  state: AppState,
+  options: BuildReplayArchiveOptions = {},
+): Promise<Blob> {
   const usedRouteNames = new Set<string>();
   const { metas: trackMetas, files: trackFiles } = buildRouteFiles(state.tracks, usedRouteNames);
   const { metas: comparisonMetas, files: comparisonFiles } = buildRouteFiles(
     state.comparisonTracks.map((entry) => entry.track),
     usedRouteNames,
   );
+
+  const mediaFiles: Record<string, Uint8Array> = {};
+  const serializedPictures: SerializedPicture[] = [];
+  for (const picture of state.pictures) {
+    let mediaFile: string | undefined;
+    if (options.includeMedia) {
+      const sourceFile = picture.displayFile ?? picture.file;
+      if (sourceFile) {
+        const ext = (sourceFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+        mediaFile = `media/pictures/${picture.id}.${ext}`;
+        mediaFiles[mediaFile] = new Uint8Array(await sourceFile.arrayBuffer());
+      }
+    }
+    serializedPictures.push(serializePicture(picture, mediaFile));
+  }
 
   const comparisonTrackMetas: ReplayComparisonTrackMeta[] = comparisonMetas.map((meta, index) => ({
     id: state.comparisonTracks[index].id,
@@ -115,7 +142,7 @@ export async function buildReplayArchive(state: AppState): Promise<Blob> {
     comparisonThresholdMeters: state.comparisonThresholdMeters,
     journey: state.journey,
     journeySegments: state.journeySegments,
-    pictures: state.pictures.map(serializePicture),
+    pictures: serializedPictures,
     videos: state.videos.map(serializeVideo),
     iconChanges: state.iconChanges,
     textAnnotations: state.textAnnotations,
@@ -127,6 +154,7 @@ export async function buildReplayArchive(state: AppState): Promise<Blob> {
     nearbyPlaceTypes: state.nearbyPlaceTypes,
     showAutomaticLandmarks: state.showAutomaticLandmarks,
     routeTimingMode: state.playback.routeTimingMode,
+    totalDuration: state.playback.totalDuration,
     cameraPosition: state.cameraPosition,
     settings: state.settings,
     cameraSettings: state.cameraSettings,
@@ -150,6 +178,7 @@ export async function buildReplayArchive(state: AppState): Promise<Blob> {
   const files: Zippable = {
     ...trackFiles,
     ...comparisonFiles,
+    ...mediaFiles,
     'manifest.json': encoder.encode(JSON.stringify(manifest, null, 2)),
     'project.json': encoder.encode(JSON.stringify(project, null, 2)),
     // The source, when there was one. A project saved from a recipe can then be

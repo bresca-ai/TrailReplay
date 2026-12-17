@@ -66,8 +66,14 @@ export async function parseReplayArchive(file: File): Promise<ParsedProject> {
     .filter(([path]) => /\.(gpx|kml)$/i.test(path))
     .map(([path, content]) => ({ fileName: path, gpxText: decoder.decode(content) }));
   const coverPhotos = Object.entries(files)
-    .filter(([path]) => /\.(jpe?g|png|webp|avif)$/i.test(path))
+    .filter(([path]) => !path.startsWith('media/') && /\.(jpe?g|png|webp|avif)$/i.test(path))
     .map(([fileName, bytes]) => ({ fileName, bytes }));
+  const mediaBlobs: Record<string, Uint8Array> = {};
+  for (const [path, bytes] of Object.entries(files)) {
+    if (path.startsWith('media/')) {
+      mediaBlobs[path] = bytes;
+    }
+  }
 
   const recipe = decodeJson<Recipe>(files, 'recipe.json');
   const project = decodeJson<ReplayProjectFile>(files, 'project.json');
@@ -121,5 +127,5 @@ export async function parseReplayArchive(file: File): Promise<ParsedProject> {
     return { meta, gpxText: decoder.decode(bytes) };
   });
 
-  return { manifest, project, recipe, routes, coverPhotos, tracks, comparisonTracks };
+  return { manifest, project, recipe, routes, coverPhotos, mediaBlobs, tracks, comparisonTracks };
 }

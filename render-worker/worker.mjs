@@ -168,14 +168,17 @@ async function renderReplay({
       async ({ base64, renderQuality, renderFps }) => {
         const api = window.__TRAILREPLAY_RENDER__;
         await api.loadReplayBase64(base64, 'project.replay');
-        api.setExportSettings({
+        // Preserve aspect ratio, resolution, quality, and fps saved in the .replay project;
+        // only enforce Studio MP4 mode (and explicit CLI overrides if provided).
+        const overrides = {
           format: 'mp4',
           qualityMode: 'studio',
-          quality: renderQuality,
-          fps: renderFps,
-        });
+        };
+        if (renderQuality) overrides.quality = renderQuality;
+        if (renderFps) overrides.fps = renderFps;
+        api.setExportSettings(overrides);
       },
-      { base64: replayBase64, renderQuality: quality, renderFps: fps }
+      { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null }
     );
 
     await onProgress(25, 'Preloading high-detail map & terrain tiles along route');
@@ -343,8 +346,8 @@ async function runPollingLoop(args) {
 
       const inputUrl = resolveUrl(apiBaseUrl, job.inputUrl);
       const updateUrl = resolveUrl(apiBaseUrl, job.updateUrl);
-      const quality = job.quality || job.options?.quality || args.quality || 'high';
-      const fps = Number(job.fps || job.options?.fps || args.fps || 30);
+      const quality = job.quality || job.options?.quality || null;
+      const fps = job.fps || job.options?.fps ? Number(job.fps || job.options?.fps) : null;
 
       console.log(`Claimed render job ${job.id} (quality=${quality}, fps=${fps})`);
 

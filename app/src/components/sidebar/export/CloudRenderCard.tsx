@@ -114,7 +114,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
     setJob(null);
 
     try {
-      const archive = await buildReplayArchive(useAppStore.getState());
+      const archive = await buildReplayArchive(useAppStore.getState(), { includeMedia: true });
       const formData = new FormData();
       formData.append('email', email.trim());
       formData.append('password', password);

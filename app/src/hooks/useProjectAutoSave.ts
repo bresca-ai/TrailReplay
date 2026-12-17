@@ -76,7 +76,7 @@ export function useProjectAutoSave() {
       if (savingRef.current) return;
       savingRef.current = true;
       const state = useAppStore.getState();
-      void buildReplayArchive(state)
+      void buildReplayArchive(state, { includeMedia: true })
         .then((blob) =>
           saveProjectDraft(blob, {
             trackCount: state.tracks.length,
@@ -97,7 +97,7 @@ export function useProjectAutoSave() {
     if (!isExporting || trackCount === 0 || savingRef.current) return;
     savingRef.current = true;
     const state = useAppStore.getState();
-    void buildReplayArchive(state)
+    void buildReplayArchive(state, { includeMedia: true })
       .then((blob) =>
         saveProjectDraft(blob, {
           trackCount: state.tracks.length,
