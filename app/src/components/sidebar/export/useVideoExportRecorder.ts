@@ -61,26 +61,28 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
   const exportTimingRef = useRef<ReturnType<typeof startExportTiming> | null>(null);
   useEffect(() => () => { exportTimingRef.current?.(); }, []);
 
-  const [slowExportEta, setSlowExportEta] = useState<string | null>(null);
-  const exportWatchStartRef = useRef<number | null>(null);
+  const [slowExportEtaState, setSlowExportEtaState] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isExporting) {
-      exportWatchStartRef.current = null;
-      setSlowExportEta(null);
-      return;
-    }
-    if (exportWatchStartRef.current === null) {
-      exportWatchStartRef.current = performance.now();
-    }
-    if (exportProgress <= 1 || exportProgress >= 95) return;
-    const elapsedMs = performance.now() - exportWatchStartRef.current;
-    if (elapsedMs < 10_000) return;
-    const remainingMs = elapsedMs * ((100 - exportProgress) / exportProgress);
-    if (remainingMs >= 10 * 60 * 1000) {
-      setSlowExportEta(formatExportEta(remainingMs));
-    }
-  }, [exportProgress, isExporting]);
+    if (!isExporting) return;
+    const startedAt = performance.now();
+    const timer = window.setInterval(() => {
+      const progress = useAppStore.getState().exportProgress;
+      if (progress <= 1 || progress >= 95) return;
+      const elapsedMs = performance.now() - startedAt;
+      if (elapsedMs < 10_000) return;
+      const remainingMs = elapsedMs * ((100 - progress) / progress);
+      if (remainingMs >= 10 * 60 * 1000) {
+        setSlowExportEtaState(formatExportEta(remainingMs));
+      }
+    }, 2_000);
+    return () => {
+      window.clearInterval(timer);
+      setSlowExportEtaState(null);
+    };
+  }, [isExporting]);
+
+  const slowExportEta = isExporting ? slowExportEtaState : null;
 
   const exportProfileMetadata = useCallback((encoderPath: string, blobSize = 0) => ({
     encoderPath,
