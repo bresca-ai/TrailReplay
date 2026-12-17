@@ -146,8 +146,8 @@ async function renderReplay({
   try {
     const context = await browser.newContext({
       acceptDownloads: true,
-      viewport: { width: 1920, height: 1080 },
-      deviceScaleFactor: 2,
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 1,
     });
     const page = await context.newPage();
 
