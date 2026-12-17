@@ -200,7 +200,15 @@ export function CloudRenderCard({ disabled, t }: Props) {
       {expanded && (
         <div className="space-y-3 border-t border-[var(--evergreen)]/10 px-3 py-3">
           <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
-            {t('export.cloudRenderHint')}
+            {t('export.cloudRenderHint')}{' '}
+            <a
+              href="https://ko-fi.com/alexalmansa"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--trail-orange)] underline underline-offset-2 hover:opacity-80"
+            >
+              {t('export.cloudRenderKofiLink')}
+            </a>
           </p>
 
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-2.5">
@@ -298,6 +306,12 @@ export function CloudRenderCard({ disabled, t }: Props) {
                 />
               </div>
             </div>
+          )}
+
+          {job && (job.status === 'queued' || job.status === 'rendering') && (
+            <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
+              {t('export.cloudRenderEmailNotice', { email: email.trim() })}
+            </p>
           )}
 
           {job && job.status === 'completed' && job.downloadUrl && (

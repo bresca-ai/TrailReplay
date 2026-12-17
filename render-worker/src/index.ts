@@ -8,6 +8,43 @@ export interface Env {
   APP_URL: string;
   CLOUD_RENDER_PASSWORD: string;
   RENDER_WORKER_SECRET: string;
+  RESEND_API_KEY?: string;
+  CLOUDFLARE_ACCOUNT_ID?: string;
+  CLOUDFLARE_EMAIL_API_TOKEN?: string;
+  EMAIL_FROM?: string;
+}
+
+async function sendCompletionEmail(env: Env, to: string, downloadUrl: string): Promise<void> {
+  const from = env.EMAIL_FROM || 'TrailReplay <videos@mail.trailreplay.com>';
+  const subject = 'Your TrailReplay cloud video is ready!';
+  const text = `Your TrailReplay video has finished rendering on our cloud server.\n\nDownload your MP4 here:\n${downloadUrl}\n\n(The link stays active for 30 days.)`;
+  const html = `<p>Your <strong>TrailReplay</strong> video has finished rendering on our cloud server.</p><p><a href="${downloadUrl}" style="display:inline-block;padding:10px 18px;background:#e05a2b;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">Download MP4 Video</a></p><p style="color:#666;font-size:12px;">This download link stays active for 30 days.</p>`;
+
+  if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_EMAIL_API_TOKEN) {
+    await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/email/sending/send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.CLOUDFLARE_EMAIL_API_TOKEN}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to, subject, html, text }),
+      },
+    );
+    return;
+  }
+
+  if (env.RESEND_API_KEY) {
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to, subject, html, text }),
+    });
+  }
 }
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
@@ -369,6 +406,18 @@ export default {
           // Clean up input archive immediately to save R2 storage.
           ctx.waitUntil(
             env.EXPORTS_BUCKET.delete(`inputs/${jobId}.replay`).catch(() => {}),
+          );
+          // Email the user their finished MP4 link if an email provider is configured.
+          ctx.waitUntil(
+            env.LEADS_DB.prepare('SELECT email FROM render_jobs WHERE id = ?')
+              .bind(jobId)
+              .first<{ email: string }>()
+              .then((jobRow) => {
+                if (!jobRow?.email) return;
+                const downloadUrl = `${url.origin}/api/render-jobs/${jobId}?file=output`;
+                return sendCompletionEmail(env, jobRow.email, downloadUrl);
+              })
+              .catch((err) => console.warn('Completion email failed:', err)),
           );
           return json(request, { ok: true, status: 'completed', outputKey });
         }
