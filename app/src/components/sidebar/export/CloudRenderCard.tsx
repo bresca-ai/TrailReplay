@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ChevronDown, Download, Loader2, Lock } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { buildReplayArchive } from '@/utils/projectFile/buildReplayArchive';
+import { formatExportEta } from './exportWatchdog';
 
 type Props = {
   disabled: boolean;
@@ -14,6 +15,9 @@ type RenderJobState = {
   jobId: string;
   status: RenderJobStatus;
   progress: number;
+  queuePosition?: number;
+  estimatedWaitSeconds?: number | null;
+  estimatedRemainingSeconds?: number | null;
   downloadUrl?: string;
   error?: string;
 };
@@ -72,6 +76,9 @@ export function CloudRenderCard({ disabled, t }: Props) {
         const data = (await response.json()) as {
           status?: RenderJobStatus;
           progress?: number;
+          queuePosition?: number;
+          estimatedWaitSeconds?: number | null;
+          estimatedRemainingSeconds?: number | null;
           downloadUrl?: string;
           error?: string;
         };
@@ -91,6 +98,9 @@ export function CloudRenderCard({ disabled, t }: Props) {
           jobId,
           status: nextStatus,
           progress: nextProgress,
+          queuePosition: typeof data.queuePosition === 'number' ? data.queuePosition : 0,
+          estimatedWaitSeconds: data.estimatedWaitSeconds ?? null,
+          estimatedRemainingSeconds: data.estimatedRemainingSeconds ?? null,
           downloadUrl: data.downloadUrl,
           error: data.error,
         });
@@ -249,16 +259,30 @@ export function CloudRenderCard({ disabled, t }: Props) {
           )}
 
           {job && job.status === 'queued' && (
-            <div role="status" className="flex items-center gap-2 text-xs text-[var(--evergreen)]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--trail-orange)]" aria-hidden="true" />
-              <span>queued</span>
+            <div role="status" className="flex items-center justify-between gap-2 text-xs text-[var(--evergreen)]">
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--trail-orange)]" aria-hidden="true" />
+                <span>
+                  queued · {job.queuePosition ?? 0} ahead
+                </span>
+              </span>
+              {typeof job.estimatedWaitSeconds === 'number' && (
+                <span className="text-[11px] text-[var(--evergreen-60)]">
+                  ~{formatExportEta(job.estimatedWaitSeconds * 1000)}
+                </span>
+              )}
             </div>
           )}
 
           {job && job.status === 'rendering' && (
             <div role="status" className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-[var(--evergreen)]">
-                <span>rendering</span>
+                <span>
+                  rendering
+                  {typeof job.estimatedRemainingSeconds === 'number'
+                    ? ` · ~${formatExportEta(job.estimatedRemainingSeconds * 1000)} left`
+                    : ''}
+                </span>
                 <span className="font-semibold">{job.progress}%</span>
               </div>
               <div

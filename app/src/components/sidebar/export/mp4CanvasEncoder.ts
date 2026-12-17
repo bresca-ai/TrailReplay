@@ -177,7 +177,7 @@ async function createHeadlessFrameSinkEncoder(
     diskBacked: true,
     async encodeCanvas(canvas) {
       if (finalized) throw new Error('Cannot encode a frame after the MP4 encoder has finished');
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.96);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
       const commaIdx = dataUrl.indexOf(',');
       const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
       await sink.pushFrame(base64);

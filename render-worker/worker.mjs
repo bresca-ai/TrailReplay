@@ -275,11 +275,12 @@ async function renderReplay({
       async ({ base64, renderQuality, renderFps }) => {
         const api = window.__TRAILREPLAY_RENDER__;
         await api.loadReplayBase64(base64, 'project.replay');
-        // Preserve aspect ratio, resolution, quality, and fps saved in the .replay project;
-        // only enforce Studio MP4 mode (and explicit CLI overrides if provided).
+        // Preserve aspect ratio, resolution, quality, and fps saved in the .replay project.
+        // Use standard tile detail on CPU SwiftShader (avoids 2x tile-detail stalls) while
+        // native FFmpeg encodes every composited frame in single-pass libx264 CRF 16.
         const overrides = {
           format: 'mp4',
-          qualityMode: 'studio',
+          qualityMode: 'standard',
         };
         if (renderQuality) overrides.quality = renderQuality;
         if (renderFps) overrides.fps = renderFps;

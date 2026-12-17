@@ -250,7 +250,7 @@ export default {
 
       if (request.method === 'GET') {
         const row = await env.LEADS_DB.prepare(
-          `SELECT id, status, progress, client, input_key, output_key, error, created_at, updated_at
+          `SELECT id, status, progress, client, input_key, output_key, error, claimed_at, created_at, updated_at
            FROM render_jobs WHERE id = ?`
         )
           .bind(jobId)
@@ -262,6 +262,7 @@ export default {
             input_key: string;
             output_key: string | null;
             error: string | null;
+            claimed_at: string | null;
             created_at: string;
             updated_at: string;
           }>();
@@ -294,10 +295,39 @@ export default {
           });
         }
 
+        let queuePosition = 0;
+        let estimatedWaitSeconds: number | null = null;
+        let estimatedRemainingSeconds: number | null = null;
+
+        if (row.status === 'queued') {
+          const ahead = await env.LEADS_DB.prepare(
+            `SELECT COUNT(*) AS cnt FROM render_jobs
+             WHERE status IN ('queued', 'rendering') AND created_at < ?`
+          )
+            .bind(row.created_at)
+            .first<{ cnt: number }>();
+          queuePosition = Number(ahead?.cnt ?? 0);
+          // Estimate ~90s per job ahead, or ~15s cold-start if you are next.
+          estimatedWaitSeconds = queuePosition > 0 ? queuePosition * 90 : 15;
+          // Self-healing: if nobody is ahead and job is still queued, ensure container is awake.
+          if (queuePosition === 0) {
+            ctx.waitUntil(wakeContainer(env).catch(() => {}));
+          }
+        } else if (row.status === 'rendering' && row.progress > 5 && row.claimed_at) {
+          const elapsedSec = Math.max(1, (Date.now() - Date.parse(row.claimed_at)) / 1000);
+          estimatedRemainingSeconds = Math.max(
+            5,
+            Math.round(elapsedSec * ((100 - row.progress) / row.progress)),
+          );
+        }
+
         return json(request, {
           id: row.id,
           status: row.status,
           progress: row.progress,
+          queuePosition,
+          estimatedWaitSeconds,
+          estimatedRemainingSeconds,
           client: row.client,
           error: row.error,
           downloadUrl:
