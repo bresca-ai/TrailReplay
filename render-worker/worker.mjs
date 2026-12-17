@@ -154,6 +154,13 @@ async function renderReplay({
     page.on('pageerror', (err) => {
       console.error('[browser pageerror]', err.message);
     });
+    const dialogMessages = [];
+    page.on('dialog', async (dialog) => {
+      const msg = dialog.message();
+      console.error('[browser dialog]', msg);
+      dialogMessages.push(msg);
+      await dialog.dismiss().catch(() => {});
+    });
 
     // Native FFmpeg frame-pipe sink: bypasses browser WebCodecs completely and
     // encodes composited frames in a single pass with libx264 CRF 16.
@@ -283,10 +290,24 @@ async function renderReplay({
     });
 
     let lastReported = 35;
+    let idleChecks = 0;
     const progressTimer = setInterval(async () => {
       try {
+        if (dialogMessages.length > 0) {
+          sinkCompletedReject(new Error(`Browser alert blocked export: ${dialogMessages.join('; ')}`));
+          return;
+        }
         const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
         if (status && typeof status.exportProgress === 'number') {
+          if (!status.isExporting && status.exportProgress === 0) {
+            idleChecks += 1;
+            if (idleChecks >= 8) {
+              sinkCompletedReject(new Error(`Export did not start (stage: ${status.exportStage || 'idle'})`));
+              return;
+            }
+          } else {
+            idleChecks = 0;
+          }
           const mapped = Math.min(92, Math.max(35, Math.round(35 + (status.exportProgress / 100) * 57)));
           if (mapped > lastReported) {
             lastReported = mapped;
