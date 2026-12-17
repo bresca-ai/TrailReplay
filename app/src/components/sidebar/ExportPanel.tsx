@@ -170,39 +170,25 @@ export function ExportPanel() {
         </div>
       </details>
 
-      {/* Mode switch */}
-      <div className="grid grid-cols-2 gap-1">
-        <button
-          type="button" onClick={returnToVideo} disabled={isAppExporting} aria-pressed={exportMode === 'video'}
-          className={`py-2 rounded text-sm font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-            exportMode === 'video'
-              ? 'bg-[var(--evergreen)] text-[var(--canvas)] border-[var(--evergreen)]'
-              : 'bg-transparent border-[var(--evergreen-20)] text-[var(--evergreen)] hover:bg-[var(--evergreen-10)]'
-          }`}
-        >
-          <Film className="w-3.5 h-3.5" /> {t('imageExport.modeVideo')}
-        </button>
-        <button
-          type="button" onClick={() => setExportMode('image')} disabled={isAppExporting} aria-pressed={exportMode === 'image'}
-          className={`py-2 rounded text-sm font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-            exportMode === 'image'
-              ? 'bg-[var(--evergreen)] text-[var(--canvas)] border-[var(--evergreen)]'
-              : 'bg-transparent border-[var(--evergreen-20)] text-[var(--evergreen)] hover:bg-[var(--evergreen-10)]'
-          }`}
-        >
-          <ImageIcon className="w-3.5 h-3.5" /> {t('imageExport.modeImage')}
-        </button>
-      </div>
-
       {exportMode === 'image' ? (
-        <SocialSharePanel
-          exportController={socialExport}
-          coverMode={coverMode}
-          aspectRatioOverride={coverMode ? coverAspectRatio : undefined}
-          onAspectRatioChange={coverMode ? changeCoverAspectRatio : undefined}
-          onPosterReady={coverMode ? receiveCoverPoster : undefined}
-          onUseCover={returnToVideo}
-        />
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={returnToVideo}
+            disabled={isAppExporting}
+            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)] transition-colors"
+          >
+            ← {t('imageExport.modeVideo')}
+          </button>
+          <SocialSharePanel
+            exportController={socialExport}
+            coverMode={coverMode}
+            aspectRatioOverride={coverMode ? coverAspectRatio : undefined}
+            onAspectRatioChange={coverMode ? changeCoverAspectRatio : undefined}
+            onPosterReady={coverMode ? receiveCoverPoster : undefined}
+            onUseCover={returnToVideo}
+          />
+        </div>
       ) : (
         <>
           <VideoSettingsInline
