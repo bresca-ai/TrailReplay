@@ -62,7 +62,6 @@ import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
   CLOUD_MAX_RAISED_LEVELS,
-  CLOUD_STUDIO_TILE_BUDGET,
   planStudioTileZoom,
   STUDIO_TILE_BUDGET,
   type StudioTileZoomPlan,
@@ -673,7 +672,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           routeZooms: tileZoomPoses.routeZooms,
           maxTilesFor,
           detail: tileDetail,
-          budget: isCloudGpu ? CLOUD_STUDIO_TILE_BUDGET : STUDIO_TILE_BUDGET,
+          // Keep the 600-tile budget with preferHorizonUniformity so Cloud GPU
+          // steps down 1 zoom level (native - 1) to reach the far horizon fast
+          // instead of downloading 2,000+ native tiles.
+          budget: STUDIO_TILE_BUDGET,
           maxRaisedLevels: isCloudGpu ? CLOUD_MAX_RAISED_LEVELS : 3,
           preferHorizonUniformity: isCloudGpu,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
