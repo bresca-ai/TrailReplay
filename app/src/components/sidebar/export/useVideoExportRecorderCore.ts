@@ -60,7 +60,15 @@ import { isWebCodecsMp4Supported, type Mp4CanvasEncoder } from './mp4CanvasEncod
 import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
-import { planStudioTileZoom, type StudioTileZoomPlan, type TileZoomCalculator } from './studioTileDetail';
+import {
+  CLOUD_MAX_RAISED_LEVELS,
+  CLOUD_STUDIO_TILE_BUDGET,
+  planStudioTileZoom,
+  STUDIO_TILE_BUDGET,
+  type StudioTileZoomPlan,
+  type TileZoomCalculator,
+} from './studioTileDetail';
+import { isHeadlessRenderMode } from '@/utils/headlessRenderBridge';
 import type { CoveringTilesOptions } from 'maplibre-gl';
 import type { StudioDeliveryJob, StudioDeliveryRequest } from './studioDelivery';
 import { useExportOverlayCapture } from './useExportOverlayCapture';
@@ -659,11 +667,14 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
           return Math.max(most, map.coveringTiles(options).length);
         }, 0);
+        const isCloudGpu = isHeadlessRenderMode();
         return planStudioTileZoom({
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
           maxTilesFor,
           detail: tileDetail,
+          budget: isCloudGpu ? CLOUD_STUDIO_TILE_BUDGET : STUDIO_TILE_BUDGET,
+          maxRaisedLevels: isCloudGpu ? CLOUD_MAX_RAISED_LEVELS : 3,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
         });
       } : undefined,

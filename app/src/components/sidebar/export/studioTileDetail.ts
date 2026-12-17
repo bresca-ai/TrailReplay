@@ -86,8 +86,17 @@ export interface StudioTileZoomPlan {
  */
 export const STUDIO_TILE_BUDGET = 600;
 
+/**
+ * Cloud GPU renderers (e.g., 24 GB NVIDIA L4) can hold far more imagery tiles
+ * in VRAM than a laptop GPU, letting the uniform imagery zoom level extend all
+ * the way to the distant horizon so satellite zoom-level colour seams stay out
+ * of sight.
+ */
+export const CLOUD_STUDIO_TILE_BUDGET = 2400;
+
 /** How far below the planned level a tile may be raised to it. */
 const MAX_RAISED_LEVELS = 3;
+export const CLOUD_MAX_RAISED_LEVELS = 5;
 
 export function withStudioTileZoomPlan(base: TileZoomCalculator, plan: Pick<StudioTileZoomPlan, 'zoom' | 'fromZoom'>): TileZoomCalculator {
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
@@ -113,16 +122,25 @@ export function planStudioTileZoom(options: {
   maxTilesFor: (calculate: TileZoomCalculator) => number;
   detail?: StudioTileDetail;
   budget?: number;
+  maxRaisedLevels?: number;
   /** Zoom offset from the map's 512 px tile size to the source's 256 px tiles. */
   tileSizeZoomOffset?: number;
 }): StudioTileZoomPlan | null {
-  const { base, routeZooms, maxTilesFor, detail = 'standard', budget = STUDIO_TILE_BUDGET, tileSizeZoomOffset = 1 } = options;
+  const {
+    base,
+    routeZooms,
+    maxTilesFor,
+    detail = 'standard',
+    budget = STUDIO_TILE_BUDGET,
+    maxRaisedLevels = MAX_RAISED_LEVELS,
+    tileSizeZoomOffset = 1,
+  } = options;
   const zooms = routeZooms.filter(Number.isFinite).sort((a, b) => a - b);
   if (zooms.length === 0) return null;
   const median = zooms[Math.floor(zooms.length / 2)];
   const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0);
   for (let zoom = native; zoom >= native - 2; zoom -= 1) {
-    for (let fromZoom = zoom - MAX_RAISED_LEVELS; fromZoom <= zoom; fromZoom += 1) {
+    for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= zoom; fromZoom += 1) {
       const maxTiles = maxTilesFor(withStudioTileZoomPlan(base, { zoom, fromZoom }));
       if (maxTiles <= budget) return { zoom, fromZoom, maxTiles };
     }
