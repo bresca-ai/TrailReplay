@@ -1,5 +1,6 @@
+import { getResolution } from '@/components/sidebar/export/exportConfig';
 import { useAppStore } from '@/store/useAppStore';
-import type { VideoExportSettings } from '@/types';
+import type { VideoExportSettings, VideoQuality } from '@/types';
 import { mapGlobalRef } from '@/utils/mapRef';
 import { hydrateProject } from '@/utils/projectFile/hydrateProject';
 import { parseReplayArchive } from '@/utils/projectFile/parseReplayArchive';
@@ -20,6 +21,7 @@ export interface HeadlessRenderBridge {
   ) => Promise<{ trackCount: number; pictureCount: number }>;
   getStatus: () => HeadlessRenderStatus;
   setExportSettings: (partial: Partial<VideoExportSettings>) => void;
+  clampMaxQuality: (maxQuality: VideoQuality) => void;
   preloadRouteTiles: (sampleCount?: number) => Promise<{ sampled: number }>;
   startExport: () => Promise<void>;
 }
@@ -81,6 +83,17 @@ export function installHeadlessRenderBridge(): void {
 
     setExportSettings(partial: Partial<VideoExportSettings>) {
       useAppStore.getState().setVideoExportSettings(partial);
+    },
+
+    clampMaxQuality(maxQuality: VideoQuality) {
+      const order: VideoQuality[] = ['low', 'medium', 'high', 'ultra'];
+      const current = useAppStore.getState().videoExportSettings;
+      if (order.indexOf(current.quality) > order.indexOf(maxQuality)) {
+        useAppStore.getState().setVideoExportSettings({
+          quality: maxQuality,
+          resolution: getResolution(maxQuality, current.aspectRatio),
+        });
+      }
     },
 
     async preloadRouteTiles(sampleCount = 16) {

@@ -317,6 +317,8 @@ async function renderReplay({
         if (renderQuality) overrides.quality = renderQuality;
         if (renderFps) overrides.fps = renderFps;
         api.setExportSettings(overrides);
+        // Cap cloud renders at 2K ('high' = 2560x1440) max so 4K projects stay fast & shareable.
+        api.clampMaxQuality?.('high');
       },
       { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null, isGpu: gpuEnabled }
     );
@@ -680,6 +682,18 @@ async function runContainerHttpServer(args) {
       return;
     }
     if (reqUrl.pathname === '/gpu-check') {
+      const expectedAuth = `Bearer ${secret}`;
+      const providedAuth = req.headers.authorization || '';
+      const providedHeaderSecret = req.headers['x-worker-secret'] || '';
+      if (
+        process.env.REQUIRE_PROCESS_AUTH === '1' &&
+        providedAuth !== expectedAuth &&
+        providedHeaderSecret !== secret
+      ) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unauthorized' }));
+        return;
+      }
       void (async () => {
         const result = {
           gpuEnabled: /^(1|true|yes)$/i.test(process.env.GPU_ENABLED || ''),
