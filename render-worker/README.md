@@ -1,0 +1,93 @@
+# TrailReplay Render Worker
+
+Headless Playwright + Chromium (+ optional FFmpeg) render worker for generating `.mp4` videos from TrailReplay `.replay` files. Supports both local CLI rendering and Cloudflare API polling for cloud renders.
+
+## 1. Apply D1 Migration
+
+Apply the `render_jobs` table migration to your Cloudflare D1 database:
+
+```bash
+npx wrangler d1 migrations apply trailreplay-leads --remote
+# Or directly apply the migration file:
+npx wrangler d1 execute trailreplay-leads --remote --file=migrations-leads/0003_render_jobs.sql
+```
+
+## 2. Configure Cloudflare Pages Secrets
+
+Set the required secrets on your Cloudflare Pages project:
+
+```bash
+npx wrangler pages secret put CLOUD_RENDER_PASSWORD
+npx wrangler pages secret put RENDER_WORKER_SECRET
+```
+
+- `CLOUD_RENDER_PASSWORD`: Password/token used by authorized Web and Expo clients to submit cloud render jobs.
+- `RENDER_WORKER_SECRET`: Bearer token used by this worker to claim jobs, download `.replay` inputs, report progress, and upload finished `.mp4` outputs.
+
+## 3. Running Locally
+
+Install dependencies inside `render-worker/`:
+
+```bash
+cd render-worker
+npm install
+```
+
+### Local CLI Mode
+
+Render a single `.replay` file against a running TrailReplay web app:
+
+```bash
+node worker.mjs \
+  --input path/to/file.replay \
+  --output out.mp4 \
+  --url http://localhost:5173 \
+  --quality high \
+  --fps 30 \
+  --ffmpeg
+```
+
+### Local Polling Mode
+
+Poll a deployed (or local Wrangler) Cloudflare API:
+
+```bash
+API_BASE_URL=https://trailreplay.com \
+APP_URL=https://trailreplay.com \
+RENDER_WORKER_SECRET=your-worker-secret \
+USE_FFMPEG=1 \
+npm start
+```
+
+## 4. Deploying to Cloudflare Containers (or Fly.io / Cloud Run)
+
+Build from the repository root (`trailreplay/`):
+
+```bash
+docker build -f render-worker/Dockerfile -t trailreplay-render-worker .
+```
+
+Run with environment variables:
+
+```bash
+docker run --rm \
+  -e API_BASE_URL=https://trailreplay.com \
+  -e APP_URL=https://trailreplay.com \
+  -e RENDER_WORKER_SECRET=your-worker-secret \
+  -e USE_FFMPEG=1 \
+  trailreplay-render-worker
+```
+
+For Cloudflare Containers, Fly.io, or Google Cloud Run, deploy this image with the same `API_BASE_URL`, `APP_URL`, `RENDER_WORKER_SECRET`, and optional `USE_FFMPEG=1` / `POLL_INTERVAL_MS=5000` environment variables.
+
+## 5. Client API Flow (Web & Expo)
+
+Both the Web app and the Expo mobile app use the same Cloudflare Pages API endpoints:
+
+1. **Create a render job** — `POST /api/render-jobs`
+   - Send the `.replay` payload along with render options (`quality`, `fps`) and the `CLOUD_RENDER_PASSWORD` authorization header/field.
+   - Returns `{ id, status: "queued", ... }`.
+2. **Poll job status** — `GET /api/render-jobs/:id`
+   - Poll periodically until `status` transitions from `queued` → `processing` → `completed` (or `failed`).
+   - While `processing`, `progress` (0–100) and `message` reflect worker progress.
+   - When `completed`, the response includes the downloadable `.mp4` output URL.

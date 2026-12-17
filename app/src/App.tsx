@@ -36,6 +36,7 @@ import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { getCropPreviewMetrics, getVideoCropPreviewMetrics, type CropPreviewMetrics } from '@/utils/crop';
 import { getActivePlaybackAnnotationId } from '@/utils/playbackAnnotations';
+import { installHeadlessRenderBridge, isHeadlessRenderMode } from '@/utils/headlessRenderBridge';
 import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
@@ -170,6 +171,12 @@ function App() {
   useEffect(() => {
     if (!isProbeEnabled()) return;
     return installProbeBridge();
+  }, []);
+
+  // Opt-in bridge for server-side headless rendering (?headlessRender=1).
+  useEffect(() => {
+    if (!isHeadlessRenderMode()) return;
+    installHeadlessRenderBridge();
   }, []);
 
   // Show error toast

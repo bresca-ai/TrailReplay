@@ -1,0 +1,14 @@
+{
+  "name": "trailreplay-render-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless Playwright + Chromium (+ optional FFmpeg) video render worker for TrailReplay",
+  "scripts": {
+    "start": "node worker.mjs",
+    "render": "node worker.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.52.0"
+  }
+}

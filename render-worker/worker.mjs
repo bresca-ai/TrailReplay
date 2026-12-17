@@ -1,0 +1,393 @@
+#!/usr/bin/env node
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { chromium } from 'playwright';
+
+const execFileAsync = promisify(execFile);
+
+const DEFAULT_APP_URL = 'http://localhost:5173';
+const DEFAULT_POLL_INTERVAL_MS = 5000;
+const DEFAULT_RENDER_TIMEOUT_MS = 10 * 60 * 1000;
+
+function parseArgs(argv) {
+  const args = {
+    input: null,
+    output: null,
+    url: null,
+    quality: 'high',
+    fps: 30,
+    ffmpeg: false,
+    timeout: DEFAULT_RENDER_TIMEOUT_MS,
+    help: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    switch (token) {
+      case '--input':
+      case '-i':
+        args.input = argv[++i] ?? null;
+        break;
+      case '--output':
+      case '-o':
+        args.output = argv[++i] ?? null;
+        break;
+      case '--url':
+        args.url = argv[++i] ?? null;
+        break;
+      case '--quality':
+        args.quality = argv[++i] ?? 'high';
+        break;
+      case '--fps':
+        args.fps = Number(argv[++i] ?? 30);
+        break;
+      case '--ffmpeg':
+        args.ffmpeg = true;
+        break;
+      case '--timeout':
+        args.timeout = Number(argv[++i] ?? DEFAULT_RENDER_TIMEOUT_MS);
+        break;
+      case '--help':
+      case '-h':
+        args.help = true;
+        break;
+      default:
+        break;
+    }
+  }
+
+  return args;
+}
+
+function printUsage() {
+  console.log(`TrailReplay Render Worker
+
+Local CLI mode:
+  node worker.mjs --input path/to/file.replay --output out.mp4 [--url http://localhost:5173] [--quality high] [--fps 30] [--ffmpeg]
+
+Cloudflare API polling mode:
+  API_BASE_URL=https://trailreplay.com RENDER_WORKER_SECRET=... [APP_URL=...] [USE_FFMPEG=1] node worker.mjs
+`);
+}
+
+function resolveUrl(baseUrl, maybeRelative) {
+  if (!maybeRelative) return null;
+  return new URL(maybeRelative, baseUrl).toString();
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function reencodeWithFfmpeg(inputPath, outputPath) {
+  await execFileAsync('ffmpeg', [
+    '-y',
+    '-i',
+    inputPath,
+    '-c:v',
+    'libx264',
+    '-preset',
+    'medium',
+    '-crf',
+    '18',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
+    outputPath,
+  ]);
+}
+
+async function renderReplay({
+  replayBuffer,
+  appUrl,
+  quality = 'high',
+  fps = 30,
+  useFfmpeg = false,
+  timeoutMs = DEFAULT_RENDER_TIMEOUT_MS,
+  onProgress = async () => {},
+}) {
+  const workDir = await mkdtemp(path.join(tmpdir(), 'trailreplay-render-'));
+  const rawOutputPath = path.join(workDir, 'raw-output.mp4');
+  const finalOutputPath = path.join(workDir, 'final-output.mp4');
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+      '--use-gl=angle',
+      '--use-angle=swiftshader-webgl',
+    ],
+  });
+
+  try {
+    const context = await browser.newContext({
+      acceptDownloads: true,
+      viewport: { width: 1280, height: 720 },
+    });
+    const page = await context.newPage();
+
+    page.on('pageerror', (err) => {
+      console.error('[browser pageerror]', err.message);
+    });
+
+    const targetUrl = `${appUrl.replace(/\/$/, '')}/?headlessRender=1&localStudioDownload=1`;
+    await onProgress(15, 'Opening TrailReplay renderer');
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+
+    await page.waitForFunction(
+      () => Boolean(window.__TRAILREPLAY_RENDER__?.loadReplayBase64),
+      null,
+      { timeout: 60_000 }
+    );
+
+    await onProgress(30, 'Loading .replay payload');
+    const replayBase64 = replayBuffer.toString('base64');
+    await page.evaluate(
+      async ({ base64, renderQuality, renderFps }) => {
+        await window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, {
+          quality: renderQuality,
+          fps: renderFps,
+        });
+      },
+      { base64: replayBase64, renderQuality: quality, renderFps: fps }
+    );
+
+    await onProgress(45, 'Rendering video');
+    const downloadPromise = page.waitForEvent('download', { timeout: timeoutMs });
+
+    await page.evaluate(
+      async ({ renderQuality, renderFps }) => {
+        const api = window.__TRAILREPLAY_RENDER__;
+        if (typeof api.startExport === 'function') {
+          await api.startExport({ quality: renderQuality, fps: renderFps });
+        } else if (typeof api.exportVideo === 'function') {
+          await api.exportVideo({ quality: renderQuality, fps: renderFps });
+        } else {
+          throw new Error('window.__TRAILREPLAY_RENDER__.startExport is not available');
+        }
+      },
+      { renderQuality: quality, renderFps: fps }
+    );
+
+    const download = await downloadPromise;
+    await onProgress(80, 'Saving rendered video');
+    await download.saveAs(rawOutputPath);
+
+    let resultPath = rawOutputPath;
+    if (useFfmpeg) {
+      await onProgress(90, 'Re-encoding with FFmpeg');
+      await reencodeWithFfmpeg(rawOutputPath, finalOutputPath);
+      resultPath = finalOutputPath;
+    }
+
+    return await readFile(resultPath);
+  } finally {
+    await browser.close().catch(() => {});
+    await rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function reportJobUpdate(updateUrl, secret, payload) {
+  if (!updateUrl) return;
+  const response = await fetch(updateUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Failed to update job (${response.status}): ${body}`);
+  }
+}
+
+async function uploadJobVideo(updateUrl, secret, mp4Buffer) {
+  const response = await fetch(updateUrl, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      'Content-Type': 'video/mp4',
+    },
+    body: mp4Buffer,
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Failed to upload MP4 (${response.status}): ${body}`);
+  }
+}
+
+async function runLocalCli(args) {
+  if (!args.input || !args.output) {
+    printUsage();
+    process.exitCode = 1;
+    return;
+  }
+
+  const appUrl = args.url || process.env.APP_URL || DEFAULT_APP_URL;
+  const replayBuffer = await readFile(path.resolve(args.input));
+
+  console.log(`Rendering ${args.input} via ${appUrl} (quality=${args.quality}, fps=${args.fps}, ffmpeg=${args.ffmpeg})`);
+  const mp4Buffer = await renderReplay({
+    replayBuffer,
+    appUrl,
+    quality: args.quality,
+    fps: args.fps,
+    useFfmpeg: args.ffmpeg,
+    timeoutMs: args.timeout,
+    onProgress: async (progress, message) => {
+      console.log(`[${progress}%] ${message}`);
+    },
+  });
+
+  const outputPath = path.resolve(args.output);
+  await writeFile(outputPath, mp4Buffer);
+  console.log(`Saved rendered video to ${outputPath} (${mp4Buffer.length} bytes)`);
+}
+
+async function runPollingLoop(args) {
+  const apiBaseUrl = process.env.API_BASE_URL.replace(/\/$/, '');
+  const secret = process.env.RENDER_WORKER_SECRET;
+  const appUrl = (args.url || process.env.APP_URL || apiBaseUrl).replace(/\/$/, '');
+  const pollIntervalMs = Number(process.env.POLL_INTERVAL_MS || DEFAULT_POLL_INTERVAL_MS);
+  const useFfmpeg = args.ffmpeg || /^(1|true|yes)$/i.test(process.env.USE_FFMPEG || '');
+  const timeoutMs = Number(process.env.RENDER_TIMEOUT_MS || args.timeout || DEFAULT_RENDER_TIMEOUT_MS);
+
+  let stopping = false;
+  const handleSignal = (signal) => {
+    console.log(`Received ${signal}, stopping after current iteration...`);
+    stopping = true;
+  };
+  process.on('SIGINT', handleSignal);
+  process.on('SIGTERM', handleSignal);
+
+  console.log(`Starting TrailReplay render worker polling ${apiBaseUrl}/api/render-jobs/claim (app=${appUrl}, ffmpeg=${useFfmpeg})`);
+
+  while (!stopping) {
+    try {
+      const claimRes = await fetch(`${apiBaseUrl}/api/render-jobs/claim`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+
+      if (claimRes.status === 204) {
+        await sleep(pollIntervalMs);
+        continue;
+      }
+
+      if (!claimRes.ok) {
+        const body = await claimRes.text().catch(() => '');
+        console.error(`Claim request failed (${claimRes.status}): ${body}`);
+        await sleep(pollIntervalMs);
+        continue;
+      }
+
+      const claimData = await claimRes.json().catch(() => null);
+      const job = claimData?.job ?? claimData;
+      if (!job || !job.id) {
+        await sleep(pollIntervalMs);
+        continue;
+      }
+
+      const inputUrl = resolveUrl(apiBaseUrl, job.inputUrl);
+      const updateUrl = resolveUrl(apiBaseUrl, job.updateUrl);
+      const quality = job.quality || job.options?.quality || args.quality || 'high';
+      const fps = Number(job.fps || job.options?.fps || args.fps || 30);
+
+      console.log(`Claimed render job ${job.id} (quality=${quality}, fps=${fps})`);
+
+      try {
+        await reportJobUpdate(updateUrl, secret, {
+          status: 'processing',
+          progress: 5,
+          message: 'Downloading .replay input',
+        });
+
+        const inputRes = await fetch(inputUrl, {
+          headers: { Authorization: `Bearer ${secret}` },
+        });
+        if (!inputRes.ok) {
+          throw new Error(`Failed to download .replay input (${inputRes.status})`);
+        }
+        const replayBuffer = Buffer.from(await inputRes.arrayBuffer());
+
+        const mp4Buffer = await renderReplay({
+          replayBuffer,
+          appUrl,
+          quality,
+          fps,
+          useFfmpeg,
+          timeoutMs,
+          onProgress: async (progress, message) => {
+            await reportJobUpdate(updateUrl, secret, {
+              status: 'processing',
+              progress,
+              message,
+            }).catch((err) => {
+              console.warn(`[job ${job.id}] progress update failed:`, err.message);
+            });
+          },
+        });
+
+        await reportJobUpdate(updateUrl, secret, {
+          status: 'processing',
+          progress: 95,
+          message: 'Uploading rendered MP4',
+        }).catch(() => {});
+
+        await uploadJobVideo(updateUrl, secret, mp4Buffer);
+        console.log(`Completed render job ${job.id} (${mp4Buffer.length} bytes)`);
+      } catch (jobErr) {
+        console.error(`Render job ${job.id} failed:`, jobErr);
+        await reportJobUpdate(updateUrl, secret, {
+          status: 'failed',
+          error: jobErr instanceof Error ? jobErr.message : String(jobErr),
+        }).catch((reportErr) => {
+          console.error(`Failed to report failure for job ${job.id}:`, reportErr.message);
+        });
+      }
+    } catch (loopErr) {
+      console.error('Worker polling error:', loopErr);
+      await sleep(pollIntervalMs);
+    }
+  }
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    printUsage();
+    return;
+  }
+
+  if (args.input) {
+    await runLocalCli(args);
+    return;
+  }
+
+  if (process.env.API_BASE_URL && process.env.RENDER_WORKER_SECRET) {
+    await runPollingLoop(args);
+    return;
+  }
+
+  printUsage();
+  process.exitCode = 1;
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

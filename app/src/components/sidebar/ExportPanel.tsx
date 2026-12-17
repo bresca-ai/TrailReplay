@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useProjectFile } from '@/hooks/useProjectFile';
+import { CloudRenderCard } from './export/CloudRenderCard';
 import { ExportSettingsModal } from './export/ExportSettingsModal';
 import { getResolution, QUALITY_OPTIONS } from './export/exportConfig';
 import { VideoSettingsInline } from './export/VideoSettingsInline';
@@ -344,6 +345,8 @@ export function ExportPanel() {
               </button>
             </div>
           )}
+
+          <CloudRenderCard disabled={isExporting || playback.totalDuration === 0} t={t} />
 
           {exportedBlob && !isExporting && (
             <div className="space-y-3">
