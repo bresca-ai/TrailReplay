@@ -680,7 +680,9 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         });
       } : undefined,
       onTileZoomPlan: (plan) => { studioTileZoomPlanRef.current = plan; },
-      disableRasterFade: state.videoExportSettings.qualityMode === 'studio' || state.settings.show3DBuildings,
+      // Keep MapLibre's smooth raster cross-fade active during export so any
+      // zoom-level tile transitions fade gently instead of snapping in 1 frame.
+      disableRasterFade: false,
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,
     });
