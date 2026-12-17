@@ -25,7 +25,11 @@ import { formatExportEta } from './exportWatchdog';
 import { startExportTiming } from './exportTiming';
 import { getSupportedMimeType, getVideoBitrate } from './exportConfig';
 import { finishExportProfile, startExportProfile } from './exportProfiler';
-import { createMp4CanvasEncoder, isWebCodecsMp4Supported } from './mp4CanvasEncoder';
+import {
+  createMp4CanvasEncoder,
+  isHeadlessFrameSinkAvailable,
+  isWebCodecsMp4Supported,
+} from './mp4CanvasEncoder';
 import { needsPinheadIcons } from '@/components/annotations/annotationSymbol';
 import { loadPinheadIcons } from '@/components/annotations/pinheadIcons';
 import {
@@ -592,7 +596,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
         alert(t('export.qualityModeStudioUnavailable'));
         return;
       }
-      if (!localStudioDownload && (!studioDelivery || !isValidDeliveryEmail(studioDelivery.email))) {
+      if (!localStudioDownload && !isHeadlessFrameSinkAvailable() && (!studioDelivery || !isValidDeliveryEmail(studioDelivery.email))) {
         alert(t('export.studioEmailRequired'));
         return;
       }
@@ -604,7 +608,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     const picker = (window as Window & { showSaveFilePicker?: (options: {
       suggestedName: string; types: Array<{ description: string; accept: Record<string, string[]> }>;
     }) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-    if (videoExportSettings.format === 'mp4' && isWebCodecsMp4Supported() && picker) {
+    if (!isHeadlessFrameSinkAvailable() && videoExportSettings.format === 'mp4' && isWebCodecsMp4Supported() && picker) {
       try {
         fileHandle = await picker.call(window, {
           suggestedName: `trail-replay-${Date.now()}.mp4`,
@@ -797,7 +801,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       hiddenMsRef.current = 0;
       hiddenSinceRef.current = document.hidden ? performance.now() : null;
       if (studioQualityRef.current) {
-        if (!localStudioDownload) {
+        if (!localStudioDownload && !isHeadlessFrameSinkAvailable()) {
           setStudioDeliveryStatus('registering');
           setExportStage(t('export.stageRegisteringDelivery'));
           try {
