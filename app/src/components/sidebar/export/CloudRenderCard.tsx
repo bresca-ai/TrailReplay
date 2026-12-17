@@ -77,6 +77,9 @@ export function CloudRenderCard({ disabled, t }: Props) {
         if (nextStatus === 'failed') {
           setError(data.error || 'Render failed');
         }
+        if (nextStatus === 'completed' || nextStatus === 'failed') {
+          useAppStore.getState().pause?.();
+        }
         setJob({
           jobId,
           status: nextStatus,
@@ -139,6 +142,8 @@ export function CloudRenderCard({ disabled, t }: Props) {
         return;
       }
 
+      useAppStore.getState().resetPlayback?.();
+      useAppStore.getState().play?.();
       setJob({
         jobId: data.jobId,
         status: 'queued',
