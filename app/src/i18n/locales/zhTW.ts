@@ -365,7 +365,7 @@ export const zhTW = {
     resultSettingsLocked: "這些設定適用於已完成的影片。選擇「重新匯出」後可更改設定並重新產生影片。",
     studioNeedsMp4: '工作室轉譯需要 MP4。',
     resolution: '解析度', estimatedSize: '預估大小', selectedEncodingUnsupported: '此瀏覽器無法在精細模式下編碼所選的解析度與影格率。請嘗試較低的解析度或影格率。',
-    saveProjectTitle: '儲存專案', saveProjectBody: '下載包含路線、旅程與設定的 .replay 檔案，日後可接續編輯。', projectNameLabel: '專案名稱', projectNamePlaceholder: '我的旅程', generateVideo: '製作影片',
+    saveProjectTitle: '儲存專案', saveProjectBody: '這不是影片檔 — 下載可編輯的 .replay 草稿（含路線、照片與設定），日後可重新開啟繼續編輯。', projectNameLabel: '專案名稱', projectNamePlaceholder: '我的旅程', generateVideo: '製作影片',
     addVideoCover: '為影片加入封面', addVideoCoverHint: '為 Instagram 製作精美的開場畫面，在動畫開始前顯示 1 秒。', editVideoCover: '編輯封面', designVideoCover: '設計封面', designCoverBeforeExport: '請先設計封面，再匯出影片。', videoCoverMissing: '找不到影片封面圖片。', videoCoverLoadFailed: '無法載入影片封面圖片。',
     title: '匯出設定', format: '格式', ratio: '比例', quality: '畫質', duration: '時間', fallbackWebm: '(WebM)', howItWorksTitle: '運作方式：', howItWorksBody: '錄製會完整擷取地圖畫面，包括統計資訊、海拔剖面圖與軌跡動畫，呈現效果與畫面所見一致。開始錄製前，動畫會回到起點。',
     startRecording: '開始錄製', needsJourney: '請先載入軌跡並加入旅程', recordingInProgress: '錄製中…', complete: '匯出完成！', shareTitle: '分享你的重播', shareBodyBefore: 'TrailReplay 完全免費且開放原始碼。歡迎標註', shareBodyAfter: '，或在 Instagram 邀請我們協作，幫助更多人認識這個專案。', shareFeature: '我們也很期待在社群動態中分享你的影片。', downloadAgain: '再次下載', newExport: '重新匯出',

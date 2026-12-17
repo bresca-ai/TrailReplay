@@ -890,7 +890,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     studioNeedsMp4: 'La renderització Estudi requereix MP4.',
     resolution: 'Resolució', estimatedSize: 'Mida aprox.', selectedEncodingUnsupported: 'Aquest navegador no pot codificar la resolució i els fotogrames per segon seleccionats en mode Estudi. Prova una resolució o una freqüència més baixes.',
     saveProjectTitle: 'Desa el teu projecte',
-    saveProjectBody: 'Descarrega un fitxer .replay amb les teves rutes, itinerari i ajustos per poder continuar més tard on ho vas deixar.',
+    saveProjectBody: 'No és un vídeo — descarrega un esborrany editable .replay amb les teves rutes, fotos i ajustos per poder-lo reobrir i continuar editant més tard.',
     projectNameLabel: 'Nom del projecte',
     projectNamePlaceholder: 'El meu viatge',
     generateVideo: 'Generar vídeo',

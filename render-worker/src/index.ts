@@ -12,7 +12,6 @@ export interface Env {
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 const LEASE_TIMEOUT_MS = 10 * 60 * 1000;
-const MAX_ATTEMPTS = 2;
 
 export class RenderContainer extends Container<Env> {
   defaultPort = 8080;
@@ -207,15 +206,22 @@ export default {
       }
       const now = new Date().toISOString();
       const staleBefore = new Date(Date.now() - LEASE_TIMEOUT_MS).toISOString();
+      // Expire stale rendering jobs so timed-out jobs never block new users in the queue.
+      await env.LEADS_DB.prepare(
+        `UPDATE render_jobs
+         SET status = 'failed', error = 'Render lease expired', updated_at = ?
+         WHERE status = 'rendering' AND updated_at < ?`
+      )
+        .bind(now, staleBefore)
+        .run();
+
       const candidate = await env.LEADS_DB.prepare(
         `SELECT id, client, email, locale, input_key, attempts
          FROM render_jobs
-         WHERE (status = 'queued')
-            OR (status = 'rendering' AND updated_at < ? AND attempts < ?)
+         WHERE status = 'queued'
          ORDER BY created_at ASC
          LIMIT 1`
       )
-        .bind(staleBefore, MAX_ATTEMPTS)
         .first<Record<string, unknown>>();
 
       if (!candidate) return json(request, { job: null });
@@ -223,9 +229,9 @@ export default {
       const updated = await env.LEADS_DB.prepare(
         `UPDATE render_jobs
          SET status = 'rendering', attempts = attempts + 1, claimed_at = ?, updated_at = ?
-         WHERE id = ? AND (status = 'queued' OR (status = 'rendering' AND updated_at < ?))`
+         WHERE id = ? AND status = 'queued'`
       )
-        .bind(now, now, candidate.id, staleBefore)
+        .bind(now, now, candidate.id)
         .run();
 
       if (!updated.meta?.changes) return json(request, { job: null });
@@ -300,11 +306,13 @@ export default {
         let estimatedRemainingSeconds: number | null = null;
 
         if (row.status === 'queued') {
+          const staleBefore = new Date(Date.now() - LEASE_TIMEOUT_MS).toISOString();
           const ahead = await env.LEADS_DB.prepare(
             `SELECT COUNT(*) AS cnt FROM render_jobs
-             WHERE status IN ('queued', 'rendering') AND created_at < ?`
+             WHERE (status = 'queued' OR (status = 'rendering' AND updated_at >= ?))
+               AND created_at < ?`
           )
-            .bind(row.created_at)
+            .bind(staleBefore, row.created_at)
             .first<{ cnt: number }>();
           queuePosition = Number(ahead?.cnt ?? 0);
           // Estimate ~90s per job ahead, or ~15s cold-start if you are next.

@@ -142,34 +142,6 @@ export function ExportPanel() {
 
   return (
     <div className="space-y-4">
-      <details className="group rounded-lg border border-[var(--evergreen)]/15">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)]"><Save className="h-4 w-4" aria-hidden="true" /><span className="flex-1">{t('export.saveProjectTitle')}</span><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
-        <div className="space-y-2 border-t border-[var(--evergreen)]/10 px-3 pb-3 pt-2">
-        <p className="mt-0.5 text-xs text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
-        <label htmlFor="export-project-name" className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--evergreen-60)]">
-          {t('export.projectNameLabel')}
-        </label>
-        <input
-          id="export-project-name"
-          type="text"
-          value={journeyName ?? ''}
-          onChange={(event) => updateJourneyName(event.target.value)}
-          disabled={!journeyName}
-          placeholder={t('export.projectNamePlaceholder')}
-          className="mt-1 w-full rounded-lg border border-[var(--evergreen)]/20 bg-white/90 px-3 py-2 text-sm text-[var(--evergreen)] focus:outline-none focus:border-[var(--trail-orange)] disabled:opacity-50"
-        />
-        <button
-          type="button"
-          onClick={() => saveProject('sidebar')}
-          disabled={isAppExporting || isSaving || tracks.length === 0}
-          className="tr-btn tr-btn-secondary mt-3 flex w-full items-center justify-center gap-1.5 py-2 text-sm disabled:opacity-45 disabled:cursor-not-allowed"
-        >
-          {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          {t('sidebar.saveProject')}
-        </button>
-        </div>
-      </details>
-
       {exportMode === 'image' ? (
         <div className="space-y-3">
           <button
@@ -459,6 +431,38 @@ export function ExportPanel() {
           )}
         </>
       )}
+
+      <details className="group rounded-lg border border-[var(--evergreen)]/15">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)]">
+          <Save className="h-4 w-4" aria-hidden="true" />
+          <span className="flex-1">{t('export.saveProjectTitle')}</span>
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="space-y-2 border-t border-[var(--evergreen)]/10 px-3 pb-3 pt-2">
+          <p className="mt-0.5 text-xs text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
+          <label htmlFor="export-project-name" className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--evergreen-60)]">
+            {t('export.projectNameLabel')}
+          </label>
+          <input
+            id="export-project-name"
+            type="text"
+            value={journeyName ?? ''}
+            onChange={(event) => updateJourneyName(event.target.value)}
+            disabled={!journeyName}
+            placeholder={t('export.projectNamePlaceholder')}
+            className="mt-1 w-full rounded-lg border border-[var(--evergreen)]/20 bg-white/90 px-3 py-2 text-sm text-[var(--evergreen)] focus:outline-none focus:border-[var(--trail-orange)] disabled:opacity-50"
+          />
+          <button
+            type="button"
+            onClick={() => saveProject('sidebar')}
+            disabled={isAppExporting || isSaving || tracks.length === 0}
+            className="tr-btn tr-btn-secondary mt-3 flex w-full items-center justify-center gap-1.5 py-2 text-sm disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {t('sidebar.saveProject')}
+          </button>
+        </div>
+      </details>
 
     </div>
   );

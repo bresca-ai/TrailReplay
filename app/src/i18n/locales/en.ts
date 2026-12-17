@@ -901,7 +901,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     studioNeedsMp4: 'Studio rendering requires MP4.',
     resolution: 'Resolution', estimatedSize: 'Est. size', selectedEncodingUnsupported: 'This browser cannot encode the selected resolution and frame rate in Studio mode. Try a lower resolution or frame rate.',
     saveProjectTitle: 'Save your project',
-    saveProjectBody: 'Download a .replay file with your routes, journey, and settings so you can pick up where you left off later.',
+    saveProjectBody: 'Not a video — downloads an editable .replay draft with your routes, photos, and settings so you can reopen and keep editing later.',
     projectNameLabel: 'Project name',
     projectNamePlaceholder: 'My Journey',
     generateVideo: 'Generate Video',

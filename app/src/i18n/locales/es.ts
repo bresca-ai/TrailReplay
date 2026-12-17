@@ -890,7 +890,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     studioNeedsMp4: 'La renderización Estudio requiere MP4.',
     resolution: 'Resolución', estimatedSize: 'Tamaño aprox.', selectedEncodingUnsupported: 'Este navegador no puede codificar la resolución y los fotogramas por segundo seleccionados en modo Estudio. Prueba una resolución o frecuencia menores.',
     saveProjectTitle: 'Guarda tu proyecto',
-    saveProjectBody: 'Descarga un archivo .replay con tus rutas, itinerario y ajustes para poder continuar más tarde donde lo dejaste.',
+    saveProjectBody: 'No es un vídeo — descarga un borrador editable .replay con tus rutas, fotos y ajustes para reabrirlo y seguir editando más tarde.',
     projectNameLabel: 'Nombre del proyecto',
     projectNamePlaceholder: 'Mi viaje',
     generateVideo: 'Generar vídeo',

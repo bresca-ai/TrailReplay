@@ -890,7 +890,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     studioNeedsMp4: 'Le rendu Studio nécessite le format MP4.',
     resolution: 'Résolution', estimatedSize: 'Taille estimée', selectedEncodingUnsupported: 'Ce navigateur ne peut pas encoder la résolution et la fréquence sélectionnées en mode Studio. Essayez une résolution ou une fréquence inférieure.',
     saveProjectTitle: 'Enregistrez votre projet',
-    saveProjectBody: 'Téléchargez un fichier .replay avec vos itinéraires, votre parcours et vos réglages pour reprendre plus tard là où vous en étiez.',
+    saveProjectBody: 'Ce n’est pas une vidéo — télécharge un brouillon .replay modifiable avec vos itinéraires, photos et réglages pour reprendre plus tard.',
     projectNameLabel: 'Nom du projet',
     projectNamePlaceholder: 'Mon voyage',
     generateVideo: 'Générer la vidéo',
