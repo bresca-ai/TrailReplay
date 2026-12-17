@@ -667,6 +667,13 @@ async function runContainerHttpServer(args) {
         res.end(JSON.stringify({ error: 'unauthorized' }));
         return;
       }
+      if (/^(1|true|yes)$/i.test(process.env.AWAIT_PROCESS || '')) {
+        void drainQueue().then(() => {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, status: 'drained' }));
+        });
+        return;
+      }
       const status = draining ? 'already_running' : 'started';
       if (!draining) void drainQueue();
       res.writeHead(202, { 'content-type': 'application/json' });

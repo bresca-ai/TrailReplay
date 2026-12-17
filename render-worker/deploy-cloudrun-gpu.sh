@@ -24,6 +24,7 @@ gcloud run deploy "$SERVICE" \
   --source . \
   --gpu 1 \
   --gpu-type nvidia-l4 \
+  --no-gpu-zonal-redundancy \
   --cpu 8 \
   --memory 32Gi \
   --min-instances 0 \
