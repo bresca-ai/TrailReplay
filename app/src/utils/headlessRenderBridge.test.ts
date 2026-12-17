@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  computeRenderChunkBounds,
   installHeadlessRenderBridge,
   isHeadlessRenderMode,
 } from './headlessRenderBridge';
@@ -122,7 +123,23 @@ describe('headlessRenderBridge', () => {
       );
       expect(setActivePanelMock).toHaveBeenCalledWith('export');
       expect(mockState.activePanel).toBe('export');
-      expect(result).toEqual({ trackCount: 2, pictureCount: 1 });
+      expect(result).toEqual({ trackCount: 2, pictureCount: 1, totalDurationMs: 0 });
+    });
+
+    it('partitions deterministic frame ranges across parallel chunks cleanly', () => {
+      const c0 = computeRenderChunkBounds(900, 0, 3);
+      const c1 = computeRenderChunkBounds(900, 1, 3);
+      const c2 = computeRenderChunkBounds(900, 2, 3);
+      expect(c0).toEqual({ startFrame: 1, endFrame: 300, warmupStartFrame: 1, includeIntro: true, includeOutro: false });
+      expect(c1).toEqual({ startFrame: 301, endFrame: 600, warmupStartFrame: 296, includeIntro: false, includeOutro: false });
+      expect(c2).toEqual({ startFrame: 601, endFrame: 900, warmupStartFrame: 596, includeIntro: false, includeOutro: true });
+      expect(computeRenderChunkBounds(45, 0, 3)).toEqual({
+        startFrame: 1,
+        endFrame: 45,
+        warmupStartFrame: 1,
+        includeIntro: true,
+        includeOutro: true,
+      });
     });
 
     it('throws if parsed archive has no project', async () => {

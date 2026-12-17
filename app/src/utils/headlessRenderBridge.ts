@@ -14,14 +14,61 @@ export interface HeadlessRenderStatus {
   trackCount: number;
 }
 
+export interface HeadlessRenderChunkConfig {
+  index: number;
+  total: number;
+}
+
+export interface HeadlessRenderChunkBounds {
+  startFrame: number;
+  endFrame: number;
+  warmupStartFrame: number;
+  includeIntro: boolean;
+  includeOutro: boolean;
+}
+
+export function computeRenderChunkBounds(
+  frameCount: number,
+  chunkIndex: number,
+  chunkCount: number,
+): HeadlessRenderChunkBounds {
+  if (chunkCount <= 1 || frameCount < chunkCount * 30) {
+    return {
+      startFrame: 1,
+      endFrame: frameCount,
+      warmupStartFrame: 1,
+      includeIntro: true,
+      includeOutro: true,
+    };
+  }
+  const safeIndex = Math.max(0, Math.min(chunkCount - 1, Math.floor(chunkIndex)));
+  const base = Math.floor(frameCount / chunkCount);
+  const startFrame = safeIndex * base + 1;
+  const endFrame = safeIndex === chunkCount - 1 ? frameCount : (safeIndex + 1) * base;
+  return {
+    startFrame,
+    endFrame,
+    warmupStartFrame: safeIndex === 0 ? startFrame : Math.max(1, startFrame - 5),
+    includeIntro: safeIndex === 0,
+    includeOutro: safeIndex === chunkCount - 1,
+  };
+}
+
+let activeRenderChunk: HeadlessRenderChunkConfig | null = null;
+
+export function getHeadlessRenderChunk(): HeadlessRenderChunkConfig | null {
+  return activeRenderChunk;
+}
+
 export interface HeadlessRenderBridge {
   loadReplayBase64: (
     base64: string,
     fileName?: string,
-  ) => Promise<{ trackCount: number; pictureCount: number }>;
+  ) => Promise<{ trackCount: number; pictureCount: number; totalDurationMs: number }>;
   getStatus: () => HeadlessRenderStatus;
   setExportSettings: (partial: Partial<VideoExportSettings>) => void;
   clampMaxQuality: (maxQuality: VideoQuality) => void;
+  setChunkConfig: (chunk: HeadlessRenderChunkConfig | null) => void;
   preloadRouteTiles: (sampleCount?: number) => Promise<{ sampled: number }>;
   startExport: () => Promise<void>;
 }
@@ -68,6 +115,7 @@ export function installHeadlessRenderBridge(): void {
       return {
         trackCount: state.tracks.length,
         pictureCount: state.pictures.length,
+        totalDurationMs: state.playback?.totalDuration ?? 0,
       };
     },
 
@@ -94,6 +142,10 @@ export function installHeadlessRenderBridge(): void {
           resolution: getResolution(maxQuality, current.aspectRatio),
         });
       }
+    },
+
+    setChunkConfig(chunk: HeadlessRenderChunkConfig | null) {
+      activeRenderChunk = chunk;
     },
 
     async preloadRouteTiles(sampleCount = 16) {

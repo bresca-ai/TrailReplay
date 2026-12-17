@@ -115,6 +115,246 @@ async function isFfmpegAvailable() {
   }
 }
 
+async function renderChunkOnPage({
+  page,
+  replayBase64,
+  appUrl,
+  quality,
+  fps,
+  gpuEnabled,
+  ffmpegReady,
+  useWebCodecs,
+  chunkIndex,
+  chunkCount,
+  outputPath,
+  timeoutMs,
+  preloaded = false,
+  onChunkProgress = () => {},
+}) {
+  page.on('pageerror', (err) => {
+    console.error(`[browser chunk ${chunkIndex} pageerror]`, err.message);
+  });
+  const dialogMessages = [];
+  page.on('dialog', async (dialog) => {
+    const msg = dialog.message();
+    console.error(`[browser chunk ${chunkIndex} dialog]`, msg);
+    dialogMessages.push(msg);
+    await dialog.dismiss().catch(() => {});
+  });
+
+  let ffmpegProc = null;
+  let ffmpegDone = null;
+  let sinkCompletedResolve = null;
+  let sinkCompletedReject = null;
+  const sinkCompletedPromise = new Promise((resolve, reject) => {
+    sinkCompletedResolve = resolve;
+    sinkCompletedReject = reject;
+  });
+
+  const useFfmpegSink = !useWebCodecs && ffmpegReady;
+  if (useFfmpegSink) {
+    await page.exposeFunction('__trSinkInit', async ({ fps: targetFps }) => {
+      const stderrChunks = [];
+      ffmpegProc = spawn(
+        'ffmpeg',
+        [
+          '-y',
+          '-f', 'image2pipe',
+          '-vcodec', 'mjpeg',
+          '-framerate', String(targetFps || 30),
+          '-i', 'pipe:0',
+          '-vf', 'unsharp=3:3:0.35:3:3:0.0',
+          '-c:v', 'libx264',
+          '-profile:v', 'high',
+          '-preset', 'medium',
+          '-crf', gpuEnabled ? '19' : '20',
+          '-maxrate', '10M',
+          '-bufsize', '20M',
+          '-pix_fmt', 'yuv420p',
+          '-movflags', '+faststart',
+          outputPath,
+        ],
+        { stdio: ['pipe', 'ignore', 'pipe'] },
+      );
+      ffmpegProc.stderr.on('data', (chunk) => stderrChunks.push(chunk));
+      ffmpegDone = new Promise((resolve, reject) => {
+        ffmpegProc.on('error', reject);
+        ffmpegProc.on('close', (code) => {
+          if (code === 0) resolve();
+          else reject(new Error(`ffmpeg exited with code ${code}: ${Buffer.concat(stderrChunks).toString().slice(-400)}`));
+        });
+      });
+    });
+
+    await page.exposeFunction('__trSinkPushFrame', async (jpegBase64) => {
+      if (!ffmpegProc || !ffmpegProc.stdin.writable) {
+        throw new Error('FFmpeg stdin is not writable');
+      }
+      const buf = Buffer.from(jpegBase64, 'base64');
+      if (!ffmpegProc.stdin.write(buf)) {
+        await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
+      }
+    });
+
+    await page.exposeFunction('__trSinkFinish', async () => {
+      try {
+        if (ffmpegProc && ffmpegProc.stdin.writable) {
+          ffmpegProc.stdin.end();
+        }
+        if (ffmpegDone) await ffmpegDone;
+        sinkCompletedResolve();
+      } catch (err) {
+        sinkCompletedReject(err);
+        throw err;
+      }
+    });
+
+    await page.exposeFunction('__trSinkAbort', async () => {
+      try {
+        ffmpegProc?.kill('SIGKILL');
+      } catch {
+        // ignore
+      }
+    });
+
+    const installSink = () => {
+      window.__TRAILREPLAY_FRAME_SINK__ = {
+        init: (cfg) => window.__trSinkInit(cfg),
+        pushFrame: (b64) => window.__trSinkPushFrame(b64),
+        finish: () => window.__trSinkFinish(),
+        abort: () => window.__trSinkAbort(),
+      };
+    };
+    if (preloaded) {
+      await page.evaluate(installSink);
+    } else {
+      await page.addInitScript(installSink);
+    }
+  }
+
+  if (!preloaded) {
+    const targetUrl = `${appUrl.replace(/\/$/, '')}/?headlessRender=1&localStudioDownload=1`;
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page.waitForFunction(
+      () => Boolean(window.__TRAILREPLAY_RENDER__?.loadReplayBase64),
+      null,
+      { timeout: 60_000 },
+    );
+    await page.evaluate(
+      async ({ base64 }) => {
+        await window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, 'project.replay');
+      },
+      { base64: replayBase64 },
+    );
+  }
+
+  await page.evaluate(
+    async ({ renderQuality, renderFps, isGpu, cIndex, cCount }) => {
+      const api = window.__TRAILREPLAY_RENDER__;
+      const overrides = {
+        format: 'mp4',
+        qualityMode: isGpu ? 'studio' : 'standard',
+      };
+      if (renderQuality) overrides.quality = renderQuality;
+      if (renderFps) overrides.fps = renderFps;
+      api.setExportSettings(overrides);
+      api.clampMaxQuality?.('high');
+      api.setChunkConfig?.(cCount > 1 ? { index: cIndex, total: cCount } : null);
+      if (typeof api.preloadRouteTiles === 'function') {
+        await api.preloadRouteTiles(cCount > 1 ? 3 : 4);
+      }
+    },
+    { renderQuality: quality || null, renderFps: fps || null, isGpu: gpuEnabled, cIndex: chunkIndex, cCount: chunkCount },
+  );
+
+  const downloadPromise = useFfmpegSink ? null : page.waitForEvent('download', { timeout: timeoutMs });
+
+  await page.evaluate(async () => {
+    await window.__TRAILREPLAY_RENDER__.startExport();
+  });
+
+  let idleChecks = 0;
+  let lastPct = 0;
+  let abortReject = null;
+  const abortPromise = new Promise((_, reject) => {
+    abortReject = reject;
+  });
+  const progressTimer = setInterval(async () => {
+    try {
+      if (dialogMessages.length > 0) {
+        const err = new Error(`Browser alert blocked export: ${dialogMessages.join('; ')}`);
+        sinkCompletedReject(err);
+        abortReject(err);
+        return;
+      }
+      const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
+      if (status && typeof status.exportProgress === 'number') {
+        if (!status.isExporting && status.exportProgress === 0) {
+          idleChecks += 1;
+          if (idleChecks >= 10) {
+            const err = new Error(`Chunk ${chunkIndex} export did not start (stage: ${status.exportStage || 'idle'})`);
+            sinkCompletedReject(err);
+            abortReject(err);
+            return;
+          }
+        } else {
+          idleChecks = 0;
+        }
+        if (status.exportProgress > lastPct) {
+          lastPct = status.exportProgress;
+          onChunkProgress(lastPct);
+        }
+      }
+    } catch {
+      // Ignore transient evaluation errors while finalizing.
+    }
+  }, 1500);
+
+  try {
+    if (useFfmpegSink) {
+      await Promise.race([
+        sinkCompletedPromise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`Chunk ${chunkIndex} timed out after ${timeoutMs}ms`)), timeoutMs),
+        ),
+      ]);
+    } else {
+      const download = await Promise.race([
+        downloadPromise,
+        abortPromise,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`Chunk ${chunkIndex} timed out after ${timeoutMs}ms`)), timeoutMs),
+        ),
+      ]);
+      await download.saveAs(outputPath);
+    }
+    onChunkProgress(100);
+  } finally {
+    clearInterval(progressTimer);
+    ffmpegDone?.catch(() => {});
+    try {
+      ffmpegProc?.kill('SIGKILL');
+    } catch {
+      // ignore
+    }
+  }
+}
+
+async function concatMp4Chunks(chunkPaths, outputPath, workDir) {
+  const listPath = path.join(workDir, 'chunks.txt');
+  const content = chunkPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
+  await writeFile(listPath, content, 'utf8');
+  await execFileAsync('ffmpeg', [
+    '-y',
+    '-f', 'concat',
+    '-safe', '0',
+    '-i', listPath,
+    '-c', 'copy',
+    '-movflags', '+faststart',
+    outputPath,
+  ]);
+}
+
 async function renderReplay({
   replayBuffer,
   appUrl,
@@ -125,7 +365,6 @@ async function renderReplay({
   onProgress = async () => {},
 }) {
   const workDir = await mkdtemp(path.join(tmpdir(), 'trailreplay-render-'));
-  const rawOutputPath = path.join(workDir, 'raw-output.mp4');
   const finalOutputPath = path.join(workDir, 'final-output.mp4');
 
   const gpuEnabled = /^(1|true|yes)$/i.test(process.env.GPU_ENABLED || '');
@@ -162,236 +401,177 @@ async function renderReplay({
   });
 
   const ffmpegReady = await isFfmpegAvailable();
+  const contexts = [];
 
   try {
-    const context = await browser.newContext({
+    const context0 = await browser.newContext({
       acceptDownloads: true,
       viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
       deviceScaleFactor: 1,
     });
-    const page = await context.newPage();
-
-    page.on('pageerror', (err) => {
-      console.error('[browser pageerror]', err.message);
-    });
-    const dialogMessages = [];
-    page.on('dialog', async (dialog) => {
-      const msg = dialog.message();
-      console.error('[browser dialog]', msg);
-      dialogMessages.push(msg);
-      await dialog.dismiss().catch(() => {});
-    });
-
-    // Native FFmpeg frame-pipe sink: bypasses browser WebCodecs completely and
-    // encodes composited frames in a single pass with libx264 CRF 16.
-    let lastReported = 35;
-    let ffmpegProc = null;
-    let ffmpegDone = null;
-    let sinkCompletedResolve = null;
-    let sinkCompletedReject = null;
-    const sinkCompletedPromise = new Promise((resolve, reject) => {
-      sinkCompletedResolve = resolve;
-      sinkCompletedReject = reject;
-    });
-
-    if (ffmpegReady) {
-      await page.exposeFunction('__trSinkInit', async ({ fps: targetFps }) => {
-        const stderrChunks = [];
-        ffmpegProc = spawn(
-          'ffmpeg',
-          [
-            '-y',
-            '-f', 'image2pipe',
-            '-vcodec', 'mjpeg',
-            '-framerate', String(targetFps || 30),
-            '-i', 'pipe:0',
-            '-vf', 'unsharp=3:3:0.35:3:3:0.0',
-            '-c:v', 'libx264',
-            '-profile:v', 'high',
-            '-preset', 'medium',
-            '-crf', gpuEnabled ? '19' : '20',
-            '-maxrate', '10M',
-            '-bufsize', '20M',
-            '-pix_fmt', 'yuv420p',
-            '-movflags', '+faststart',
-            finalOutputPath,
-          ],
-          { stdio: ['pipe', 'ignore', 'pipe'] },
-        );
-        ffmpegProc.stderr.on('data', (chunk) => stderrChunks.push(chunk));
-        ffmpegDone = new Promise((resolve, reject) => {
-          ffmpegProc.on('error', reject);
-          ffmpegProc.on('close', (code) => {
-            if (code === 0) resolve();
-            else reject(new Error(`ffmpeg exited with code ${code}: ${Buffer.concat(stderrChunks).toString().slice(-400)}`));
-          });
-        });
-      });
-
-      let sinkFramesPushed = 0;
-      await page.exposeFunction('__trSinkPushFrame', async (jpegBase64) => {
-        if (!ffmpegProc || !ffmpegProc.stdin.writable) {
-          throw new Error('FFmpeg stdin is not writable');
-        }
-        const buf = Buffer.from(jpegBase64, 'base64');
-        if (!ffmpegProc.stdin.write(buf)) {
-          await new Promise((resolve) => ffmpegProc.stdin.once('drain', resolve));
-        }
-        sinkFramesPushed += 1;
-        if (sinkFramesPushed === 1 || sinkFramesPushed % 15 === 0) {
-          const introPct = Math.min(44, 36 + Math.floor(sinkFramesPushed / 15));
-          if (introPct > lastReported) {
-            lastReported = introPct;
-            void onProgress(introPct, `Rendering frames (${sinkFramesPushed})`);
-          }
-        }
-      });
-
-      await page.exposeFunction('__trSinkFinish', async () => {
-        try {
-          if (ffmpegProc && ffmpegProc.stdin.writable) {
-            ffmpegProc.stdin.end();
-          }
-          if (ffmpegDone) await ffmpegDone;
-          sinkCompletedResolve();
-        } catch (err) {
-          sinkCompletedReject(err);
-          throw err;
-        }
-      });
-
-      await page.exposeFunction('__trSinkAbort', async () => {
-        try {
-          ffmpegProc?.kill('SIGKILL');
-        } catch {
-          // ignore
-        }
-      });
-
-      await page.addInitScript(() => {
-        window.__TRAILREPLAY_FRAME_SINK__ = {
-          init: (cfg) => window.__trSinkInit(cfg),
-          pushFrame: (b64) => window.__trSinkPushFrame(b64),
-          finish: () => window.__trSinkFinish(),
-          abort: () => window.__trSinkAbort(),
-        };
-      });
-    }
+    contexts.push(context0);
+    const page0 = await context0.newPage();
 
     const targetUrl = `${appUrl.replace(/\/$/, '')}/?headlessRender=1&localStudioDownload=1`;
     await onProgress(10, 'Opening TrailReplay studio renderer');
-    await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-
-    await page.waitForFunction(
+    await page0.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await page0.waitForFunction(
       () => Boolean(window.__TRAILREPLAY_RENDER__?.loadReplayBase64),
       null,
-      { timeout: 60_000 }
+      { timeout: 60_000 },
     );
 
-    const webglInfo = await page.evaluate(() => {
+    const probe = await page0.evaluate(async () => {
+      let vendor = 'none';
+      let renderer = 'none';
       try {
         const canvas = document.createElement('canvas');
         const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-        if (!gl) return { vendor: 'none', renderer: 'none' };
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        return {
-          vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
-          renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
-        };
+        if (gl) {
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          vendor = ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+          renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        }
       } catch (e) {
-        return { vendor: 'error', renderer: String(e) };
+        renderer = String(e);
       }
+      let webCodecsH264 = false;
+      try {
+        if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+          const sup = await VideoEncoder.isConfigSupported({
+            codec: 'avc1.640033',
+            width: 1920,
+            height: 1080,
+            bitrate: 8_000_000,
+            framerate: 30,
+            avc: { format: 'avc' },
+            hardwareAcceleration: 'prefer-hardware',
+          });
+          if (sup.supported) {
+            webCodecsH264 = true;
+          } else {
+            const sw = await VideoEncoder.isConfigSupported({
+              codec: 'avc1.640033',
+              width: 1920,
+              height: 1080,
+              bitrate: 8_000_000,
+              framerate: 30,
+              avc: { format: 'avc' },
+              hardwareAcceleration: 'no-preference',
+            });
+            webCodecsH264 = Boolean(sw.supported);
+          }
+        }
+      } catch {
+        webCodecsH264 = false;
+      }
+      return { vendor, renderer, webCodecsH264 };
     });
-    console.log(`[worker] WebGL renderer: ${webglInfo.renderer} (vendor=${webglInfo.vendor}, gpuEnabled=${gpuEnabled})`);
 
-    await onProgress(18, `Loading .replay project (${webglInfo.renderer})`);
-    const replayBase64 = replayBuffer.toString('base64');
-    await page.evaluate(
-      async ({ base64, renderQuality, renderFps, isGpu }) => {
-        const api = window.__TRAILREPLAY_RENDER__;
-        await api.loadReplayBase64(base64, 'project.replay');
-        // On NVIDIA L4 GPU, enable full Studio mode (2x tile detail + per-frame settle);
-        // on CPU SwiftShader fallback, use standard tile detail + FFmpeg CRF 16.
-        const overrides = {
-          format: 'mp4',
-          qualityMode: isGpu ? 'studio' : 'standard',
-        };
-        if (renderQuality) overrides.quality = renderQuality;
-        if (renderFps) overrides.fps = renderFps;
-        api.setExportSettings(overrides);
-        // Cap cloud renders at 2K ('high' = 2560x1440) max so 4K projects stay fast & shareable.
-        api.clampMaxQuality?.('high');
-      },
-      { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null, isGpu: gpuEnabled }
+    const useWebCodecs = gpuEnabled && probe.webCodecsH264 && process.env.FORCE_FFMPEG_SINK !== '1';
+    console.log(
+      `[worker] WebGL=${probe.renderer} (gpu=${gpuEnabled}), encoder=${useWebCodecs ? 'WebCodecs-direct' : 'FFmpeg-pipe'}`,
     );
 
-    await onProgress(25, 'Warming tile cache along route');
-    await page.evaluate(async () => {
-      if (typeof window.__TRAILREPLAY_RENDER__?.preloadRouteTiles === 'function') {
-        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(4);
-      }
-    });
+    await onProgress(18, `Loading .replay project (${useWebCodecs ? 'WebCodecs GPU' : 'FFmpeg'})`);
+    const replayBase64 = replayBuffer.toString('base64');
+    const loaded = await page0.evaluate(
+      async ({ base64 }) => window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, 'project.replay'),
+      { base64: replayBase64 },
+    );
 
-    await onProgress(35, 'Streaming Studio frames directly to FFmpeg');
-    const downloadPromise = ffmpegReady ? null : page.waitForEvent('download', { timeout: timeoutMs });
+    const requestedChunks = gpuEnabled
+      ? Math.max(1, Math.min(4, Number(process.env.PARALLEL_CHUNKS || 3)))
+      : 1;
+    const chunkCount =
+      requestedChunks > 1 && ffmpegReady && (loaded?.totalDurationMs ?? 0) >= 12_000
+        ? requestedChunks
+        : 1;
 
-    await page.evaluate(async () => {
-      await window.__TRAILREPLAY_RENDER__.startExport();
-    });
+    console.log(
+      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${loaded?.totalDurationMs ?? 0}ms)`,
+    );
+    await onProgress(24, `Rendering ${chunkCount > 1 ? `${chunkCount} parallel chunks` : 'video'} on NVIDIA L4`);
 
-    let idleChecks = 0;
-    const progressTimer = setInterval(async () => {
-      try {
-        if (dialogMessages.length > 0) {
-          sinkCompletedReject(new Error(`Browser alert blocked export: ${dialogMessages.join('; ')}`));
-          return;
-        }
-        const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
-        if (status && typeof status.exportProgress === 'number') {
-          if (!status.isExporting && status.exportProgress === 0) {
-            idleChecks += 1;
-            if (idleChecks >= 8) {
-              sinkCompletedReject(new Error(`Export did not start (stage: ${status.exportStage || 'idle'})`));
-              return;
-            }
-          } else {
-            idleChecks = 0;
-          }
-          const mapped = Math.min(94, Math.max(44, Math.round(44 + (status.exportProgress / 100) * 50)));
-          if (status.exportProgress > 0 && mapped > lastReported) {
-            lastReported = mapped;
-            await onProgress(mapped, status.exportStage || 'Rendering frames');
-          }
-        }
-      } catch {
-        // Ignore transient evaluation errors while finalizing.
+    const chunkProgress = new Array(chunkCount).fill(0);
+    let lastReported = 24;
+    const reportCombined = () => {
+      const avg = chunkProgress.reduce((sum, val) => sum + val, 0) / chunkCount;
+      const mapped = Math.min(92, Math.max(25, Math.round(25 + (avg / 100) * 67)));
+      if (mapped > lastReported) {
+        lastReported = mapped;
+        void onProgress(mapped, `Rendering (${chunkCount}x parallel) — ${Math.round(avg)}%`);
       }
-    }, 1500);
+    };
 
-    try {
-      if (ffmpegReady) {
-        await Promise.race([
-          sinkCompletedPromise,
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`Render timed out after ${timeoutMs}ms`)), timeoutMs),
-          ),
-        ]);
-        return await readFile(finalOutputPath);
-      }
-      const download = await downloadPromise;
-      await onProgress(90, 'Saving rendered video');
-      await download.saveAs(rawOutputPath);
-      return await readFile(rawOutputPath);
-    } finally {
-      clearInterval(progressTimer);
-      ffmpegDone?.catch(() => {});
-      try {
-        ffmpegProc?.kill('SIGKILL');
-      } catch {
-        // ignore
-      }
+    const chunkPaths = Array.from({ length: chunkCount }, (_, i) => path.join(workDir, `chunk-${i}.mp4`));
+    const chunkTasks = [];
+
+    chunkTasks.push(
+      renderChunkOnPage({
+        page: page0,
+        replayBase64,
+        appUrl,
+        quality,
+        fps,
+        gpuEnabled,
+        ffmpegReady,
+        useWebCodecs,
+        chunkIndex: 0,
+        chunkCount,
+        outputPath: chunkPaths[0],
+        timeoutMs,
+        preloaded: true,
+        onChunkProgress: (pct) => {
+          chunkProgress[0] = pct;
+          reportCombined();
+        },
+      }),
+    );
+
+    for (let i = 1; i < chunkCount; i += 1) {
+      const ctx = await browser.newContext({
+        acceptDownloads: true,
+        viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
+        deviceScaleFactor: 1,
+      });
+      contexts.push(ctx);
+      const p = await ctx.newPage();
+      chunkTasks.push(
+        renderChunkOnPage({
+          page: p,
+          replayBase64,
+          appUrl,
+          quality,
+          fps,
+          gpuEnabled,
+          ffmpegReady,
+          useWebCodecs,
+          chunkIndex: i,
+          chunkCount,
+          outputPath: chunkPaths[i],
+          timeoutMs,
+          preloaded: false,
+          onChunkProgress: (pct) => {
+            chunkProgress[i] = pct;
+            reportCombined();
+          },
+        }),
+      );
     }
+
+    await Promise.all(chunkTasks);
+
+    if (chunkCount > 1) {
+      await onProgress(93, 'Concatenating parallel segments');
+      await concatMp4Chunks(chunkPaths, finalOutputPath, workDir);
+      return await readFile(finalOutputPath);
+    }
+    return await readFile(chunkPaths[0]);
   } finally {
+    for (const ctx of contexts) {
+      await ctx.close().catch(() => {});
+    }
     await browser.close().catch(() => {});
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

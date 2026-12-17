@@ -207,7 +207,13 @@ export async function createMp4CanvasEncoder(
   }
   if (!isWebCodecsMp4Supported()) return null;
 
-  const resolved = await resolveSupportedConfig(options);
+  const isHeadless = typeof window !== 'undefined'
+    && new URLSearchParams(window.location.search).get('headlessRender') === '1';
+  const effectiveOptions: Mp4CanvasEncoderOptions = isHeadless
+    ? { ...options, bitrate: Math.min(options.bitrate, 10_000_000) }
+    : options;
+
+  const resolved = await resolveSupportedConfig(effectiveOptions);
   if (!resolved) return null;
   const { config, hardwareAccelerated } = resolved;
 
