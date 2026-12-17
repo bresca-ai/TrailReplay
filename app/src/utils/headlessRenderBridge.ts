@@ -83,7 +83,7 @@ export function installHeadlessRenderBridge(): void {
       useAppStore.getState().setVideoExportSettings(partial);
     },
 
-    async preloadRouteTiles(sampleCount = 32) {
+    async preloadRouteTiles(sampleCount = 16) {
       const map = mapGlobalRef.current;
       const state = useAppStore.getState();
       const allPoints = state.tracks.flatMap((track) => track.points);
@@ -97,7 +97,7 @@ export function installHeadlessRenderBridge(): void {
       const savedPitch = map.getPitch();
       const savedBearing = map.getBearing();
 
-      const waitForIdle = (timeoutMs = 4_000) =>
+      const waitForIdle = (timeoutMs = 1_500) =>
         new Promise<void>((resolve) => {
           let done = false;
           const finish = () => {

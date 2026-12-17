@@ -16,8 +16,8 @@ const MAX_ATTEMPTS = 2;
 
 export class RenderContainer extends Container<Env> {
   defaultPort = 8080;
-  // Scale to zero 2 minutes after the last job finishes ($0 idle cost).
-  sleepAfter = '2m';
+  // Allow up to 15m for long 4K/Studio renders, then scale to zero ($0 idle cost).
+  sleepAfter = '15m';
 
   override envVars = {
     CONTAINER_MODE: '1',
@@ -114,6 +114,15 @@ export default {
         status: res.status,
         headers: { 'content-type': 'application/json', ...corsHeaders(request) },
       });
+    }
+
+    // POST /reset (worker-auth) — stop current container instance so next wake boots latest image
+    if (pathname === '/reset' && request.method === 'POST') {
+      if (!isAuthorizedWorker(request, env)) {
+        return errJson(request, 'unauthorized', 'Worker authorization required', 401);
+      }
+      await getContainer(env.RENDER_CONTAINER, 'runner-v2').destroy();
+      return json(request, { ok: true, reset: true });
     }
 
     // POST /api/render-jobs — Direct FE/Expo submission (password-gated) + instant container wake

@@ -271,7 +271,7 @@ async function renderReplay({
     await onProgress(25, 'Preloading high-detail map & terrain tiles along route');
     await page.evaluate(async () => {
       if (typeof window.__TRAILREPLAY_RENDER__?.preloadRouteTiles === 'function') {
-        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(32);
+        await window.__TRAILREPLAY_RENDER__.preloadRouteTiles(16);
       }
     });
 
