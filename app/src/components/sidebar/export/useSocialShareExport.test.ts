@@ -88,7 +88,7 @@ describe('cover previews across export tabs', () => {
     expect(screen.getByRole('button', { name: 'Back to video export' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Title' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'La meva portada' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Back to video export' }));
+    fireEvent.click(screen.getByRole('button', { name: /← Video/i }));
     await waitFor(() => expect(useAppStore.getState().videoCoverImageUrl).toBe('data:image/png,La meva portada'));
     expect(screen.getByRole('img', { name: 'Video cover' })).toHaveAttribute('src', 'data:image/png,La meva portada');
     fireEvent.click(screen.getByRole('button', { name: 'Edit cover' }));
