@@ -128,20 +128,34 @@ async function renderReplay({
   const rawOutputPath = path.join(workDir, 'raw-output.mp4');
   const finalOutputPath = path.join(workDir, 'final-output.mp4');
 
+  const gpuEnabled = /^(1|true|yes)$/i.test(process.env.GPU_ENABLED || '');
+  const browserArgs = gpuEnabled
+    ? [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--enable-webgl',
+        '--ignore-gpu-blocklist',
+        '--use-gl=angle',
+        '--use-angle=vulkan',
+        '--enable-features=Vulkan',
+      ]
+    : [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu-memory-buffer-video-frames',
+        '--renderer-process-limit=1',
+        '--enable-webgl',
+        '--enable-unsafe-swiftshader',
+        '--ignore-gpu-blocklist',
+        '--use-gl=angle',
+        '--use-angle=swiftshader-webgl',
+      ];
+
   const browser = await chromium.launch({
     headless: true,
-    args: [
-      '--no-sandbox',
-      '--disable-setuid-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-gpu-memory-buffer-video-frames',
-      '--renderer-process-limit=1',
-      '--enable-webgl',
-      '--enable-unsafe-swiftshader',
-      '--ignore-gpu-blocklist',
-      '--use-gl=angle',
-      '--use-angle=swiftshader-webgl',
-    ],
+    args: browserArgs,
   });
 
   const ffmpegReady = await isFfmpegAvailable();
@@ -149,8 +163,8 @@ async function renderReplay({
   try {
     const context = await browser.newContext({
       acceptDownloads: true,
-      viewport: { width: 1280, height: 720 },
-      deviceScaleFactor: 1,
+      viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
+      deviceScaleFactor: gpuEnabled ? 2 : 1,
     });
     const page = await context.newPage();
 
@@ -191,8 +205,8 @@ async function renderReplay({
             '-vf', 'unsharp=3:3:0.35:3:3:0.0',
             '-c:v', 'libx264',
             '-profile:v', 'high',
-            '-preset', 'medium',
-            '-crf', '16',
+            '-preset', gpuEnabled ? 'slow' : 'medium',
+            '-crf', gpuEnabled ? '15' : '16',
             '-pix_fmt', 'yuv420p',
             '-movflags', '+faststart',
             finalOutputPath,
@@ -272,21 +286,20 @@ async function renderReplay({
     await onProgress(18, 'Loading .replay project');
     const replayBase64 = replayBuffer.toString('base64');
     await page.evaluate(
-      async ({ base64, renderQuality, renderFps }) => {
+      async ({ base64, renderQuality, renderFps, isGpu }) => {
         const api = window.__TRAILREPLAY_RENDER__;
         await api.loadReplayBase64(base64, 'project.replay');
-        // Preserve aspect ratio, resolution, quality, and fps saved in the .replay project.
-        // Use standard tile detail on CPU SwiftShader (avoids 2x tile-detail stalls) while
-        // native FFmpeg encodes every composited frame in single-pass libx264 CRF 16.
+        // On NVIDIA L4 GPU, enable full Studio mode (2x tile detail + per-frame settle);
+        // on CPU SwiftShader fallback, use standard tile detail + FFmpeg CRF 16.
         const overrides = {
           format: 'mp4',
-          qualityMode: 'standard',
+          qualityMode: isGpu ? 'studio' : 'standard',
         };
         if (renderQuality) overrides.quality = renderQuality;
         if (renderFps) overrides.fps = renderFps;
         api.setExportSettings(overrides);
       },
-      { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null }
+      { base64: replayBase64, renderQuality: quality || null, renderFps: fps || null, isGpu: gpuEnabled }
     );
 
     await onProgress(25, 'Warming tile cache along route');
@@ -647,6 +660,13 @@ async function runContainerHttpServer(args) {
       return;
     }
     if (reqUrl.pathname === '/process' && req.method === 'POST') {
+      const expectedAuth = `Bearer ${secret}`;
+      const providedAuth = req.headers.authorization || '';
+      if (process.env.REQUIRE_PROCESS_AUTH === '1' && providedAuth !== expectedAuth) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unauthorized' }));
+        return;
+      }
       const status = draining ? 'already_running' : 'started';
       if (!draining) void drainQueue();
       res.writeHead(202, { 'content-type': 'application/json' });
