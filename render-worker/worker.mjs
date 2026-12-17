@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -408,6 +409,136 @@ async function runPollingLoop(args) {
   }
 }
 
+async function claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, timeoutMs }) {
+  const claimRes = await fetch(`${apiBaseUrl}/api/render-jobs/claim`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+
+  if (claimRes.status === 204) return false;
+  if (!claimRes.ok) {
+    const body = await claimRes.text().catch(() => '');
+    throw new Error(`Claim request failed (${claimRes.status}): ${body}`);
+  }
+
+  const claimData = await claimRes.json().catch(() => null);
+  const job = claimData?.job ?? claimData;
+  if (!job || !job.id) return false;
+
+  const inputUrl = resolveUrl(apiBaseUrl, job.inputUrl);
+  const updateUrl = resolveUrl(apiBaseUrl, job.updateUrl);
+  const quality = job.quality || job.options?.quality || null;
+  const fps = job.fps || job.options?.fps ? Number(job.fps || job.options?.fps) : null;
+
+  console.log(`Claimed render job ${job.id} (quality=${quality ?? 'project'}, fps=${fps ?? 'project'})`);
+
+  try {
+    await reportJobUpdate(updateUrl, secret, {
+      status: 'processing',
+      progress: 5,
+      message: 'Downloading .replay input',
+    });
+
+    const inputRes = await fetch(inputUrl, {
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    if (!inputRes.ok) {
+      throw new Error(`Failed to download .replay input (${inputRes.status})`);
+    }
+    const replayBuffer = Buffer.from(await inputRes.arrayBuffer());
+
+    const mp4Buffer = await renderReplay({
+      replayBuffer,
+      appUrl,
+      quality,
+      fps,
+      useFfmpeg,
+      timeoutMs,
+      onProgress: async (progress, message) => {
+        await reportJobUpdate(updateUrl, secret, {
+          status: 'processing',
+          progress,
+          message,
+        }).catch((err) => {
+          console.warn(`[job ${job.id}] progress update failed:`, err.message);
+        });
+      },
+    });
+
+    await reportJobUpdate(updateUrl, secret, {
+      status: 'processing',
+      progress: 95,
+      message: 'Uploading rendered MP4',
+    }).catch(() => {});
+
+    await uploadJobVideo(updateUrl, secret, mp4Buffer);
+    console.log(`Completed render job ${job.id} (${mp4Buffer.length} bytes)`);
+  } catch (jobErr) {
+    console.error(`Render job ${job.id} failed:`, jobErr);
+    await reportJobUpdate(updateUrl, secret, {
+      status: 'failed',
+      error: jobErr instanceof Error ? jobErr.message : String(jobErr),
+    }).catch((reportErr) => {
+      console.error(`Failed to report failure for job ${job.id}:`, reportErr.message);
+    });
+  }
+
+  return true;
+}
+
+async function runContainerHttpServer(args) {
+  const apiBaseUrl = process.env.API_BASE_URL.replace(/\/$/, '');
+  const secret = process.env.RENDER_WORKER_SECRET;
+  const appUrl = (args.url || process.env.APP_URL || apiBaseUrl).replace(/\/$/, '');
+  const useFfmpeg = process.env.USE_FFMPEG
+    ? /^(1|true|yes)$/i.test(process.env.USE_FFMPEG)
+    : true;
+  const timeoutMs = Number(process.env.RENDER_TIMEOUT_MS || args.timeout || DEFAULT_RENDER_TIMEOUT_MS);
+  const port = Number(process.env.PORT || 8080);
+
+  let draining = false;
+  const drainQueue = async () => {
+    if (draining) return;
+    draining = true;
+    try {
+      while (await claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, timeoutMs })) {
+        // Keep draining until no queued jobs remain.
+      }
+    } catch (err) {
+      console.error('Container drain error:', err);
+    } finally {
+      draining = false;
+    }
+  };
+
+  const server = createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+    if (reqUrl.pathname === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, draining }));
+      return;
+    }
+    if (reqUrl.pathname === '/process' && req.method === 'POST') {
+      const status = draining ? 'already_running' : 'started';
+      if (!draining) void drainQueue();
+      res.writeHead(202, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, status }));
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not_found' }));
+  });
+
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`TrailReplay render container listening on :${port} (api=${apiBaseUrl})`);
+    void drainQueue();
+  });
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -421,6 +552,10 @@ async function main() {
   }
 
   if (process.env.API_BASE_URL && process.env.RENDER_WORKER_SECRET) {
+    if (/^(1|true|yes)$/i.test(process.env.CONTAINER_MODE || '')) {
+      await runContainerHttpServer(args);
+      return;
+    }
     await runPollingLoop(args);
     return;
   }

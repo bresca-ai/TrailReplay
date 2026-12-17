@@ -14,7 +14,7 @@ import { normalizeEmail, normalizeLocale } from '../../functions-lib/validation.
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024; // 100 MiB
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request, env, waitUntil }) {
   if (request.method !== 'POST') return methodNotAllowed('POST');
 
   const notConfigured = requireLeadsDb(env);
@@ -79,6 +79,18 @@ export async function onRequest({ request, env }) {
       err instanceof Error ? err.message : 'Failed to enqueue render job',
       500,
     );
+  }
+
+  if (env.RENDER_WORKER_WAKE_URL && env.RENDER_WORKER_SECRET) {
+    const wakePromise = fetch(env.RENDER_WORKER_WAKE_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.RENDER_WORKER_SECRET}` },
+    }).catch((err) => {
+      console.warn('Failed to wake render worker:', err);
+    });
+    if (typeof waitUntil === 'function') {
+      waitUntil(wakePromise);
+    }
   }
 
   return json(

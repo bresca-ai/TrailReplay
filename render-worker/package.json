@@ -3,12 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Headless Playwright + Chromium (+ optional FFmpeg) video render worker for TrailReplay",
   "scripts": {
     "start": "node worker.mjs",
-    "render": "node worker.mjs"
+    "render": "node worker.mjs",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "playwright": "^1.52.0"
+  },
+  "devDependencies": {
+    "@cloudflare/containers": "^0.0.21",
+    "@cloudflare/workers-types": "^4.20250428.0",
+    "wrangler": "^4.53.0"
   }
 }

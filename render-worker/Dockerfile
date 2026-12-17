@@ -6,9 +6,16 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY render-worker/package.json render-worker/package-lock.json* ./
-RUN npm ci --omit=dev
+COPY package.json ./
+RUN npm install --omit=dev
 
-COPY render-worker/ ./
+COPY worker.mjs ./
+
+ENV NODE_ENV=production
+ENV CONTAINER_MODE=1
+ENV PORT=8080
+ENV USE_FFMPEG=1
+
+EXPOSE 8080
 
 CMD ["node", "worker.mjs"]
