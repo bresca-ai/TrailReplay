@@ -302,13 +302,13 @@ export function CloudRenderCard({ disabled, t }: Props) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => sendCloudAnalytics('kofi_click')}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#FF5E5B] px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#e94e4b]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--evergreen)]/25 bg-white px-3.5 py-2 text-xs font-semibold text-[var(--evergreen)] transition-colors hover:bg-[var(--evergreen)]/[0.05]"
           >
-            <Coffee className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <Coffee className="h-4 w-4 shrink-0 text-[var(--trail-orange)]" aria-hidden="true" />
             <span>
               {t('export.cloudRenderKofiLink')} ({t('export.cloudRenderKofiBadge')})
             </span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-90" aria-hidden="true" />
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--evergreen-60)]" aria-hidden="true" />
           </a>
 
           <div className="flex items-center gap-2 pt-1">
