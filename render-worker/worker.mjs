@@ -26,6 +26,7 @@ function parseArgs(argv) {
     fps: 30,
     ffmpeg: false,
     timeout: DEFAULT_RENDER_TIMEOUT_MS,
+    locale: null,
     help: false,
   };
 
@@ -55,6 +56,9 @@ function parseArgs(argv) {
       case '--timeout':
         args.timeout = Number(argv[++i] ?? DEFAULT_RENDER_TIMEOUT_MS);
         break;
+      case '--locale':
+        args.locale = argv[++i] ?? null;
+        break;
       case '--help':
       case '-h':
         args.help = true;
@@ -71,7 +75,7 @@ function printUsage() {
   console.log(`TrailReplay Render Worker
 
 Local CLI mode:
-  node worker.mjs --input path/to/file.replay --output out.mp4 [--url http://localhost:5173] [--quality high] [--fps 30] [--ffmpeg]
+  node worker.mjs --input path/to/file.replay --output out.mp4 [--url http://localhost:5173] [--quality high] [--fps 30] [--locale es] [--ffmpeg]
 
 Cloudflare API polling mode:
   API_BASE_URL=https://trailreplay.com RENDER_WORKER_SECRET=... [APP_URL=...] [USE_FFMPEG=1] node worker.mjs
@@ -430,8 +434,12 @@ async function renderReplay({
   fps = 30,
   useFfmpeg = false,
   timeoutMs = DEFAULT_RENDER_TIMEOUT_MS,
+  locale = null,
   onProgress = async () => {},
 }) {
+  // The app picks its language from navigator.language, which follows the
+  // browser context's locale; without it every render came out in English.
+  const contextLocale = locale ? { locale: String(locale) } : {};
   const workDir = await mkdtemp(path.join(tmpdir(), 'trailreplay-render-'));
   const finalOutputPath = path.join(workDir, 'final-output.mp4');
 
@@ -489,6 +497,7 @@ async function renderReplay({
 
   try {
     const context0 = await browser.newContext({
+      ...contextLocale,
       acceptDownloads: true,
       viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
       deviceScaleFactor: 1,
@@ -578,6 +587,7 @@ async function renderReplay({
       // Playwright cannot change deviceScaleFactor on an existing context, so
       // spin up a fresh Retina context for chunk 0 matching chunks 1..N.
       const ctx0Retina = await browser.newContext({
+        ...contextLocale,
         acceptDownloads: true,
         viewport: targetViewport,
         deviceScaleFactor: targetDpr,
@@ -646,6 +656,7 @@ async function renderReplay({
 
     for (let i = 1; i < chunkCount; i += 1) {
       const ctx = await browser.newContext({
+        ...contextLocale,
         acceptDownloads: true,
         viewport: targetViewport,
         deviceScaleFactor: targetDpr,
@@ -739,6 +750,7 @@ async function runLocalCli(args) {
     appUrl,
     quality: args.quality,
     fps: args.fps,
+    locale: args.locale,
     useFfmpeg: args.ffmpeg,
     timeoutMs: args.timeout,
     onProgress: async (progress, message) => {
@@ -828,6 +840,7 @@ async function runPollingLoop(args) {
           appUrl,
           quality,
           fps,
+          locale: job.locale,
           useFfmpeg,
           timeoutMs,
           onProgress: async (progress, message) => {
@@ -912,6 +925,7 @@ async function claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, time
       appUrl,
       quality,
       fps,
+      locale: job.locale,
       useFfmpeg,
       timeoutMs,
       onProgress: async (progress, message) => {
