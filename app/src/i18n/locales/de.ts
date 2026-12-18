@@ -960,6 +960,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     cloudRenderQueued: 'In Warteschlange · {count} davor',
     cloudRenderRendering: 'Wird gerendert',
     cloudRenderReady: 'Dein Cloud-Video ist fertig',
+    download: 'Video herunterladen',
     cloudRenderTimeLeft: 'noch {eta}',
     cloudRenderSavePromptTitle: 'Projekt vor dem Verlassen speichern?',
     cloudRenderSavePromptBody: 'Dein Video wird auf unseren Servern gerendert und per E-Mail geliefert. Lade jetzt eine .replay-Kopie herunter, um Route, Fotos oder Einstellungen später erneut zu bearbeiten.',

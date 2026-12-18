@@ -960,6 +960,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     cloudRenderQueued: 'En cola · {count} delante',
     cloudRenderRendering: 'Renderizando',
     cloudRenderReady: 'Tu vídeo en la nube está listo',
+    download: 'Descargar vídeo',
     cloudRenderTimeLeft: 'quedan {eta}',
     cloudRenderSavePromptTitle: '¿Guardar el proyecto antes de salir?',
     cloudRenderSavePromptBody: 'Tu vídeo se está generando en nuestros servidores y te llegará por correo. Descarga ahora una copia .replay para poder volver a editar tu ruta, fotos o ajustes más adelante.',

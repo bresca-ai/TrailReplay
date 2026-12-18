@@ -960,6 +960,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     cloudRenderQueued: 'En file · {count} devant',
     cloudRenderRendering: 'Rendu en cours',
     cloudRenderReady: 'Votre vidéo cloud est prête',
+    download: 'Télécharger la vidéo',
     cloudRenderTimeLeft: '{eta} restantes',
     cloudRenderSavePromptTitle: 'Enregistrer le projet avant de quitter ?',
     cloudRenderSavePromptBody: 'Votre vidéo est en cours de rendu sur nos serveurs et arrivera par e-mail. Téléchargez une copie .replay maintenant pour pouvoir modifier votre trace, vos photos ou vos réglages plus tard.',
