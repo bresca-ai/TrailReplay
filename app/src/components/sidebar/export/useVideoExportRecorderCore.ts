@@ -61,7 +61,6 @@ import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
-  CLOUD_MAX_RAISED_LEVELS,
   planStudioTileZoom,
   STUDIO_TILE_BUDGET,
   type StudioTileZoomPlan,
@@ -676,7 +675,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           // steps down 1 zoom level (native - 1) to reach the far horizon fast
           // instead of downloading 2,000+ native tiles.
           budget: STUDIO_TILE_BUDGET,
-          maxRaisedLevels: isCloudGpu ? CLOUD_MAX_RAISED_LEVELS : 3,
+          maxRaisedLevels: 3,
           preferHorizonUniformity: isCloudGpu,
           // Skip the closest zoom level in Cloud Studio renders so Esri's
           // closest-zoom colour shift never appears in the foreground/coast.
