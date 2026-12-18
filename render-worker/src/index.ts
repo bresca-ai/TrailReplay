@@ -291,9 +291,12 @@ export default {
       let payload: {
         verification_token?: string;
         kofi_transaction_id?: string;
+        type?: string;
         email?: string;
         amount?: string;
+        currency?: string;
         from_name?: string;
+        shop_items?: Array<{ direct_link_code?: string; variation_name?: string; quantity?: number }>;
       };
       try {
         const contentType = request.headers.get('content-type') || '';
@@ -323,27 +326,32 @@ export default {
         return json(request, { ok: true, duplicate: true, code: existing.code });
       }
 
+      const shopQuantity = Array.isArray(payload.shop_items) && payload.shop_items.length > 0
+        ? payload.shop_items.reduce((sum, item) => sum + Math.max(1, Math.floor(Number(item?.quantity || 1))), 0)
+        : 1;
+      const uses = Math.max(1, Math.min(20, shopQuantity));
       const code = generateAccessCode();
       const now = new Date().toISOString();
       await env.LEADS_DB.prepare(
         `INSERT INTO render_codes (code, email, source, uses_remaining, kofi_tx_id, created_at, updated_at)
-         VALUES (?, ?, 'kofi', 1, ?, ?, ?)`,
+         VALUES (?, ?, 'kofi', ?, ?, ?, ?)`,
       )
-        .bind(code, buyerEmail || null, txId, now, now)
+        .bind(code, buyerEmail || null, uses, txId, now, now)
         .run();
 
+      const usesLabel = uses === 1 ? '1 Cloud GPU video render' : `${uses} Cloud GPU video renders`;
       if (buyerEmail) {
         ctx.waitUntil(
           sendTransactionalEmail(env, {
             to: buyerEmail,
             subject: 'Your TrailReplay Cloud Render access code',
-            text: `Thanks for supporting TrailReplay!\n\nYour single-use Cloud Render access code is:\n${code}\n\nOpen Export → Cloud Render on trailreplay.com, enter your email and this code, and we'll render your video on our high-performance GPU server and email you the MP4.`,
-            html: `<p>Thanks for supporting <strong>TrailReplay</strong>!</p><p>Your single-use Cloud Render access code is:</p><p style="font-size:20px;font-weight:700;letter-spacing:2px;background:#f4f4f4;padding:12px 16px;border-radius:8px;display:inline-block;">${code}</p><p>Open <strong>Export → Cloud Render</strong> on <a href="https://trailreplay.com">trailreplay.com</a>, enter your email and this code, and we'll render your video on our GPU server and email you the MP4.</p>`,
+            text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render access code (${usesLabel}) is:\n${code}\n\nOpen Export → Cloud Render on trailreplay.com, enter your email and this code, and we'll render your video on our NVIDIA L4 GPU server (up to 2K Studio quality) and email you the MP4. If anything fails, your code is refunded automatically.`,
+            html: `<p>Thanks for supporting <strong>TrailReplay</strong>!</p><p>Your Cloud Render access code (<strong>${usesLabel}</strong>) is:</p><p style="font-size:20px;font-weight:700;letter-spacing:2px;background:#f4f4f4;padding:12px 16px;border-radius:8px;display:inline-block;">${code}</p><p>Open <strong>Export → Cloud Render</strong> on <a href="https://trailreplay.com">trailreplay.com</a>, enter your email and this code, and we'll render your video on our NVIDIA L4 GPU server (up to 2K Studio quality) and email you the MP4. If anything fails, your code is refunded automatically.</p>`,
           }).catch((err) => console.warn('Failed to send Ko-fi code email:', err)),
         );
       }
 
-      return json(request, { ok: true, code });
+      return json(request, { ok: true, code, uses });
     }
 
     // GET /api/admin/render-jobs — Inspect recent jobs with full stage trace (worker-auth)
