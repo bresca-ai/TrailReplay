@@ -209,7 +209,7 @@ export function useBaseMapPresentation({
     if (!map || !isMapLoaded) return;
 
     applyConsistentBasemapTileLod(map, settings.mapStyle, tileZoomConfig, activeTileDetail);
-    map.triggerRepaint();
+    map.triggerRepaint?.();
   }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate, tileZoomConfig, activeTileDetail]);
 
   useEffect(() => {
