@@ -9,6 +9,7 @@ import { drawFieldNote } from '@/components/annotations/drawFieldNote';
 import { usePinheadIcons } from '@/components/annotations/pinheadIcons';
 import { getVideoCropRegion, type CropPreviewMetrics } from '@/utils/crop';
 import { overlayCanvasFontFamily } from '@/utils/typography';
+import { isMovingNote } from '@/utils/annotationTiming';
 
 const UPCOMING_SOURCE_ID = 'route-annotations-upcoming';
 const UPCOMING_LAYER_ID = 'route-annotations-upcoming-pins';
@@ -127,7 +128,7 @@ export function useTextAnnotationsLayer({
     if (!map.getSource(UPCOMING_SOURCE_ID)) map.addSource(UPCOMING_SOURCE_ID, { type: 'geojson', data: emptyFeatureCollection() });
     if (!map.getLayer(UPCOMING_LAYER_ID)) map.addLayer({
       id: UPCOMING_LAYER_ID, type: 'symbol', source: UPCOMING_SOURCE_ID,
-      layout: { 'icon-image': ['get', 'image'], 'icon-anchor': 'bottom-left', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport' },
+      layout: { 'icon-image': ['get', 'image'], 'icon-anchor': 'bottom-left', 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 4, 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport' },
     }, map.getLayer(CARD_LAYER_ID) ? CARD_LAYER_ID : undefined);
     const features: FeatureCollection<Point>['features'] = [];
     const imageIds: string[] = [];
@@ -212,7 +213,9 @@ export function useTextAnnotationsLayer({
     const activeCopy = activeAnnotation ? localizedAnnotation(activeAnnotation, language) : null;
     let updateCardSide: (() => void) | undefined;
     if (activeCopy) {
-      const isScreen = activeCopy.presentation !== 'side-panel';
+      // A moving note is read on screen while the camera follows the marker, so the
+      // map keeps only its pin instead of a card that would slide out of view.
+      const isScreen = activeCopy.presentation !== 'side-panel' || isMovingNote(activeCopy);
       const mapCopy = isScreen ? { ...activeCopy, title: '', eyebrow: '', code: '', subtitle: '', meta: '', description: '' } : activeCopy;
       const maxWidth = Math.max(64, Math.min(500, (mapWidth || canvas.clientWidth) * 0.52, exportFrame ? exportFrame.frameWidth / 2 : Infinity));
       const note = drawFieldNote(mapCopy, overlayFont, maxWidth, isScreen ? 'pin' : 'all', markerSize, textSize, exportPixelRatio);

@@ -2,6 +2,20 @@
 
 All notable user-facing changes are recorded here. TrailReplay follows [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-18
+
+### Added
+
+- Cloud Render on GPU: send your .replay to our GPU servers via Ko-fi (1 €+ pay what you want) and receive a 2K Studio MP4 by email when it finishes, with live queue position and progress across page reloads.
+- Configurable map tile zoom: choose Smooth horizon, Standard, or High detail presets, or open Advanced tile zoom to customize min/max zoom, per-level tile limits, and live tile counts, all saved in .replay files.
+- Moving annotations: choose whether a route note slows down and pauses or stays on screen while the marker keeps moving at normal speed.
+
+### Improved
+
+- Smoother 3D markers: animated 3D figures now run at full frame rate with adaptive steering that damps small wiggles while turning crisply into real corners, and icon outlines are off by default.
+- Faster live tile preloading: re-enabled pre-decoding into MapLibre 6's tile cache with ahead-of-marker scanning and larger pitched-view caches so high-res satellite tiles are ready before the marker arrives.
+- Cleaner export and recipe UX: simplified the export panel, improved back-to-back annotation timing, added automatic draft recovery, and fixed layout wrapping in the recipe report.
+
 ## [1.6.0] - 2026-11-24
 
 ### Added
@@ -188,3 +202,4 @@ Version 1.0.1 was prepared but never published as a release; its changes ship he
 [1.0.0]: https://github.com/bresca-ai/TrailReplay/releases/tag/v1.0.0
 
 [1.6.0]: https://github.com/bresca-ai/TrailReplay/releases/tag/v1.6.0
+[1.7.0]: https://github.com/bresca-ai/TrailReplay/releases/tag/v1.7.0

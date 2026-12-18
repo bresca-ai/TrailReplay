@@ -102,11 +102,11 @@ describe('opaque sky in replay exports', () => {
     expect(context.drawImage).not.toHaveBeenCalled();
   });
 
-  it('defines opaque blue sky in the shared map style used by navigation, covers and playback', () => {
+  it('defines opaque blue sky with subtle horizon haze in the shared map style', () => {
     expect(MAP_STYLE.sky['sky-color']).toBe(DEFAULT_SKY_COLOR);
     expect(MAP_STYLE.sky['horizon-color']).toBe(DEFAULT_SKY_COLOR);
-    expect(MAP_STYLE.sky['sky-horizon-blend']).toBe(0);
-    expect(MAP_STYLE.sky['fog-ground-blend']).toBe(1);
+    expect(MAP_STYLE.sky['sky-horizon-blend']).toBe(0.35);
+    expect(MAP_STYLE.sky['fog-ground-blend']).toBe(0.72);
   });
 
   it('paints both colors of a unified comparison marker into the exported canvas', () => {

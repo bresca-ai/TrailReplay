@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { useAppStore } from '@/store/useAppStore';
 import type { AppSettings, TrailStyleSettings } from '@/types';
 import { DEFAULT_MAP_SKY, ENHANCED_TERRAIN_SKY } from '@/components/map/mapSky';
 import { satelliteRoofs } from '@/components/map/satelliteRoofs';
 import { applyBasemapFilter } from '@/components/map/mapFilters';
 import { applyBasemapVisibility } from '@/components/map/basemapVisibility';
 import { applyConsistentBasemapTileLod } from '@/components/map/basemapTileLod';
+import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
 import { effectiveTerrainExaggeration } from '@/utils/terrainExaggeration';
 import { showCartoLabels } from '@/utils/cartoLabels';
 import {
@@ -198,12 +200,17 @@ export function useBaseMapPresentation({
   // Keep one imagery zoom across pitched frames in preview, playback, and all
   // export modes. Declared after dynamic Wayback source creation so it covers
   // those sources as soon as their selected capture is installed.
+  const tileZoomConfig = useAppStore((state) => state.videoExportSettings.tileZoomConfig);
+  const videoExportTileDetail = useAppStore((state) => state.videoExportSettings.studioTileDetail);
+  const [deviceTileDetail] = useStudioTileDetail();
+  const activeTileDetail = videoExportTileDetail ?? deviceTileDetail;
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
 
-    applyConsistentBasemapTileLod(map, settings.mapStyle);
-  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
+    applyConsistentBasemapTileLod(map, settings.mapStyle, tileZoomConfig, activeTileDetail);
+    map.triggerRepaint?.();
+  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate, tileZoomConfig, activeTileDetail]);
 
   useEffect(() => {
     const map = mapRef.current;

@@ -538,10 +538,11 @@ html, body {
   margin: 0 0 1rem;
   padding: 0.75rem;
   border: 1px solid var(--trail-orange-40);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--trail-orange-15);
   font-size: 0.72rem;
   line-height: 1.5;
+  overflow: hidden;
 }
 
 .recipe-report__header {
@@ -596,13 +597,23 @@ html, body {
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 12rem;
+  overflow-y: auto;
 }
 
 .recipe-report__entry {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.4rem;
-  padding: 1px 0;
+  column-gap: 0.4rem;
+  row-gap: 2px;
+  padding: 3px 0;
+  min-width: 0;
+  border-bottom: 1px solid rgba(27, 42, 32, 0.06);
+}
+
+.recipe-report__entry:last-child {
+  border-bottom: 0;
 }
 
 .recipe-report__km {
@@ -615,18 +626,23 @@ html, body {
 
 /* The title is the part worth reading, so it takes the slack and truncates. */
 .recipe-report__title {
-  flex: 1 1 auto;
+  flex: 1 1 8rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 500;
   color: var(--evergreen);
 }
 
 .recipe-report__track,
 .recipe-report__tag {
-  flex: 0 0 auto;
-  padding: 0 0.3rem;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 0.35rem;
   border-radius: 3px;
   background: rgba(27, 42, 32, 0.08);
   color: var(--evergreen-60);

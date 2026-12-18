@@ -3,13 +3,15 @@ import type { SkySpecification } from 'maplibre-gl';
 export const DEFAULT_SKY_COLOR = '#87CEEB';
 
 // Paint the sky in MapLibre's own canvas so navigation, covers and every export
-// share the same opaque background. Keep distant terrain free of added fog.
+// share the same opaque background, with a subtle far-horizon haze gradient
+// (`fog-ground-blend: 0.72`) that softens distant satellite tile-zoom seams.
 export const DEFAULT_MAP_SKY = {
   'sky-color': DEFAULT_SKY_COLOR,
   'horizon-color': DEFAULT_SKY_COLOR,
   'fog-color': DEFAULT_SKY_COLOR,
-  'sky-horizon-blend': 0,
-  'fog-ground-blend': 1,
+  'sky-horizon-blend': 0.35,
+  'horizon-fog-blend': 0.5,
+  'fog-ground-blend': 0.72,
   'atmosphere-blend': 0,
 } satisfies SkySpecification;
 

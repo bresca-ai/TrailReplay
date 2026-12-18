@@ -54,12 +54,21 @@ import { createExportMapClock } from './exportMapClock';
 import { waitForSettledFrame } from './exportMapSettle';
 import { assertMapContextAvailable } from './mapContextReadiness';
 import { getOverlayRefreshIntervalMs } from './exportOverlay';
+import { detectDeviceCapabilities } from '@/utils/deviceCapabilities';
 import { isExportProfilingEnabled, markExportProfileStage } from './exportProfiler';
 import { isWebCodecsMp4Supported, type Mp4CanvasEncoder } from './mp4CanvasEncoder';
 import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
-import { planStudioTileZoom, type StudioTileZoomPlan, type TileZoomCalculator } from './studioTileDetail';
+import {
+  CLOUD_MAX_RAISED_LEVELS,
+  CLOUD_STUDIO_TILE_BUDGET,
+  planStudioTileZoom,
+  STUDIO_TILE_BUDGET,
+  type StudioTileZoomPlan,
+  type TileZoomCalculator,
+} from './studioTileDetail';
+import { isHeadlessRenderMode } from '@/utils/headlessRenderBridge';
 import type { CoveringTilesOptions } from 'maplibre-gl';
 import type { StudioDeliveryJob, StudioDeliveryRequest } from './studioDelivery';
 import { useExportOverlayCapture } from './useExportOverlayCapture';
@@ -87,7 +96,8 @@ export type StudioDeliveryStatus = 'idle' | 'registering' | 'uploading' | 'email
 // tune with ?holdOverlayEvery=<frames>; 1 restores the old behaviour.
 function getHoldOverlayEvery(): number {
   const value = Number(new URLSearchParams(window.location.search).get('holdOverlayEvery'));
-  return Number.isFinite(value) && value >= 1 ? Math.round(value) : 6;
+  if (Number.isFinite(value) && value >= 1) return Math.round(value);
+  return detectDeviceCapabilities().tier === 'low' ? 12 : 6;
 }
 
 export interface UseVideoExportRecorderOptions {
@@ -641,10 +651,12 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
 
     studioMapPresentationRestoreRef.current?.();
     const state = useAppStore.getState();
-    const tileDetail = currentStudioTileDetail();
+    const tileDetail = state.videoExportSettings.studioTileDetail ?? currentStudioTileDetail();
+    const tileZoomConfig = state.videoExportSettings.tileZoomConfig ?? null;
     studioMapPresentationRestoreRef.current = applyStudioMapPresentation(map, {
       highDetail: state.videoExportSettings.qualityMode === 'studio',
       tileDetail,
+      tileZoomConfig,
       // Count, without downloading anything, the tiles every planned pose
       // would cover at the export canvas size, and choose one level for all.
       planTileZoom: tileZoomPoses && tileZoomPoses.poses.length > 0 ? (budgeted: TileZoomCalculator) => {
@@ -657,15 +669,44 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
           return Math.max(most, map.coveringTiles(options).length);
         }, 0);
+        const maxTilesPerZoomFor = (calculateTileZoom: TileZoomCalculator) => tileZoomPoses.poses.reduce((most, pose) => {
+          map.jumpTo(pose);
+          const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
+          const counts = new Map<number, number>();
+          let poseMax = 0;
+          for (const id of map.coveringTiles(options)) {
+            const z = (id as unknown as { canonical?: { z?: number } }).canonical?.z ?? 0;
+            const next = (counts.get(z) ?? 0) + 1;
+            counts.set(z, next);
+            if (next > poseMax) poseMax = next;
+          }
+          return Math.max(most, poseMax);
+        }, 0);
+        const isCloudGpu = isHeadlessRenderMode();
+        // Keep full native imagery zoom for Standard and High (matching main /
+        // Dec 14 sharpness), moving the seam as far toward the horizon as the
+        // tile budget allows. Only explicit Smooth mode steps down -1 zoom to
+        // prioritize horizon uniformity over foreground sharpness.
+        const preferHorizonUniformity = tileDetail === 'smooth';
+        const zoomOffset = tileDetail === 'smooth' ? -1 : 0;
         return planStudioTileZoom({
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
           maxTilesFor,
+          maxTilesPerZoomFor,
           detail: tileDetail,
+          budget: isCloudGpu ? CLOUD_STUDIO_TILE_BUDGET : STUDIO_TILE_BUDGET,
+          maxRaisedLevels: isCloudGpu || tileDetail === 'smooth' ? CLOUD_MAX_RAISED_LEVELS : 3,
+          preferHorizonUniformity,
+          zoomOffset,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
+          tileZoomConfig,
         });
       } : undefined,
       onTileZoomPlan: (plan) => { studioTileZoomPlanRef.current = plan; },
+      // Keep raster-fade-duration=400ms on the live website, but disable it
+      // during deterministic Studio frame-stepping so waitForExportFrame never
+      // stalls 400ms waiting for tile fade animations to settle.
       disableRasterFade: state.videoExportSettings.qualityMode === 'studio' || state.settings.show3DBuildings,
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,
@@ -775,8 +816,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
         progress: index / STUDIO_TILE_PLAN_SAMPLES,
       })).filter((pose): pose is ReplayCameraPose => pose !== null);
+      // Plan only against route poses (not zoomed-out intro overview poses,
+      // which cover the whole island at z8 and would blow up the route budget).
       applyStudioMapSettings({
-        poses: [...poses, ...routePoses],
+        poses: routePoses,
         routeZooms: routePoses.map((pose) => pose.zoom),
       });
       if (isExportProfilingEnabled()) console.info('[export] studio tile zoom plan', studioTileZoomPlanRef.current);
@@ -981,6 +1024,37 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     }
   }, []);
 
+  const jumpToRouteProgress = useCallback((progress: number) => {
+    const map = mapGlobalRef.current;
+    if (!map || cameraPathCoordinates.length < 2) return;
+    const state = useAppStore.getState();
+    const pose = getReplayWarmupPose({
+      cameraMode: replayCameraMode,
+      cinematicKeyframes,
+      aerialTerrainPlan: null,
+      cameraStability: cameraSettings.cameraStability,
+      totalDurationMs: state.playback.totalDuration,
+      coordinates: cameraPathCoordinates,
+      elevationData,
+      followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
+      followBehindPitch: cameraSettings.followBehindPitch,
+      cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+      cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+      progress: Math.max(0, Math.min(1, progress)),
+    });
+    if (pose) map.jumpTo(pose);
+  }, [
+    cameraPathCoordinates,
+    cameraSettings.cameraStability,
+    cameraSettings.cinematicPitchOffset,
+    cameraSettings.cinematicZoomOffset,
+    cameraSettings.followBehindPitch,
+    cameraSettings.followBehindZoomLevel,
+    cinematicKeyframes,
+    elevationData,
+    replayCameraMode,
+  ]);
+
   return {
     t, language, studioDelivery, videoExportSettings, mapStyle, show3DTerrain, tracks,
     visibleStats, pictures, videos, journeySegments, cameraSettings, playback, animationPhase,
@@ -992,7 +1066,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     frameRequestRef, frameCleanupRef, cachedLogoRef, studioQualityRef, studioStatsRef, wakeLockRef, hiddenSinceRef,
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
-    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, captureDeterministicPhase, capturePictureHold, captureVideoHold,
+    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
     waitForVideoPopup,
   };
 }

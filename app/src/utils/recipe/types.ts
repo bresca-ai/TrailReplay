@@ -135,6 +135,11 @@ export interface RecipeAnnotation extends RecipeAnchor {
   presentation?: 'map-card' | 'side-panel';
   logo?: string;
   holdDuration?: number;
+  /**
+   * `moving` shows the note for `displayDuration` while the marker keeps its
+   * normal speed (no slowdown, `holdDuration` ignored). Default `stop`.
+   */
+  pace?: 'stop' | 'moving';
   translations?: Partial<Record<LanguageCode, { title: string; subtitle?: string; eyebrow?: string; meta?: string; description?: string }>>;
   auto?: 'overnight-stops';
   /**

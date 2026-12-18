@@ -73,25 +73,25 @@ it('shows the finished video settings and keeps them locked until starting a new
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); mapGlobalRef.current = null; useAppStore.setState(initial, true); });
 
 describe('cover previews across export tabs', () => {
-  it('keeps project saving available above both output modes', () => {
+  it('keeps project saving available above video and cover editor views', () => {
+    useAppStore.getState().setVideoExportSettings({ includeCover: true });
     render(createElement(ExportPanel));
-    expect(screen.getByText('Save your project').closest('details')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
-    expect(screen.getByText('Save your project').closest('details')).toBeInTheDocument();
+    expect(screen.getByText('Save your project').closest('section')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /cover/i }));
+    expect(screen.getByText('Save your project').closest('section')).toBeInTheDocument();
   });
-  it('keeps Back to video visible through Image-tab clicks and retains edits in the video cover', async () => {
+  it('keeps Back to video visible in the cover editor and retains edits in the video cover', async () => {
     useAppStore.getState().setVideoExportSettings({ includeCover: true });
     render(createElement(ExportPanel));
     await waitFor(() => expect(useAppStore.getState().videoCoverImageUrl).toBe('data:image/png,Alba'));
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit cover' }));
     expect(screen.getByRole('button', { name: 'Back to video export' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Title' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'La meva portada' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Video' }));
+    fireEvent.click(screen.getByRole('button', { name: /← Video/i }));
     await waitFor(() => expect(useAppStore.getState().videoCoverImageUrl).toBe('data:image/png,La meva portada'));
     expect(screen.getByRole('img', { name: 'Video cover' })).toHaveAttribute('src', 'data:image/png,La meva portada');
-    fireEvent.click(screen.getByRole('button', { name: 'Image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit cover' }));
     fireEvent.click(screen.getByRole('button', { name: 'Title' }));
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('La meva portada');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Back to video export' })).toBeEnabled());

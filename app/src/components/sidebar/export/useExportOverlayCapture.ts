@@ -334,7 +334,13 @@ export function useExportOverlayCapture({
 
       if (includeStats) {
         const statsElement = document.querySelector('.tr-stats-overlay') as HTMLElement | null;
-        if (statsElement) {
+        const isTransparentStats =
+          useAppStore.getState().settings.statsBackground === 'transparent'
+          || Boolean(statsElement?.classList.contains('tr-stats-overlay--plain'));
+        // When stats background is transparent there is no panel card to capture:
+        // icons, labels, and values are all drawn natively in drawStatsValues.
+        // Skipping html2canvas guarantees no dark panel box can ever leak into the video.
+        if (statsElement && !isTransparentStats) {
           try {
             const statsCaptureScale = 4;
             const statsRect = statsElement.getBoundingClientRect();
@@ -579,6 +585,10 @@ export function useExportOverlayCapture({
     const elementScaleX = drawRect.drawWidth / statsRect.width;
     const elementScaleY = drawRect.drawHeight / statsRect.height;
 
+    const isPlainStats =
+      state.settings.statsBackground === 'transparent'
+      || statsElement.classList.contains('tr-stats-overlay--plain');
+
     // Draw each stat's icon and label from its live DOM geometry. In particular
     // this keeps the Route/Mountain glyphs in MP4 even if html2canvas skips an
     // SVG (or the static overlay snapshot fails entirely).
@@ -604,7 +614,7 @@ export function useExportOverlayCapture({
         context.lineWidth = Number(icon.getAttribute('stroke-width')) || 2;
         context.lineCap = 'round';
         context.lineJoin = 'round';
-        if (statsElement.classList.contains('tr-stats-overlay--plain')) {
+        if (isPlainStats) {
           context.shadowColor = 'rgba(0, 0, 0, 0.95)';
           context.shadowBlur = 4;
           context.shadowOffsetY = 2;
@@ -627,7 +637,7 @@ export function useExportOverlayCapture({
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       context.fillStyle = style.color || '#ffffff';
-      if (statsElement.classList.contains('tr-stats-overlay--plain')) {
+      if (isPlainStats) {
         context.shadowColor = 'rgba(0, 0, 0, 0.95)';
         context.shadowBlur = Math.max(4, fontSize * 0.5);
         context.shadowOffsetY = Math.max(1, fontSize * 0.06);
@@ -667,7 +677,7 @@ export function useExportOverlayCapture({
       // bright snowfield can swallow white text. The live overlay leans on a
       // CSS text-shadow, which never reaches these hand-drawn numbers, so the
       // same shadow is applied to the canvas.
-      if (statsElement.classList.contains('tr-stats-overlay--plain')) {
+      if (isPlainStats) {
         context.shadowColor = 'rgba(0, 0, 0, 0.95)';
         context.shadowBlur = Math.max(4, fontSize * 0.5);
         context.shadowOffsetY = Math.max(1, fontSize * 0.06);

@@ -234,6 +234,13 @@ export interface TextAnnotation {
   markerFilled?: boolean;
   /** Additional playback time spent easing through this point, in ms. */
   holdDuration?: number;
+  /**
+   * `stop` (default) eases the marker down around the point while the note is
+   * read. `moving` keeps the replay at normal speed: the note is shown on
+   * screen for `displayDuration` as the marker carries on, and `holdDuration`
+   * is ignored — for context ("how it works") that needs no stop.
+   */
+  pace?: 'stop' | 'moving';
   /** Optional authored wording for each UI language. Missing languages use title/subtitle. */
   translations?: Partial<Record<LanguageCode, { title: string; subtitle?: string; eyebrow?: string; meta?: string; description?: string }>>;
 }
@@ -318,6 +325,19 @@ export type AspectRatio = '16:9' | '4:5' | '1:1' | '9:16';
  */
 export type VideoQualityMode = 'standard' | 'studio';
 
+export interface TileZoomConfig {
+  /** Clamp the minimum imagery tile zoom level (6–19). Null/undefined = automatic. */
+  minZoom?: number | null;
+  /** Clamp the maximum imagery tile zoom level (6–19). Null/undefined = automatic. */
+  maxZoom?: number | null;
+  /** Maximum total imagery tiles allowed per frame (50–2400). Null/undefined = automatic. */
+  maxTiles?: number | null;
+  /** Maximum imagery tiles allowed for any single zoom level per frame (8–600). Null/undefined = automatic. */
+  maxTilesPerZoom?: number | null;
+  /** Maximum distinct tile zoom levels visible on screen at once (1–6). Null/undefined = automatic. */
+  maxZoomLevels?: number | null;
+}
+
 export interface VideoExportSettings {
   format: VideoFormat;
   quality: VideoQuality;
@@ -327,6 +347,10 @@ export interface VideoExportSettings {
   aspectRatio: AspectRatio;
   includeAudio: boolean;
   includeCover: boolean;
+  /** Optional Studio map tile zoom detail override (saved in .replay). */
+  studioTileDetail?: 'smooth' | 'standard' | 'high';
+  /** Optional advanced tile zoom & tile-budget overrides (saved in .replay, live-previewed). */
+  tileZoomConfig?: TileZoomConfig;
 }
 
 export type SocialShareTemplate = 'map-first' | 'photo-first' | 'split';

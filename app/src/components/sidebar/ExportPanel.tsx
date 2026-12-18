@@ -3,14 +3,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useProjectFile } from '@/hooks/useProjectFile';
-import { ExportSettingsModal } from './export/ExportSettingsModal';
-import { getResolution, QUALITY_OPTIONS } from './export/exportConfig';
+import { CloudRenderCard } from './export/CloudRenderCard';
+import { isHeadlessRenderMode, registerHeadlessExportStarter } from '@/utils/headlessRenderBridge';
+import { getResolution } from './export/exportConfig';
 import { VideoSettingsInline } from './export/VideoSettingsInline';
 import { useVideoExportRecorder } from './export/useVideoExportRecorder';
 import { isValidDeliveryEmail, localStudioDownload } from './export/studioDelivery';
 import { SocialSharePanel } from './export/SocialSharePanel';
 import { useSocialShareExport } from './export/useSocialShareExport';
-import { AlertTriangle, Check, Download, ChevronDown, Film, ImageIcon, Loader2, Save, Settings, X } from 'lucide-react';
+import { AlertTriangle, Check, Download, Film, ImageIcon, Loader2, Save, X } from 'lucide-react';
 import type { SocialShareAspectRatio } from '@/types';
 
 export function ExportPanel() {
@@ -31,10 +32,11 @@ export function ExportPanel() {
   const updateJourneyName = useAppStore((state) => state.updateJourneyName);
   const studioDeliveryEmail = useAppStore((state) => state.studioDeliveryEmail);
   const setStudioDeliveryEmail = useAppStore((state) => state.setStudioDeliveryEmail);
-  const [showSettings, setShowSettings] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentDefaultsLoaded, setConsentDefaultsLoaded] = useState(false);
+  const [alsoSaveProject, setAlsoSaveProject] = useState(true);
   const consentTouchedRef = useRef(false);
+  const autoSavedBlobRef = useRef<Blob | null>(null);
   const { saveProject, isSaving } = useProjectFile();
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function ExportPanel() {
     isExporting,
     mp4Supported,
     resetExportResult,
+    slowExportEta,
     studioDeliveryError,
     studioDeliveryStatus,
     studioSupported,
@@ -85,12 +88,15 @@ export function ExportPanel() {
     },
     coverImageUrl: videoExportSettings.includeCover ? coverPreviewUrl : null,
   });
+
+  useEffect(() => {
+    registerHeadlessExportStarter(() => {
+      void handleStartExport();
+    });
+    return () => registerHeadlessExportStarter(null);
+  }, [handleStartExport]);
   const studioEmailValid = localStudioDownload || isValidDeliveryEmail(studioDeliveryEmail);
   const coverMode = videoExportSettings.includeCover;
-  const effectiveQuality = QUALITY_OPTIONS.find((option) => {
-    const size = getResolution(option.value, videoExportSettings.aspectRatio);
-    return size.width === videoExportSettings.resolution.width && size.height === videoExportSettings.resolution.height;
-  })?.value;
   // One renderer owns the preview across both tabs, including in-flight edits.
   const socialExport = useSocialShareExport(exportMode === 'image' || (coverMode && !coverPreviewUrl), exportMode === 'image', coverMode);
   const coverAspectRatio = videoExportSettings.aspectRatio;
@@ -130,69 +136,42 @@ export function ExportPanel() {
     && studioDeliveryStatus === 'idle'
     && !shareModalDismissed;
 
+  useEffect(() => {
+    if (
+      !exportedBlob
+      || isExporting
+      || !alsoSaveProject
+      || isHeadlessRenderMode()
+      || autoSavedBlobRef.current === exportedBlob
+      || tracks.length === 0
+    ) {
+      return;
+    }
+    autoSavedBlobRef.current = exportedBlob;
+    void saveProject('sidebar');
+  }, [alsoSaveProject, exportedBlob, isExporting, saveProject, tracks.length]);
+
   return (
     <div className="space-y-4">
-      <details className="group rounded-lg border border-[var(--evergreen)]/15">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)]"><Save className="h-4 w-4" aria-hidden="true" /><span className="flex-1">{t('export.saveProjectTitle')}</span><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
-        <div className="space-y-2 border-t border-[var(--evergreen)]/10 px-3 pb-3 pt-2">
-        <p className="mt-0.5 text-xs text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
-        <label htmlFor="export-project-name" className="mt-2 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--evergreen-60)]">
-          {t('export.projectNameLabel')}
-        </label>
-        <input
-          id="export-project-name"
-          type="text"
-          value={journeyName ?? ''}
-          onChange={(event) => updateJourneyName(event.target.value)}
-          disabled={!journeyName}
-          placeholder={t('export.projectNamePlaceholder')}
-          className="mt-1 w-full rounded-lg border border-[var(--evergreen)]/20 bg-white/90 px-3 py-2 text-sm text-[var(--evergreen)] focus:outline-none focus:border-[var(--trail-orange)] disabled:opacity-50"
-        />
-        <button
-          type="button"
-          onClick={() => saveProject('sidebar')}
-          disabled={isAppExporting || isSaving || tracks.length === 0}
-          className="tr-btn tr-btn-secondary mt-3 flex w-full items-center justify-center gap-1.5 py-2 text-sm disabled:opacity-45 disabled:cursor-not-allowed"
-        >
-          {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          {t('sidebar.saveProject')}
-        </button>
-        </div>
-      </details>
-
-      {/* Mode switch */}
-      <div className="grid grid-cols-2 gap-1">
-        <button
-          type="button" onClick={returnToVideo} disabled={isAppExporting} aria-pressed={exportMode === 'video'}
-          className={`py-2 rounded text-sm font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-            exportMode === 'video'
-              ? 'bg-[var(--evergreen)] text-[var(--canvas)] border-[var(--evergreen)]'
-              : 'bg-transparent border-[var(--evergreen-20)] text-[var(--evergreen)] hover:bg-[var(--evergreen-10)]'
-          }`}
-        >
-          <Film className="w-3.5 h-3.5" /> {t('imageExport.modeVideo')}
-        </button>
-        <button
-          type="button" onClick={() => setExportMode('image')} disabled={isAppExporting} aria-pressed={exportMode === 'image'}
-          className={`py-2 rounded text-sm font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-            exportMode === 'image'
-              ? 'bg-[var(--evergreen)] text-[var(--canvas)] border-[var(--evergreen)]'
-              : 'bg-transparent border-[var(--evergreen-20)] text-[var(--evergreen)] hover:bg-[var(--evergreen-10)]'
-          }`}
-        >
-          <ImageIcon className="w-3.5 h-3.5" /> {t('imageExport.modeImage')}
-        </button>
-      </div>
-
       {exportMode === 'image' ? (
-        <SocialSharePanel
-          exportController={socialExport}
-          coverMode={coverMode}
-          aspectRatioOverride={coverMode ? coverAspectRatio : undefined}
-          onAspectRatioChange={coverMode ? changeCoverAspectRatio : undefined}
-          onPosterReady={coverMode ? receiveCoverPoster : undefined}
-          onUseCover={returnToVideo}
-        />
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={returnToVideo}
+            disabled={isAppExporting}
+            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)] transition-colors"
+          >
+            ← {t('imageExport.modeVideo')}
+          </button>
+          <SocialSharePanel
+            exportController={socialExport}
+            coverMode={coverMode}
+            aspectRatioOverride={coverMode ? coverAspectRatio : undefined}
+            onAspectRatioChange={coverMode ? changeCoverAspectRatio : undefined}
+            onPosterReady={coverMode ? receiveCoverPoster : undefined}
+            onUseCover={returnToVideo}
+          />
+        </div>
       ) : (
         <>
           <VideoSettingsInline
@@ -246,16 +225,31 @@ export function ExportPanel() {
           )}
 
           {!isExporting && !exportedBlob && (
-            <button
-              onClick={handleStartExport}
-              disabled={playback.totalDuration === 0
-                || (videoExportSettings.includeCover && (!coverPreviewUrl || socialExport.isRendering))
-                || (videoExportSettings.qualityMode === 'studio' && !studioEmailValid)}
-              className="w-full tr-btn tr-btn-primary flex items-center justify-center gap-2 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Film className="w-5 h-5" />
-              {t('export.generateVideo')}
-            </button>
+            <div className="space-y-2.5">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--evergreen)]/12 bg-[var(--evergreen)]/[0.02] px-3 py-2.5 text-[var(--evergreen)] transition-colors hover:bg-[var(--evergreen)]/[0.04]">
+                <input
+                  type="checkbox"
+                  checked={alsoSaveProject}
+                  onChange={(event) => setAlsoSaveProject(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--trail-orange)]"
+                />
+                <span>
+                  <span className="block text-xs font-semibold">{t('export.alsoSaveProject')}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-[var(--evergreen-60)]">{t('export.alsoSaveProjectHint')}</span>
+                </span>
+              </label>
+
+              <button
+                onClick={handleStartExport}
+                disabled={playback.totalDuration === 0
+                  || (videoExportSettings.includeCover && (!coverPreviewUrl || socialExport.isRendering))
+                  || (videoExportSettings.qualityMode === 'studio' && !studioEmailValid)}
+                className="w-full tr-btn tr-btn-primary flex items-center justify-center gap-2 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Film className="w-5 h-5" />
+                {t('export.generateVideo')}
+              </button>
+            </div>
           )}
 
           {!isExporting && !exportedBlob && videoExportSettings.includeCover && !coverPreviewUrl ? (
@@ -310,6 +304,30 @@ export function ExportPanel() {
                 </div>
               )}
 
+              {slowExportEta && (videoExportSettings.quality !== 'low' || videoExportSettings.fps > 24 || videoExportSettings.qualityMode === 'studio') && (
+                <div className="mb-4 space-y-2 rounded border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                    <span>{t('export.slowExportWarning', { eta: slowExportEta })}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCancelExport();
+                      setVideoExportSettings({
+                        quality: 'low',
+                        fps: 24,
+                        qualityMode: 'standard',
+                        resolution: getResolution('low', videoExportSettings.aspectRatio),
+                      });
+                    }}
+                    className="w-full rounded bg-amber-700 px-2.5 py-1.5 font-semibold text-white hover:bg-amber-800"
+                  >
+                    {t('export.switchToFastMode')}
+                  </button>
+                </div>
+              )}
+
               <button
                 onClick={handleCancelExport}
                 className="w-full tr-btn tr-btn-secondary flex items-center justify-center gap-2"
@@ -319,6 +337,8 @@ export function ExportPanel() {
               </button>
             </div>
           )}
+
+          <CloudRenderCard disabled={isExporting || playback.totalDuration === 0} t={t} />
 
           {exportedBlob && !isExporting && (
             <div className="space-y-3">
@@ -356,30 +376,6 @@ export function ExportPanel() {
               </button>
             </div>
           )}
-
-          {!isExporting && !exportedBlob && <>
-            <button type="button" onClick={() => setShowSettings(true)} className="flex min-h-10 w-full items-center gap-2 border-t border-[var(--evergreen)]/15 py-2 text-left text-xs font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]"><Settings className="h-4 w-4" aria-hidden="true" /><span className="flex-1">{t('export.openSettings')}</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></button>
-            <details className="text-xs text-[var(--evergreen-60)]"><summary className="cursor-pointer font-semibold text-[var(--evergreen)]">{t('export.howItWorksTitle')}</summary><p className="mt-2 leading-relaxed">{t('export.howItWorksBody')}</p></details>
-          </>}
-
-          <ExportSettingsModal
-            estimatedSize={estimatedSize}
-            isOpen={showSettings}
-            mp4Supported={mp4Supported}
-            studioSupported={studioSupported}
-            onClose={() => setShowSettings(false)}
-            consentDefaultsLoaded={consentDefaultsLoaded}
-            marketingConsent={marketingConsent}
-            onMarketingConsentChange={(checked) => {
-              consentTouchedRef.current = true;
-              setMarketingConsent(checked);
-            }}
-            onStudioDeliveryEmailChange={setStudioDeliveryEmail}
-            setVideoExportSettings={setVideoExportSettings}
-            studioDeliveryEmail={studioDeliveryEmail}
-            t={t}
-            videoExportSettings={effectiveQuality ? { ...videoExportSettings, quality: effectiveQuality } : videoExportSettings}
-          />
 
           {showShareModal && (
             <div
@@ -437,6 +433,45 @@ export function ExportPanel() {
           )}
         </>
       )}
+
+      <section className="rounded-xl border border-[var(--evergreen)]/12 bg-white/70 p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--evergreen)]/[0.07] text-[var(--evergreen)]">
+            <Save className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-[var(--evergreen)]">{t('export.saveProjectTitle')}</h3>
+              <span className="shrink-0 rounded-md bg-[var(--evergreen)]/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--evergreen-60)]">
+                .replay
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-[var(--evergreen)]/10 pt-2.5">
+          <input
+            id="export-project-name"
+            type="text"
+            aria-label={t('export.projectNameLabel')}
+            value={journeyName ?? ''}
+            onChange={(event) => updateJourneyName(event.target.value)}
+            disabled={!journeyName}
+            placeholder={t('export.projectNamePlaceholder')}
+            className="w-full rounded-lg border border-[var(--evergreen)]/15 bg-white px-3 py-2 text-xs text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60 focus:border-[var(--trail-orange)] focus:outline-none disabled:opacity-50"
+          />
+          <button
+            type="button"
+            onClick={() => saveProject('sidebar')}
+            disabled={isAppExporting || isSaving || tracks.length === 0}
+            className="tr-btn tr-btn-secondary flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {t('sidebar.saveProject')}
+          </button>
+        </div>
+      </section>
 
     </div>
   );

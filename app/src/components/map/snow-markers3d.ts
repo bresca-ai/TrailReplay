@@ -688,7 +688,7 @@ function makeAthlete() {
     M.orange.uniforms.col.value.set(color || ORANGE);
     const t = Math.max(0, timeMs) / 1000;
     BOIL.value = Math.floor(t * 8) % 3;
-    pose(Math.floor(t * 12) / 12);
+    pose(t);
     root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(heading);
     const bearing = THREE.MathUtils.degToRad(mapBearing);
     const inclination = THREE.MathUtils.degToRad(Math.max(1, Math.min(85, pitch)));

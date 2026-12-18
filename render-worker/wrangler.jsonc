@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "trailreplay-render-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "containers": [
+    {
+      "class_name": "RenderContainer",
+      "image": "./Dockerfile",
+      "instance_type": "standard-4",
+      "max_instances": 2
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "class_name": "RenderContainer",
+        "name": "RENDER_CONTAINER"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RenderContainer"]
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "LEADS_DB",
+      "database_name": "trailreplay-leads",
+      "database_id": "98e674c5-7281-4853-baab-04d2663003b2"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "EXPORTS_BUCKET",
+      "bucket_name": "trailreplay-exports"
+    }
+  ],
+  "vars": {
+    "API_BASE_URL": "https://trailreplay-render-worker.reserbee.workers.dev",
+    "APP_URL": "https://feat-low-resource-export.trailreplay-web.pages.dev"
+  }
+}

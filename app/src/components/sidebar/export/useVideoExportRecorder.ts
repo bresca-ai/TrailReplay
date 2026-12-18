@@ -21,10 +21,20 @@ import {
 import { getTriggeredPlaybackItems, getTriggeredPlaybackPictures } from '@/utils/playbackPictures';
 import fixWebmDuration from 'fix-webm-duration';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatExportEta } from './exportWatchdog';
 import { startExportTiming } from './exportTiming';
 import { getSupportedMimeType, getVideoBitrate } from './exportConfig';
 import { finishExportProfile, startExportProfile } from './exportProfiler';
-import { createMp4CanvasEncoder, isWebCodecsMp4Supported } from './mp4CanvasEncoder';
+import {
+  createMp4CanvasEncoder,
+  isHeadlessFrameSinkAvailable,
+  isWebCodecsMp4Supported,
+} from './mp4CanvasEncoder';
+import {
+  computeRenderChunkBounds,
+  getHeadlessRenderChunk,
+  isHeadlessRenderMode,
+} from '@/utils/headlessRenderBridge';
 import { needsPinheadIcons } from '@/components/annotations/annotationSymbol';
 import { loadPinheadIcons } from '@/components/annotations/pinheadIcons';
 import {
@@ -53,12 +63,35 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     frameRequestRef, frameCleanupRef, cachedLogoRef, studioQualityRef, studioStatsRef, wakeLockRef, hiddenSinceRef,
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
-    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, captureDeterministicPhase, capturePictureHold, captureVideoHold,
+    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
     waitForVideoPopup,
   } = useVideoExportRecorderCore(options);
 
   const exportTimingRef = useRef<ReturnType<typeof startExportTiming> | null>(null);
   useEffect(() => () => { exportTimingRef.current?.(); }, []);
+
+  const [slowExportEtaState, setSlowExportEtaState] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isExporting) return;
+    const startedAt = performance.now();
+    const timer = window.setInterval(() => {
+      const progress = useAppStore.getState().exportProgress;
+      if (progress <= 1 || progress >= 95) return;
+      const elapsedMs = performance.now() - startedAt;
+      if (elapsedMs < 10_000) return;
+      const remainingMs = elapsedMs * ((100 - progress) / progress);
+      if (remainingMs >= 10 * 60 * 1000) {
+        setSlowExportEtaState(formatExportEta(remainingMs));
+      }
+    }, 2_000);
+    return () => {
+      window.clearInterval(timer);
+      setSlowExportEtaState(null);
+    };
+  }, [isExporting]);
+
+  const slowExportEta = isExporting ? slowExportEtaState : null;
 
   const exportProfileMetadata = useCallback((encoderPath: string, blobSize = 0) => ({
     encoderPath,
@@ -92,7 +125,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
 
     try {
       const blob = await encoder.finalize();
-      if (blob.size > 0) {
+      if (encoder.diskBacked || blob.size > 0) {
         finishExportProfile('completed', exportProfileMetadata('webcodecs', blob.size));
         const studioStats = studioStatsRef.current;
         const wasStudioQuality = studioQualityRef.current;
@@ -115,7 +148,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
           export_studio_timed_out_frames: studioStats.timedOutFrames,
         });
 
-        if (!encoder.diskBacked && shouldAutoDownloadVideo(wasStudioQuality ? 'studio' : 'standard', localStudioDownload)) {
+        if (!encoder.diskBacked && (isHeadlessRenderMode() || shouldAutoDownloadVideo(wasStudioQuality ? 'studio' : 'standard', localStudioDownload))) {
           const url = URL.createObjectURL(blob);
           const anchor = document.createElement('a');
           anchor.href = url;
@@ -258,7 +291,11 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     const progressUpdateInterval = Math.max(1, Math.round(fps / 5));
 
     setIsDeterministicExport(true);
-    const coverDurationMs = videoExportSettings.includeCover ? 1000 : 0;
+    const chunk = getHeadlessRenderChunk();
+    const chunkBounds = computeRenderChunkBounds(frameCount, chunk?.index ?? 0, chunk?.total ?? 1);
+    const chunkFrameTotal = Math.max(1, chunkBounds.endFrame - chunkBounds.startFrame + 1);
+
+    const coverDurationMs = chunkBounds.includeIntro && videoExportSettings.includeCover ? 1000 : 0;
     if (coverDurationMs > 0) {
       const coverFrames = Math.ceil(coverDurationMs / frameDurationMs);
       for (let i = 0; i < coverFrames; i += 1) {
@@ -268,36 +305,81 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       }
     }
     coverFrameStartTimeRef.current = null;
-    setStudioMapTime(0);
-    store.setPlayback({ isPlaying: true, currentTime: 0, progress: 0 });
-    // Start the cinematic movement first and wait for its first rendered frame.
-    // This ensures the video begins from the actual introductory camera pose,
-    // rather than catching the map halfway through a state transition.
-    store.setCinematicPlayed(false);
-    store.setAnimationPhase('intro');
-    setExportStage(t('export.recordingIntro'));
-    await waitForMapFrame();
-    await captureDeterministicPhase(introDuration, coverDurationMs, true, true);
 
-    if (!isRecordingRef.current || recordingCancelledRef.current) return;
-
-    store.setCinematicPlayed(true);
-    store.setAnimationPhase('playing');
-    setExportStage(describeRecordingStage(0, frameCount));
-    let encodedDurationMs = coverDurationMs + introDuration;
-    // Mirrors App.tsx's live-playback picture trigger (`getTriggeredPlaybackPictures`),
-    // but drives its own hold here so the export can freeze the route
-    // position for the picture's full `displayDuration` instead of just
-    // showing the popup over an already-advancing timeline.
+    let encodedDurationMs = 0;
     const shownPictureIds = new Set<string>();
     const shownVideoIds = new Set<string>();
     let previousProgress = 0;
 
+    if (chunkBounds.includeIntro) {
+      setStudioMapTime(0);
+      store.setPlayback({ isPlaying: true, currentTime: 0, progress: 0 });
+      // Start the cinematic movement first and wait for its first rendered frame.
+      // This ensures the video begins from the actual introductory camera pose,
+      // rather than catching the map halfway through a state transition.
+      store.setCinematicPlayed(false);
+      store.setAnimationPhase('intro');
+      setExportStage(t('export.recordingIntro'));
+      await waitForMapFrame();
+      await captureDeterministicPhase(introDuration, coverDurationMs, true, true);
+
+      if (!isRecordingRef.current || recordingCancelledRef.current) return;
+      encodedDurationMs = coverDurationMs + introDuration;
+    } else {
+      // Subsequent parallel chunks skip cover/intro, pre-mark already-triggered media,
+      // and step up to 5 warm-up frames so smooth camera interpolation matches the seam.
+      const priorTime = routeTimeForPlayback(
+        Math.min(outputDurationMs, (chunkBounds.startFrame - 1) * frameDurationMs),
+        routeDurationMs,
+        annotations,
+        store.settings.annotationHoldDuration ?? 5000,
+      );
+      previousProgress = routeDurationMs > 0 ? priorTime / routeDurationMs : 0;
+      for (const pic of pictures) {
+        if (pic.progress <= previousProgress) shownPictureIds.add(pic.id);
+      }
+      for (const vid of videos) {
+        if (vid.progress <= previousProgress) shownVideoIds.add(vid.id);
+      }
+      store.setCinematicPlayed(true);
+      store.setAnimationPhase('playing');
+      // Snap camera directly to the route pose 60 frames (~2s) before the seam
+      // so exponential smoothing never starts from the overview camera.
+      const warmOriginTime = routeTimeForPlayback(
+        Math.min(outputDurationMs, chunkBounds.warmupStartFrame * frameDurationMs),
+        routeDurationMs,
+        annotations,
+        store.settings.annotationHoldDuration ?? 5000,
+      );
+      const warmOriginProgress = routeDurationMs > 0 ? warmOriginTime / routeDurationMs : 0;
+      jumpToRouteProgress(warmOriginProgress);
+      for (let warm = chunkBounds.warmupStartFrame; warm < chunkBounds.startFrame; warm += 1) {
+        if (!isRecordingRef.current || recordingCancelledRef.current) return;
+        const warmTime = routeTimeForPlayback(
+          Math.min(outputDurationMs, warm * frameDurationMs),
+          routeDurationMs,
+          annotations,
+          store.settings.annotationHoldDuration ?? 5000,
+        );
+        const warmProgress = routeDurationMs > 0 ? warmTime / routeDurationMs : 1;
+        setStudioMapTime(warm * frameDurationMs);
+        useAppStore.getState().setPlayback({ isPlaying: true, currentTime: warmTime, progress: warmProgress });
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+      // Fully settle satellite tiles, 3D terrain DEMs, and place markers before
+      // encoding the first frame of this parallel chunk.
+      await waitForExportFrame();
+    }
+
+    store.setCinematicPlayed(true);
+    store.setAnimationPhase('playing');
+    setExportStage(describeRecordingStage(0, chunkFrameTotal));
+
     // The intro already contains the progress-zero pose. Begin at the first
-    // advancing route frame so the cut into the route has no duplicate hold.
-    let frameIndex = 1;
-    let lastProgressUpdateFrame = 0;
-    while (frameIndex <= frameCount) {
+    // advancing route frame (or chunkBounds.startFrame for parallel chunks).
+    let frameIndex = chunkBounds.startFrame;
+    let lastProgressUpdateFrame = chunkBounds.startFrame - 1;
+    while (frameIndex <= chunkBounds.endFrame) {
       if (!isRecordingRef.current || recordingCancelledRef.current) break;
 
       const currentTime = routeTimeForPlayback(Math.min(outputDurationMs, frameIndex * frameDurationMs), routeDurationMs, annotations, store.settings.annotationHoldDuration ?? 5000);
@@ -320,9 +402,10 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       await encodeWebCodecsFrame(encodedTimestampMs * 1000, encodedFrameDurationMs * 1000);
       encodedDurationMs += encodedFrameDurationMs;
 
-      if (coveredThroughFrame - lastProgressUpdateFrame >= progressUpdateInterval || coveredThroughFrame === frameCount) {
-        setExportProgress((coveredThroughFrame / frameCount) * 100);
-        setExportStage(describeRecordingStage(coveredThroughFrame, frameCount));
+      if (coveredThroughFrame - lastProgressUpdateFrame >= progressUpdateInterval || coveredThroughFrame === chunkBounds.endFrame) {
+        const chunkDoneFrames = coveredThroughFrame - chunkBounds.startFrame + 1;
+        setExportProgress((chunkDoneFrames / chunkFrameTotal) * 100);
+        setExportStage(describeRecordingStage(chunkDoneFrames, chunkFrameTotal));
         lastProgressUpdateFrame = coveredThroughFrame;
       }
 
@@ -394,7 +477,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       frameIndex += frameStride;
     }
 
-    if (!recordingCancelledRef.current && isRecordingRef.current) {
+    if (chunkBounds.includeOutro && !recordingCancelledRef.current && isRecordingRef.current) {
       // Mirror the on-screen finale: a short hold at the finish, then the
       // outward camera move. Both are encoded before the file is finalized.
       store.setPlayback({ isPlaying: false, currentTime: routeDurationMs, progress: 1 });
@@ -412,7 +495,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     }
 
     if (!recordingCancelledRef.current) finishRecording();
-  }, [captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
+  }, [captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, jumpToRouteProgress, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
 
   useEffect(() => {
     if (!isRecordingRef.current) return;
@@ -568,7 +651,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
         alert(t('export.qualityModeStudioUnavailable'));
         return;
       }
-      if (!localStudioDownload && (!studioDelivery || !isValidDeliveryEmail(studioDelivery.email))) {
+      if (!localStudioDownload && !isHeadlessFrameSinkAvailable() && !isHeadlessRenderMode() && (!studioDelivery || !isValidDeliveryEmail(studioDelivery.email))) {
         alert(t('export.studioEmailRequired'));
         return;
       }
@@ -580,7 +663,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     const picker = (window as Window & { showSaveFilePicker?: (options: {
       suggestedName: string; types: Array<{ description: string; accept: Record<string, string[]> }>;
     }) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-    if (videoExportSettings.format === 'mp4' && isWebCodecsMp4Supported() && picker) {
+    if (!isHeadlessFrameSinkAvailable() && !isHeadlessRenderMode() && videoExportSettings.format === 'mp4' && isWebCodecsMp4Supported() && picker) {
       try {
         fileHandle = await picker.call(window, {
           suggestedName: `trail-replay-${Date.now()}.mp4`,
@@ -773,7 +856,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       hiddenMsRef.current = 0;
       hiddenSinceRef.current = document.hidden ? performance.now() : null;
       if (studioQualityRef.current) {
-        if (!localStudioDownload) {
+        if (!localStudioDownload && !isHeadlessFrameSinkAvailable() && !isHeadlessRenderMode()) {
           setStudioDeliveryStatus('registering');
           setExportStage(t('export.stageRegisteringDelivery'));
           try {
@@ -961,6 +1044,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     isExporting,
     mp4Supported,
     resetExportResult,
+    slowExportEta,
     studioDeliveryError,
     studioDeliveryStatus,
     studioSupported,

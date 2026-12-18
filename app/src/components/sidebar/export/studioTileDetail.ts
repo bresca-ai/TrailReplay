@@ -1,9 +1,66 @@
+import type { TileZoomConfig } from '@/types';
+
 /** MapLibre's tile zoom calculator receives projected camera distances. */
 export type TileZoomCalculator = (zoom: number, distance2d: number, distanceZ: number, centerDistance: number, fov: number) => number;
 
 /** How much basemap imagery detail a Studio export requests. */
-export type StudioTileDetail = 'standard' | 'high';
-export const STUDIO_TILE_DETAILS: readonly StudioTileDetail[] = ['standard', 'high'];
+export type StudioTileDetail = 'smooth' | 'standard' | 'high';
+export const STUDIO_TILE_DETAILS: readonly StudioTileDetail[] = ['smooth', 'standard', 'high'];
+
+export const TILE_ZOOM_MIN_BOUND = 6;
+export const TILE_ZOOM_MAX_BOUND = 19;
+export const TILE_BUDGET_MIN_BOUND = 50;
+export const TILE_BUDGET_MAX_BOUND = 2400;
+export const TILE_PER_ZOOM_MIN_BOUND = 8;
+export const TILE_PER_ZOOM_MAX_BOUND = 600;
+export const TILE_ZOOM_LEVELS_MIN_BOUND = 1;
+export const TILE_ZOOM_LEVELS_MAX_BOUND = 6;
+
+function clampInt(value: number | null | undefined, min: number, max: number): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+/** Validate and clamp a user/recipe TileZoomConfig; returns null if all fields are automatic. */
+export function normalizeTileZoomConfig(config?: TileZoomConfig | null): TileZoomConfig | null {
+  if (!config) return null;
+  let minZoom = clampInt(config.minZoom, TILE_ZOOM_MIN_BOUND, TILE_ZOOM_MAX_BOUND);
+  let maxZoom = clampInt(config.maxZoom, TILE_ZOOM_MIN_BOUND, TILE_ZOOM_MAX_BOUND);
+  if (minZoom !== null && maxZoom !== null && minZoom > maxZoom) {
+    [minZoom, maxZoom] = [maxZoom, minZoom];
+  }
+  const maxTiles = clampInt(config.maxTiles, TILE_BUDGET_MIN_BOUND, TILE_BUDGET_MAX_BOUND);
+  const maxTilesPerZoom = clampInt(config.maxTilesPerZoom, TILE_PER_ZOOM_MIN_BOUND, TILE_PER_ZOOM_MAX_BOUND);
+  const maxZoomLevels = clampInt(config.maxZoomLevels, TILE_ZOOM_LEVELS_MIN_BOUND, TILE_ZOOM_LEVELS_MAX_BOUND);
+  if (
+    minZoom === null
+    && maxZoom === null
+    && maxTiles === null
+    && maxTilesPerZoom === null
+    && maxZoomLevels === null
+  ) {
+    return null;
+  }
+  return { minZoom, maxZoom, maxTiles, maxTilesPerZoom, maxZoomLevels };
+}
+
+export function hasCustomTileZoomConfig(config?: TileZoomConfig | null): boolean {
+  return normalizeTileZoomConfig(config) !== null;
+}
+
+/** Clamp a tile zoom calculator to user-configured min/max zoom bounds. */
+export function withCustomTileZoom(base: TileZoomCalculator, config?: TileZoomConfig | null): TileZoomCalculator {
+  const normalized = normalizeTileZoomConfig(config);
+  if (!normalized || (normalized.minZoom == null && normalized.maxZoom == null)) return base;
+  const minZoom = normalized.minZoom;
+  const maxZoom = normalized.maxZoom;
+  return (zoom, distance2d, distanceZ, centerDistance, fov) => {
+    let result = base(zoom, distance2d, distanceZ, centerDistance, fov);
+    if (minZoom != null && result < minZoom) result = minZoom;
+    if (maxZoom != null && result > maxZoom) result = maxZoom;
+    return result;
+  };
+}
 
 /**
  * Tile distances are measured as a multiple of the camera-to-target distance.
@@ -52,7 +109,18 @@ function standardDetailWeight(distance2d: number, distanceZ: number, centerDista
 export function withStudioForegroundDetail(base: TileZoomCalculator, detail: StudioTileDetail = 'standard'): TileZoomCalculator {
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
-    if (detail === 'high') return budgeted + 1;
+    if (detail === 'smooth') return budgeted;
+    if (detail === 'high') {
+      // Avoid wasting tile budget on ultra-high-res tiles *behind* the marker
+      // (closer to the camera than the target), which pop in after the marker passes.
+      const distance = Math.hypot(distance2d, distanceZ);
+      const ratio = centerDistance > 0 ? distance / centerDistance : 1;
+      if (ratio < 0.8 && centerDistance > 0) {
+        const atTarget = base(zoom, centerDistance, 0, centerDistance, fov);
+        return Math.min(budgeted + 1, atTarget + 1);
+      }
+      return budgeted + 1;
+    }
     return budgeted + standardDetailWeight(distance2d, distanceZ, centerDistance);
   };
 }
@@ -84,14 +152,40 @@ export interface StudioTileZoomPlan {
  * an ordinary laptop GPU holds alongside terrain without losing the context
  * (914 tiles lost it on an M-series Mac in a 45 s 5-island export).
  */
+/**
+ * Replay ground speed (km per second of video) above which skipping the closest
+ * satellite imagery zoom level produces a much cleaner, seam-free result
+ * (e.g., >60 km in a 30 s video or >120 km in a 60 s video).
+ */
+export const FAST_REPLAY_KM_PER_SECOND = 2.0;
+
+export function isFastReplayFlyover(totalDistanceMeters: number, routeDurationMs: number): boolean {
+  if (!Number.isFinite(totalDistanceMeters) || !Number.isFinite(routeDurationMs) || routeDurationMs <= 0) {
+    return false;
+  }
+  return totalDistanceMeters / routeDurationMs >= FAST_REPLAY_KM_PER_SECOND;
+}
+
 export const STUDIO_TILE_BUDGET = 600;
+
+/**
+ * Cloud GPU renderers (e.g., 24 GB NVIDIA L4) can hold far more imagery tiles
+ * in VRAM than a laptop GPU, letting the uniform imagery zoom level extend all
+ * the way to the distant horizon so satellite zoom-level colour seams stay out
+ * of sight.
+ */
+export const CLOUD_STUDIO_TILE_BUDGET = 2400;
 
 /** How far below the planned level a tile may be raised to it. */
 const MAX_RAISED_LEVELS = 3;
+export const CLOUD_MAX_RAISED_LEVELS = 5;
 
 export function withStudioTileZoomPlan(base: TileZoomCalculator, plan: Pick<StudioTileZoomPlan, 'zoom' | 'fromZoom'>): TileZoomCalculator {
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
+    // Only lock to the uniform route zoom when the camera itself is near the
+    // route zoom, so zoomed-out intro/outro overviews never try to load route-level tiles.
+    if (zoom + 2.5 < plan.zoom) return budgeted;
     return Math.floor(budgeted) >= plan.fromZoom ? plan.zoom : budgeted;
   };
 }
@@ -111,20 +205,92 @@ export function planStudioTileZoom(options: {
   base: TileZoomCalculator;
   routeZooms: number[];
   maxTilesFor: (calculate: TileZoomCalculator) => number;
+  /** Optional check returning the highest tile count at any single zoom level across planned poses. */
+  maxTilesPerZoomFor?: (calculate: TileZoomCalculator) => number;
   detail?: StudioTileDetail;
   budget?: number;
+  maxRaisedLevels?: number;
+  /**
+   * When true, prefer stepping down one imagery zoom level (`native - 1`) so
+   * the uniform zoom band reaches the distant horizon instead of keeping
+   * `native` with a close midground colour seam.
+   */
+  preferHorizonUniformity?: boolean;
+  /** Optional shift applied to the starting zoom level (e.g. -1 to skip the closest zoom). */
+  zoomOffset?: number;
   /** Zoom offset from the map's 512 px tile size to the source's 256 px tiles. */
   tileSizeZoomOffset?: number;
+  /** Optional user/recipe custom tile zoom bounds and budgets. */
+  tileZoomConfig?: TileZoomConfig | null;
 }): StudioTileZoomPlan | null {
-  const { base, routeZooms, maxTilesFor, detail = 'standard', budget = STUDIO_TILE_BUDGET, tileSizeZoomOffset = 1 } = options;
+  const {
+    base,
+    routeZooms,
+    maxTilesFor,
+    maxTilesPerZoomFor,
+    detail = 'standard',
+    budget: defaultBudget = STUDIO_TILE_BUDGET,
+    maxRaisedLevels = MAX_RAISED_LEVELS,
+    preferHorizonUniformity = false,
+    zoomOffset = 0,
+    tileSizeZoomOffset = 1,
+    tileZoomConfig,
+  } = options;
+  const custom = normalizeTileZoomConfig(tileZoomConfig);
+  const budget = custom?.maxTiles ?? defaultBudget;
+  const perZoomCap = custom?.maxTilesPerZoom ?? null;
+  const clampedBase = custom ? withCustomTileZoom(base, custom) : base;
+
+  const fits = (calculate: TileZoomCalculator): { ok: boolean; maxTiles: number } => {
+    const maxTiles = maxTilesFor(calculate);
+    if (maxTiles > budget) return { ok: false, maxTiles };
+    if (perZoomCap !== null && maxTilesPerZoomFor && maxTilesPerZoomFor(calculate) > perZoomCap) {
+      return { ok: false, maxTiles };
+    }
+    return { ok: true, maxTiles };
+  };
+
+  // If the user explicitly locked minZoom === maxZoom, honor that single level directly.
+  if (custom?.minZoom != null && custom?.maxZoom != null && custom.minZoom === custom.maxZoom) {
+    const lockedZoom = custom.minZoom;
+    const calc = withCustomTileZoom(withStudioTileZoomPlan(clampedBase, { zoom: lockedZoom, fromZoom: 0 }), custom);
+    return { zoom: lockedZoom, fromZoom: 0, maxTiles: maxTilesFor(calc) };
+  }
+
   const zooms = routeZooms.filter(Number.isFinite).sort((a, b) => a - b);
   if (zooms.length === 0) return null;
   const median = zooms[Math.floor(zooms.length / 2)];
-  const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0);
-  for (let zoom = native; zoom >= native - 2; zoom -= 1) {
-    for (let fromZoom = zoom - MAX_RAISED_LEVELS; fromZoom <= zoom; fromZoom += 1) {
-      const maxTiles = maxTilesFor(withStudioTileZoomPlan(base, { zoom, fromZoom }));
-      if (maxTiles <= budget) return { zoom, fromZoom, maxTiles };
+  const markerNative = Math.floor(median + tileSizeZoomOffset);
+  let native = markerNative + (detail === 'high' ? 1 : 0) + zoomOffset;
+  if (custom?.maxZoom != null) native = Math.min(native, custom.maxZoom);
+  if (custom?.minZoom != null) native = Math.max(native, custom.minZoom);
+  const minCandidateZoom = custom?.minZoom != null ? Math.max(custom.minZoom, native - 2) : native - 2;
+
+  const buildCandidate = (zoom: number, fromZoom: number) =>
+    custom ? withCustomTileZoom(withStudioTileZoomPlan(clampedBase, { zoom, fromZoom }), custom) : withStudioTileZoomPlan(clampedBase, { zoom, fromZoom });
+
+  if (preferHorizonUniformity) {
+    // Pass 1: prioritise pushing the colour seam all the way to the horizon
+    // (covering 5, then 4, then 3 zoom levels below `zoom`), stepping down
+    // from `native` to `native - 1` / `native - 2` before shrinking the horizon.
+    const minHorizonSpan = Math.min(maxRaisedLevels, 3);
+    for (let span = maxRaisedLevels; span >= minHorizonSpan; span -= 1) {
+      for (let zoom = native; zoom >= minCandidateZoom; zoom -= 1) {
+        const fromZoom = zoom - span;
+        const result = fits(buildCandidate(zoom, fromZoom));
+        if (result.ok) return { zoom, fromZoom, maxTiles: result.maxTiles };
+      }
+    }
+  }
+
+  // For High detail, require the uniform high-res band to cover at least the
+  // marker's own zoom and one level ahead (`fromZoom <= markerNative`), so
+  // high-res tiles never appear exclusively *behind* the marker after it passes.
+  for (let zoom = native; zoom >= minCandidateZoom; zoom -= 1) {
+    const maxFromZoom = detail === 'high' && zoom > markerNative ? Math.min(zoom - 1, markerNative) : zoom;
+    for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= maxFromZoom; fromZoom += 1) {
+      const result = fits(buildCandidate(zoom, fromZoom));
+      if (result.ok) return { zoom, fromZoom, maxTiles: result.maxTiles };
     }
   }
   return null;

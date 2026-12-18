@@ -35,13 +35,13 @@ describe('terrain presentation', () => {
     expect(visibility).toHaveBeenLastCalledWith('terrain-relief', 'visibility', 'none');
   });
 
-  it('uses the same clear sky without terrain fog for enhanced relief', () => {
+  it('uses the shared sky with subtle far-horizon haze for enhanced relief', () => {
     const setSky = vi.fn();
     const map = { getLayer: () => null, getSource: () => null, setTerrain: vi.fn(), setSky } as unknown as Map;
     const settings = { ...createDefaultSettings(), show3DTerrain: true, enhancedTerrain: true };
     renderHook(() => useBaseMapPresentation({ currentTrackColor: null, isMapLoaded: true, mapRef: { current: map }, settings, trailStyle: settings.trailStyle }));
     expect(setSky).toHaveBeenLastCalledWith(DEFAULT_MAP_SKY);
-    expect(DEFAULT_MAP_SKY['fog-ground-blend']).toBe(1);
+    expect(DEFAULT_MAP_SKY['fog-ground-blend']).toBe(0.72);
   });
 
   it('uses free NASA GIBS low-res winter tiles at distant zooms and fades in high-res Sentinel at close range', () => {

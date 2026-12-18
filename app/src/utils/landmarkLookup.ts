@@ -1,8 +1,30 @@
 const MAX_BATCH_POINTS = 160;
-const MAX_BATCH_SPAN_DEGREES = 1.1;
+// Keep each /api/landmarks corridor compact (~50 km) so Overpass & D1 queries
+// stay fast, hit the 0.25° tile cache, and fill long multi-day routes evenly.
+export const MAX_BATCH_SPAN_DEGREES = 0.45;
 export const MAX_NEARBY_PLACES_PER_ROUTE = 32;
 export const MAX_NEARBY_PLACES_TOTAL = 120;
 const DEFAULT_ROUTE_PLACE_BUCKETS = 16;
+
+/**
+ * Scales the per-track place cap with route distance so long multi-day routes
+ * (e.g. 300–600 km) can fill the entire corridor up to MAX_NEARBY_PLACES_TOTAL
+ * instead of being capped at 32 places.
+ */
+export function placeLimitForRouteDistance(
+  distanceMeters: number,
+  trackCount: number,
+): number {
+  const safeTracks = Math.max(1, Math.floor(trackCount));
+  const fairShare = Math.max(1, Math.floor(MAX_NEARBY_PLACES_TOTAL / safeTracks));
+  const km = Number.isFinite(distanceMeters) && distanceMeters > 0 ? distanceMeters / 1000 : 0;
+  const scaled = Math.max(MAX_NEARBY_PLACES_PER_ROUTE, Math.round(km * 0.25));
+  return Math.min(fairShare, scaled);
+}
+
+export function bucketCountForRouteLimit(limit: number): number {
+  return Math.max(1, Math.min(limit, Math.max(DEFAULT_ROUTE_PLACE_BUCKETS, Math.round(limit / 2))));
+}
 
 export interface LandmarkLookupPoint {
   lat: number;

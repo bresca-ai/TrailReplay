@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { STUDIO_TILE_DETAILS } from '@/components/sidebar/export/studioTileDetail';
 import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
+import { TileZoomAdvancedControls } from '@/components/sidebar/TileZoomAdvancedControls';
 import { WINTER_BASEMAP_ENABLED } from '@/components/map/mapStyle';
 import type { MapStyle, MapFilter, CameraMode, MapOverlays, CameraSettings } from '@/types';
 import { useI18n } from '@/i18n/useI18n';
@@ -117,6 +118,9 @@ const getWaybackItems = async (): Promise<WaybackItem[]> => {
 export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | 'camera' }) {
   const { t } = useI18n();
   const [studioTileDetail, setStudioTileDetail] = useStudioTileDetail();
+  const videoExportTileDetail = useAppStore((state) => state.videoExportSettings.studioTileDetail);
+  const setVideoExportSettings = useAppStore((state) => state.setVideoExportSettings);
+  const activeStudioTileDetail = videoExportTileDetail ?? studioTileDetail;
   const landmarkEditorRequested = useAppStore((state) => state.landmarkEditorRequested);
   const clearLandmarkEditorRequest = useAppStore((state) => state.clearLandmarkEditorRequest);
   const landmarkSectionRef = useRef<HTMLDetailsElement>(null);
@@ -611,7 +615,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
       <details className="rounded-lg border border-[var(--evergreen)]/20">
         <summary className="cursor-pointer px-3 py-3 text-sm font-bold text-[var(--evergreen)]">
           {t('settings.studioDetailTitle')}
-          <span className="font-normal text-[var(--evergreen-60)]"> · {t(`settings.studioDetailLevels.${studioTileDetail}`)}</span>
+          <span className="font-normal text-[var(--evergreen-60)]"> · {t(`settings.studioDetailLevels.${activeStudioTileDetail}`)}</span>
         </summary>
         <div className="px-3 pb-3">
           <p className="text-xs text-[var(--evergreen-60)] mb-2">{t('settings.studioDetailHint')}</p>
@@ -621,9 +625,12 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
                 key={detail}
                 type="button"
                 role="radio"
-                aria-checked={studioTileDetail === detail}
-                onClick={() => setStudioTileDetail(detail)}
-                className={`w-full rounded-lg border-2 p-2 text-left transition-colors ${studioTileDetail === detail
+                aria-checked={activeStudioTileDetail === detail}
+                onClick={() => {
+                  setStudioTileDetail(detail);
+                  setVideoExportSettings({ studioTileDetail: detail });
+                }}
+                className={`w-full rounded-lg border-2 p-2 text-left transition-colors ${activeStudioTileDetail === detail
                   ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]'
                   : 'border-[var(--evergreen)]/20 hover:border-[var(--trail-orange)]/50'}`}
               >
@@ -632,6 +639,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
               </button>
             ))}
           </div>
+          <TileZoomAdvancedControls />
         </div>
       </details>
       </>}

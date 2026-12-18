@@ -19,7 +19,7 @@ export const SUPPORTED_FORMAT_VERSIONS = [1];
 
 // This must match the root and app package versions. It is diagnostic metadata
 // in saved archives rather than a project-format compatibility switch.
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 export const MAX_ARCHIVE_SIZE_BYTES = 200 * 1024 * 1024; // 200 MB
 
@@ -81,6 +81,8 @@ export interface SerializedPicture {
   title?: string;
   description?: string;
   displayDuration: number;
+  /** Optional relative path inside the .replay zip when photo bytes are bundled (cloud render / autosave). */
+  mediaFile?: string;
 }
 
 export interface SerializedVideo {
@@ -140,6 +142,7 @@ export interface ReplayProjectFile {
   nearbyPlaceTypes?: LandmarkType[] | null;
   showAutomaticLandmarks?: boolean;
   routeTimingMode?: RouteTimingMode;
+  totalDuration?: number;
   /** Last live map camera, including a manually selected zoom level. */
   cameraPosition?: {
     lat: number;
@@ -175,6 +178,8 @@ export interface ParsedProject {
   routes: Array<{ fileName: string; gpxText: string }>;
   /** Images included beside routes for a recipe-authored cover. */
   coverPhotos?: Array<{ fileName: string; bytes: Uint8Array }>;
+  /** Bundled photo/video media files keyed by archive path (e.g. media/pictures/...). */
+  mediaBlobs?: Record<string, Uint8Array>;
   tracks: Array<{ meta: ReplayTrackMeta; gpxText: string }>;
   comparisonTracks: Array<{ meta: ReplayComparisonTrackMeta; gpxText: string }>;
 }

@@ -334,7 +334,15 @@ describe('hydrateProject', () => {
   it('persists stats presentation and defaults legacy projects to the automatic 1x layout', async () => {
     const sourceStore = createAppStore();
     sourceStore.getState().addTrack(parseGPX(sampleGpx, 'ridge-loop.gpx'));
-    sourceStore.getState().setSettings({ statsScale: 1.6, statsLayout: 'vertical', statsColumns: 2 });
+    sourceStore.getState().setSettings({
+      statsScale: 1.6,
+      statsLayout: 'vertical',
+      statsColumns: 2,
+      statsBackground: 'transparent',
+      statsPanelColor: '#123456',
+      statsIconColor: '#abcdef',
+      statsTextColor: '#fefefe',
+    });
 
     const blob = await buildReplayArchive(sourceStore.getState());
     const parsed = await parseReplayArchive(new File([blob], 'project.replay'));
@@ -344,6 +352,10 @@ describe('hydrateProject', () => {
     expect(scaledStore.getState().settings.statsScale).toBe(1.6);
     expect(scaledStore.getState().settings.statsLayout).toBe('vertical');
     expect(scaledStore.getState().settings.statsColumns).toBe(2);
+    expect(scaledStore.getState().settings.statsBackground).toBe('transparent');
+    expect(scaledStore.getState().settings.statsPanelColor).toBe('#123456');
+    expect(scaledStore.getState().settings.statsIconColor).toBe('#abcdef');
+    expect(scaledStore.getState().settings.statsTextColor).toBe('#fefefe');
 
     delete (parsed.project!.settings as Record<string, unknown>).statsScale;
     delete (parsed.project!.settings as Record<string, unknown>).statsLayout;

@@ -7,11 +7,21 @@
 const BRAND = '#1d3b32';
 const ACCENT = '#e2703a';
 const LOGO_URL = 'https://trailreplay.com/media/images/simplelogo.png';
+const INSTAGRAM_URL = 'https://www.instagram.com/trailreplay/';
+const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61597373769447';
 
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function socialFooterHtml() {
+  return `<div style="margin:0 0 12px;text-align:center">
+<div style="margin:0 0 8px;font-size:12px;font-weight:600;color:${BRAND}">Follow TrailReplay for routes, tips and featured videos</div>
+<a href="${INSTAGRAM_URL}" style="display:inline-block;margin:0 4px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #d9d6cc;color:${BRAND};text-decoration:none;font-size:12px;font-weight:600">Instagram</a>
+<a href="${FACEBOOK_URL}" style="display:inline-block;margin:0 4px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #d9d6cc;color:${BRAND};text-decoration:none;font-size:12px;font-weight:600">Facebook</a>
+</div>`;
 }
 
 function layout(bodyHtml, footerHtml) {
@@ -30,7 +40,7 @@ function layout(bodyHtml, footerHtml) {
 ${bodyHtml}
 </div>
 </td></tr></table>
-<div style="max-width:520px;margin-top:16px;font-size:12px;line-height:1.6;color:#6b7a75">${footerHtml}</div>
+<div style="max-width:520px;margin-top:18px;font-size:12px;line-height:1.6;color:#6b7a75;text-align:center">${socialFooterHtml()}${footerHtml}</div>
 </td></tr></table>
 </body></html>`;
 }
@@ -50,7 +60,7 @@ export function renderExportReadyEmail({ downloadUrl, expiryDays, confirmUrl, un
     ? `<hr style="border:none;border-top:1px solid #e6e4dd;margin:28px 0">
 <p style="margin:0 0 12px;font-size:15px;line-height:1.6"><strong>One more thing.</strong> You asked to hear about the TrailReplay phone app. Confirm your email and we will let you know the moment it is ready.</p>
 <p style="margin:0 0 8px">${button(confirmUrl, 'Confirm subscription')}</p>
-<p style="margin:0;font-size:13px;color:#6b7a75">If you skip this, you will not hear from us again — your video link above works either way.</p>`
+<p style="margin:0;font-size:13px;color:#6b7a75">If you skip this, you will not hear from us again. Your video link above works either way.</p>`
     : '';
 
   const footerHtml = unsubscribeUrl
@@ -81,6 +91,9 @@ ${confirmBlockHtml}`, footerHtml);
       'If you skip this, you will not hear from us again. Your video link works either way.',
     ] : []),
     ...(unsubscribeUrl ? ['', `Unsubscribe: ${unsubscribeUrl}`] : []),
+    '',
+    `Follow TrailReplay on Instagram: ${INSTAGRAM_URL}`,
+    `Follow TrailReplay on Facebook: ${FACEBOOK_URL}`,
   ].join('\n');
 
   return { subject: 'Your TrailReplay video is ready', html, text };

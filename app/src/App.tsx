@@ -3,6 +3,7 @@ import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
 import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
+import { CloudRenderStatusBanner } from '@/components/app/CloudRenderStatusBanner';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
 import { lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from 'react';
@@ -11,6 +12,7 @@ import { useGPX } from '@/hooks/useGPX';
 import { useEditHistory } from '@/hooks/useEditHistory';
 import { useUnsavedWorkGuard } from '@/hooks/useUnsavedWorkGuard';
 import { usePictureRouteSync } from '@/hooks/usePictureRouteSync';
+import { useProjectAutoSave } from '@/hooks/useProjectAutoSave';
 import { usePlaybackMediaPopups } from '@/hooks/usePlaybackMediaPopups';
 import { useAvailableStats } from '@/hooks/useAvailableStats';
 import { installFocusModalityTracking } from '@/utils/focusModality';
@@ -35,6 +37,8 @@ import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { getCropPreviewMetrics, getVideoCropPreviewMetrics, type CropPreviewMetrics } from '@/utils/crop';
 import { getActivePlaybackAnnotationId } from '@/utils/playbackAnnotations';
+import { installHeadlessRenderBridge, isHeadlessRenderMode } from '@/utils/headlessRenderBridge';
+import { isMovingNote } from '@/utils/annotationTiming';
 import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
@@ -131,6 +135,7 @@ function App() {
   // Keeps photo placement on the route current when the timing mode is
   // switched after import, or when a saved project brings an older value.
   usePictureRouteSync();
+  useProjectAutoSave();
   const tracks = useAppStore((state) => state.tracks);
   const showSidebar = useAppStore((state) => state.isSidebarOpen);
   const setShowSidebar = useAppStore((state) => state.setSidebarOpen);
@@ -168,6 +173,12 @@ function App() {
   useEffect(() => {
     if (!isProbeEnabled()) return;
     return installProbeBridge();
+  }, []);
+
+  // Opt-in bridge for server-side headless rendering (?headlessRender=1).
+  useEffect(() => {
+    if (!isHeadlessRenderMode()) return;
+    installHeadlessRenderBridge();
   }, []);
 
   // Show error toast
@@ -576,7 +587,7 @@ function App() {
     totalDuration: playback.totalDuration,
     phase: animationPhase,
   }), [animationPhase, playback.currentTime, playback.totalDuration, playback.routeTimingMode, textAnnotations, journeySegments, tracks]);
-  const screenAnnotation = textAnnotations.find(annotation => annotation.id === activeTextAnnotationId && annotation.presentation !== 'side-panel');
+  const screenAnnotation = textAnnotations.find(annotation => annotation.id === activeTextAnnotationId && (annotation.presentation !== 'side-panel' || isMovingNote(annotation)));
   const localizedScreenAnnotation = useMemo(() => screenAnnotation ? localizedAnnotation(screenAnnotation, settings.language) : null, [screenAnnotation, settings.language]);
   const annotationFrame = (activePanel === 'export' || isExporting) ? annotationCropMetrics : null;
   const annotationNarrow = annotationFrame ? isNarrowFrame(annotationFrame.frameWidth, annotationFrame.frameHeight) : isNarrowScreen;
@@ -853,6 +864,7 @@ function App() {
         </main>
         
         <WaypointImportDialog />
+        <CloudRenderStatusBanner />
         <Toaster 
           position="bottom-right"
           toastOptions={{
