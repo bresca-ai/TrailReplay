@@ -948,7 +948,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     stageComplete: 'Completat!',
     slowExportWarning: 'Aquesta exportació va lenta (~{eta} restants). Canviar a 720p a 24 fps acabarà molt més ràpid.',
     switchToFastMode: 'Canviar a 720p (Ràpid)',
-    cloudRenderTitle: 'Renderitzat al núvol (Beta privada)',
+    cloudRenderTitle: 'Renderitzat al núvol (GPU)',
     cloudRenderHint: 'Renderitzat al nostre servidor al núvol amb GPU NVIDIA L4 (fins a qualitat 2K Studio) — sense alentiments, funciona a qualsevol ordinador o mòbil i t’ho enviem per correu.',
     cloudRenderKofiLink: 'Aconsegueix un codi d’accés a Ko-fi →',
     cloudRenderEmailNotice: 'Pots tancar aquesta pestanya tranquil·lament — t’enviarem l’enllaç de descàrrega a {email} quan el vídeo estigui llest.',

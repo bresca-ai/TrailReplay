@@ -959,7 +959,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     stageComplete: 'Complete!',
     slowExportWarning: 'This export is running slowly (~{eta} left). Switching to 720p at 24 fps will finish much faster.',
     switchToFastMode: 'Switch to 720p (Fast)',
-    cloudRenderTitle: 'Cloud Render (Private Beta)',
+    cloudRenderTitle: 'Cloud GPU Render',
     cloudRenderHint: 'Rendered on our NVIDIA L4 GPU cloud server (up to 2K Studio quality) — no lag, works on any computer or phone, emailed directly to you.',
     cloudRenderKofiLink: 'Get an access code on Ko-fi →',
     cloudRenderEmailNotice: 'You can safely close this tab — we will email the download link to {email} when your video is ready.',

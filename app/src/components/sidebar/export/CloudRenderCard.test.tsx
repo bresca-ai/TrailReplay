@@ -18,7 +18,6 @@ vi.mock('@/utils/projectFile/buildReplayArchive', () => ({
 const t = (key: string) => key;
 
 function expandAndFill(email = 'runner@example.com', password = 'secret') {
-  fireEvent.click(screen.getByRole('button', { name: 'export.cloudRenderTitle' }));
   fireEvent.change(screen.getByLabelText('export.cloudRenderEmail'), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('export.cloudRenderPassword'), { target: { value: password } });
 }
@@ -36,20 +35,20 @@ afterEach(() => {
 });
 
 describe('CloudRenderCard', () => {
-  it('renders collapsed by default and expands on click', () => {
+  it('renders expanded by default and collapses on click', () => {
     render(<CloudRenderCard disabled={false} t={t} />);
 
-    const toggle = screen.getByRole('button', { name: 'export.cloudRenderTitle' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByLabelText('export.cloudRenderEmail')).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
-
+    const toggle = screen.getByRole('button', { name: /export\.cloudRenderTitle/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('export.cloudRenderHint')).toBeInTheDocument();
     expect(screen.getByLabelText('export.cloudRenderEmail')).toBeInTheDocument();
     expect(screen.getByLabelText('export.cloudRenderPassword')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'export.cloudRenderStart' })).toBeDisabled();
+
+    fireEvent.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('export.cloudRenderEmail')).not.toBeInTheDocument();
   });
 
   it('disables submit when disabled prop is true even if fields are filled', () => {

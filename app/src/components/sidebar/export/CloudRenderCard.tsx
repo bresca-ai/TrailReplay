@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronDown, Download, Loader2, Lock } from 'lucide-react';
+import { ChevronDown, Cloud, Download, ExternalLink, Loader2 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { buildReplayArchive } from '@/utils/projectFile/buildReplayArchive';
 import { formatExportEta } from './exportWatchdog';
@@ -44,7 +44,7 @@ async function readErrorMessage(response: Response): Promise<string> {
 }
 
 export function CloudRenderCard({ disabled, t }: Props) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -179,17 +179,22 @@ export function CloudRenderCard({ disabled, t }: Props) {
   return (
     <section
       aria-label={t('export.cloudRenderTitle')}
-      className="rounded-lg border border-[var(--evergreen)]/15 bg-[var(--canvas)]"
+      className="rounded-xl border border-[var(--trail-orange)]/25 bg-[var(--trail-orange)]/[0.03]"
     >
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-xs font-semibold text-[var(--evergreen)] transition-colors hover:bg-[var(--evergreen)]/5"
+        className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left text-xs font-semibold text-[var(--evergreen)] transition-colors hover:bg-[var(--trail-orange)]/[0.04]"
       >
         <span className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-[var(--evergreen-60)]" aria-hidden="true" />
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--trail-orange)]/15 text-[var(--trail-orange)]">
+            <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
           <span>{t('export.cloudRenderTitle')}</span>
+          <span className="rounded-full bg-[var(--evergreen)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--evergreen)]">
+            GPU
+          </span>
         </span>
         <ChevronDown
           className={`h-4 w-4 text-[var(--evergreen-60)] transition-transform ${expanded ? 'rotate-180' : ''}`}
@@ -198,18 +203,19 @@ export function CloudRenderCard({ disabled, t }: Props) {
       </button>
 
       {expanded && (
-        <div className="space-y-3 border-t border-[var(--evergreen)]/10 px-3 py-3">
+        <div className="space-y-3 border-t border-[var(--trail-orange)]/15 px-3.5 py-3">
           <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
-            {t('export.cloudRenderHint')}{' '}
-            <a
-              href="https://ko-fi.com/s/2792c46f28"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-[var(--trail-orange)] underline underline-offset-2 hover:opacity-80"
-            >
-              {t('export.cloudRenderKofiLink')}
-            </a>
+            {t('export.cloudRenderHint')}
           </p>
+          <a
+            href="https://ko-fi.com/s/2792c46f28"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--trail-orange)]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[var(--trail-orange)] transition-colors hover:bg-[var(--trail-orange)]/5"
+          >
+            <span>{t('export.cloudRenderKofiLink')}</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
 
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-2.5">
             <div className="space-y-1">
