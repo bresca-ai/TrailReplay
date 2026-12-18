@@ -66,7 +66,12 @@ export interface HeadlessRenderBridge {
   loadReplayBase64: (
     base64: string,
     fileName?: string,
-  ) => Promise<{ trackCount: number; pictureCount: number; totalDurationMs: number }>;
+  ) => Promise<{
+    trackCount: number;
+    pictureCount: number;
+    totalDurationMs: number;
+    aspectRatio: string;
+  }>;
   getStatus: () => HeadlessRenderStatus;
   setExportSettings: (partial: Partial<VideoExportSettings>) => void;
   clampMaxQuality: (maxQuality: VideoQuality) => void;
@@ -118,6 +123,7 @@ export function installHeadlessRenderBridge(): void {
         trackCount: state.tracks.length,
         pictureCount: state.pictures.length,
         totalDurationMs: state.playback?.totalDuration ?? 0,
+        aspectRatio: state.videoExportSettings?.aspectRatio ?? '16:9',
       };
     },
 

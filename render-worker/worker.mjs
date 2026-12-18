@@ -369,6 +369,20 @@ async function renderChunkOnPage({
   }
 }
 
+function viewportForAspectRatio(aspectRatio, gpuEnabled) {
+  switch (aspectRatio) {
+    case '9:16':
+      return gpuEnabled ? { width: 1080, height: 1920 } : { width: 720, height: 1280 };
+    case '4:5':
+      return gpuEnabled ? { width: 1080, height: 1350 } : { width: 720, height: 900 };
+    case '1:1':
+      return gpuEnabled ? { width: 1080, height: 1080 } : { width: 720, height: 720 };
+    case '16:9':
+    default:
+      return gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
+  }
+}
+
 async function concatMp4Chunks(chunkPaths, outputPath, workDir) {
   const listPath = path.join(workDir, 'chunks.txt');
   const content = chunkPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n');
@@ -515,6 +529,13 @@ async function renderReplay({
       { base64: replayBase64 },
     );
 
+    // Match the Chromium viewport to the project's aspect ratio (e.g. 9:16
+    // portrait for phone/Reels, 4:5, 1:1, or 16:9) so MapLibre renders native
+    // framing without wasting VRAM/tiles on cropped landscape wings.
+    const targetViewport = viewportForAspectRatio(loaded?.aspectRatio || '16:9', gpuEnabled);
+    await page0.setViewportSize(targetViewport);
+    await sleep(350);
+
     // Default to 3 parallel chunks on NVIDIA L4 GPU (each chunk snaps & runs
     // 60-frame camera convergence + full tile/terrain settle for seamless joins).
     const requestedChunks = gpuEnabled
@@ -527,7 +548,7 @@ async function renderReplay({
         : 1;
 
     console.log(
-      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${effectiveDurationMs}ms, encoder=${encoderLabel})`,
+      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${effectiveDurationMs}ms, aspect=${loaded?.aspectRatio || '16:9'}, viewport=${targetViewport.width}x${targetViewport.height}, encoder=${encoderLabel})`,
     );
     await onProgress(24, `Rendering ${chunkCount > 1 ? `${chunkCount} parallel chunks` : 'video'} on NVIDIA L4`);
 
@@ -571,7 +592,7 @@ async function renderReplay({
     for (let i = 1; i < chunkCount; i += 1) {
       const ctx = await browser.newContext({
         acceptDownloads: true,
-        viewport: gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 },
+        viewport: targetViewport,
         deviceScaleFactor: 1,
       });
       contexts.push(ctx);

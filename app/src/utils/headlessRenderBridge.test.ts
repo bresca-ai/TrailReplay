@@ -123,7 +123,7 @@ describe('headlessRenderBridge', () => {
       );
       expect(setActivePanelMock).toHaveBeenCalledWith('export');
       expect(mockState.activePanel).toBe('export');
-      expect(result).toEqual({ trackCount: 2, pictureCount: 1, totalDurationMs: 0 });
+      expect(result).toEqual({ trackCount: 2, pictureCount: 1, totalDurationMs: 0, aspectRatio: '16:9' });
     });
 
     it('partitions deterministic frame ranges across parallel chunks cleanly', () => {
