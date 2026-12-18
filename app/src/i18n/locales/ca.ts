@@ -176,10 +176,12 @@ export const ca = {
     studioDetailTitle: "Detall d'exportació Studio",
     studioDetailHint: "Només afecta els vídeos exportats amb qualitat Studio. Més detall descarrega més imatges del mapa perquè el terreny llunyà es vegi nítid, cosa que alenteix l'exportació i requereix més memòria gràfica. Es desa només en aquest dispositiu.",
     studioDetailLevels: {
+      smooth: "Horitzó suau",
       standard: "Estàndard",
       high: "Alt",
     },
     studioDetailLevelHints: {
+      smooth: "Evita el nivell de zoom més proper perquè els colors del satèl·lit es mantinguin uniformes en rutes llargues o costaneres, i exporta més ràpid.",
       standard: "Recomanat. Un sol nivell d'imatge a tot l'enquadrament durant tot el vídeo, perquè el mapa no mostri mai quadres de nivells de zoom diferents.",
       high: "El mateix nivell únic, un pas més nítid. Algunes imatges (sobretot el mar obert) canvien de font en aquest pas i descarrega unes 4 vegades més, així que revisa el resultat.",
     },

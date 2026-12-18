@@ -334,6 +334,8 @@ export interface VideoExportSettings {
   aspectRatio: AspectRatio;
   includeAudio: boolean;
   includeCover: boolean;
+  /** Optional Studio map tile zoom detail override (saved in .replay). */
+  studioTileDetail?: 'smooth' | 'standard' | 'high';
 }
 
 export type SocialShareTemplate = 'map-first' | 'photo-first' | 'split';

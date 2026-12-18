@@ -176,10 +176,12 @@ export const es = {
     studioDetailTitle: "Detalle de exportación Studio",
     studioDetailHint: "Solo afecta a los vídeos exportados con calidad Studio. Más detalle descarga más imágenes del mapa para que el terreno lejano se vea nítido, lo que hace la exportación más lenta y requiere más memoria gráfica. Se guarda solo en este dispositivo.",
     studioDetailLevels: {
+      smooth: "Horizonte suave",
       standard: "Estándar",
       high: "Alto",
     },
     studioDetailLevelHints: {
+      smooth: "Evita el nivel de zoom más cercano para que los colores del satélite se mantengan uniformes en rutas largas o costeras, y exporta más rápido.",
       standard: "Recomendado. Un solo nivel de imagen en todo el encuadre durante todo el vídeo, para que el mapa nunca muestre cuadros de distintos niveles de zoom.",
       high: "El mismo nivel único, un paso más nítido. Algunas imágenes (sobre todo el mar abierto) cambian de fuente en ese paso y descarga unas 4 veces más, así que revisa el resultado.",
     },

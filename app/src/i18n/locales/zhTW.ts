@@ -87,10 +87,12 @@ export const zhTW = {
     studioDetailTitle: "Studio 匯出細節",
     studioDetailHint: "僅影響以 Studio 品質匯出的影片。細節越高，會下載越多地圖影像，讓遠方地形保持清晰，但匯出會變慢並需要更多顯示記憶體。僅儲存在此裝置。",
     studioDetailLevels: {
+      smooth: "柔和地平線",
       standard: "標準",
       high: "高",
     },
     studioDetailLevelHints: {
+      smooth: "略過最近一級縮放，讓長距離或海岸路線的衛星色調更均勻，匯出速度也更快。",
       standard: "建議使用。整部影片的整個畫面都使用同一個影像層級，地圖不會出現不同縮放層級拼接的方塊。",
       high: "同樣只用單一層級，但再清晰一級。部分影像（尤其是外海）在這一級會換成不同來源，下載量約為 4 倍，請確認成品效果。",
     },

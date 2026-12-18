@@ -38,8 +38,16 @@ describe('annotation pacing', () => {
     const checkpoint = note('cp', 0.19726, { holdDuration: 4000 });
     const legCard = note('leg', 0.19923, { presentation: 'map-card', holdDuration: 4000 });
     const shown = onScreenMs([checkpoint, legCard]);
-    expect(shown.cp).toBeGreaterThan(3000);
-    expect(shown.leg).toBeGreaterThan(3000);
+    expect(shown.cp).toBeGreaterThan(2200);
+    expect(shown.leg).toBeGreaterThan(shown.cp);
+  });
+
+  it('two stops at the exact same point give the second stop a longer readable window', () => {
+    const first = note('end-leg-1', 0.2, { holdDuration: 4000 });
+    const second = note('start-leg-2', 0.2, { presentation: 'map-card', holdDuration: 4000 });
+    const shown = onScreenMs([first, second]);
+    expect(shown['end-leg-1']).toBeGreaterThan(2000);
+    expect(shown['start-leg-2']).toBeGreaterThan(shown['end-leg-1']);
   });
 
   it('a stop takes the screen from a moving note, which comes back afterwards', () => {

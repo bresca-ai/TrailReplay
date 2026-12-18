@@ -2,8 +2,8 @@
 export type TileZoomCalculator = (zoom: number, distance2d: number, distanceZ: number, centerDistance: number, fov: number) => number;
 
 /** How much basemap imagery detail a Studio export requests. */
-export type StudioTileDetail = 'standard' | 'high';
-export const STUDIO_TILE_DETAILS: readonly StudioTileDetail[] = ['standard', 'high'];
+export type StudioTileDetail = 'smooth' | 'standard' | 'high';
+export const STUDIO_TILE_DETAILS: readonly StudioTileDetail[] = ['smooth', 'standard', 'high'];
 
 /**
  * Tile distances are measured as a multiple of the camera-to-target distance.
@@ -52,6 +52,7 @@ function standardDetailWeight(distance2d: number, distanceZ: number, centerDista
 export function withStudioForegroundDetail(base: TileZoomCalculator, detail: StudioTileDetail = 'standard'): TileZoomCalculator {
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
+    if (detail === 'smooth') return budgeted;
     if (detail === 'high') return budgeted + 1;
     return budgeted + standardDetailWeight(distance2d, distanceZ, centerDistance);
   };

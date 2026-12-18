@@ -176,10 +176,12 @@ export const de = {
     studioDetailTitle: "Studio-Exportdetail",
     studioDetailHint: "Betrifft nur Videos, die in Studio-Qualität exportiert werden. Mehr Detail lädt mehr Kartenbilder, damit entferntes Gelände scharf bleibt – der Export dauert dann länger und braucht mehr Grafikspeicher. Wird nur auf diesem Gerät gespeichert.",
     studioDetailLevels: {
+      smooth: "Weicher Horizont",
       standard: "Standard",
       high: "Hoch",
     },
     studioDetailLevelHints: {
+      smooth: "Überspringt die nächste Zoomstufe, damit Satellitenfarben auf langen oder küstennahen Routen gleichmäßig bleiben, und exportiert schneller.",
       standard: "Empfohlen. Eine einzige Bildstufe im ganzen Bild für das ganze Video, damit die Karte nie Quadrate aus verschiedenen Zoomstufen zeigt.",
       high: "Dieselbe einzelne Stufe, eine Stufe schärfer. Manche Bilder (vor allem offenes Meer) wechseln dort die Quelle, und es lädt etwa viermal so viel – prüfe das Ergebnis.",
     },

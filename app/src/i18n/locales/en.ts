@@ -187,10 +187,12 @@ export const en = {
     studioDetailTitle: "Studio export detail",
     studioDetailHint: "Only affects videos exported in Studio quality. Higher detail downloads more map imagery so distant terrain stays sharp, which makes exports slower and needs more graphics memory. Saved on this device only.",
     studioDetailLevels: {
+      smooth: "Smooth horizon",
       standard: "Standard",
       high: "High",
     },
     studioDetailLevelHints: {
+      smooth: "Skips the closest zoom level so satellite colours stay uniform across long or coastal routes, and exports faster.",
       standard: "Recommended. One imagery level across the whole frame for the whole video, so the map never shows squares from different zoom levels.",
       high: "The same single level, one step sharper. Some imagery (open sea in particular) changes source at that step, and it takes about 4 times the downloads, so check the result.",
     },

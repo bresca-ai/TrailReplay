@@ -650,7 +650,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
 
     studioMapPresentationRestoreRef.current?.();
     const state = useAppStore.getState();
-    const tileDetail = currentStudioTileDetail();
+    const tileDetail = state.videoExportSettings.studioTileDetail ?? currentStudioTileDetail();
     studioMapPresentationRestoreRef.current = applyStudioMapPresentation(map, {
       highDetail: state.videoExportSettings.qualityMode === 'studio',
       tileDetail,
@@ -668,6 +668,15 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         }, 0);
         const isCloudGpu = isHeadlessRenderMode();
         const fastFlyover = isFastReplayFlyover(totalDistance, state.playback.totalDuration);
+        const preferHorizonUniformity =
+          tileDetail === 'smooth'
+          || (tileDetail === 'standard' && (isCloudGpu || fastFlyover));
+        const zoomOffset =
+          tileDetail === 'smooth'
+            ? -1
+            : tileDetail === 'high'
+              ? 0
+              : (fastFlyover ? -1 : 0);
         return planStudioTileZoom({
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
@@ -675,11 +684,8 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           detail: tileDetail,
           budget: STUDIO_TILE_BUDGET,
           maxRaisedLevels: 3,
-          preferHorizonUniformity: isCloudGpu || fastFlyover,
-          // Fast flyovers (>= 2 km/s of replay speed, e.g. >60 km in 30 s) skip
-          // the closest imagery zoom level on both Website & Cloud exports so
-          // Esri's closest-zoom colour shifts never appear.
-          zoomOffset: fastFlyover ? -1 : 0,
+          preferHorizonUniformity,
+          zoomOffset,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
         });
       } : undefined,

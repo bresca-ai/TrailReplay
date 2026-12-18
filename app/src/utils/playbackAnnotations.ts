@@ -28,6 +28,25 @@ export function getActivePlaybackAnnotationId(params: {
   // flashed by while the replay crawled under the first.
   const stops = visible.filter((annotation) => !isMovingNote(annotation));
   if (stops.length > 0) {
+    if (stops.length >= 2) {
+      const ordered = [...stops].sort((a, b) => a.progress - b.progress);
+      const firstArrival = ordered[0].progress * totalDuration;
+      const lastArrival = ordered[ordered.length - 1].progress * totalDuration;
+      // When two stops sit right on top of each other (e.g. a checkpoint at the
+      // end of leg 1 and the leg-2 title card at 0 km), weight-based tie-breaking
+      // starves the second stop. Give the first 40% of the shared window and the
+      // second 60% so the follow-up card stays clearly readable.
+      if (lastArrival - firstArrival <= 400) {
+        const spanStart = Math.max(0, firstArrival - 500);
+        const spanEnd = Math.min(totalDuration, lastArrival + 500);
+        const fraction = spanEnd > spanStart ? (currentTime - spanStart) / (spanEnd - spanStart) : 0;
+        if (ordered.length === 2) {
+          return (fraction < 0.44 ? ordered[0] : ordered[1]).id;
+        }
+        const index = Math.min(ordered.length - 1, Math.max(0, Math.floor(fraction * ordered.length)));
+        return ordered[index].id;
+      }
+    }
     const ranked = stops.map((annotation) => ({
       annotation,
       weight: annotationSlowdownWeight(annotation, currentTime, totalDuration),

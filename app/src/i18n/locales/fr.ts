@@ -176,10 +176,12 @@ export const fr = {
     studioDetailTitle: "Détail de l'export Studio",
     studioDetailHint: "Ne concerne que les vidéos exportées en qualité Studio. Plus de détail télécharge davantage d'imagerie pour garder le relief lointain net, ce qui ralentit l'export et demande plus de mémoire graphique. Enregistré sur cet appareil uniquement.",
     studioDetailLevels: {
+      smooth: "Horizon fluide",
       standard: "Standard",
       high: "Élevé",
     },
     studioDetailLevelHints: {
+      smooth: "Évite le niveau de zoom le plus proche pour garder des couleurs satellite uniformes sur les longs parcours ou la côte, et exporte plus vite.",
       standard: "Recommandé. Un seul niveau d'imagerie sur tout le cadre pendant toute la vidéo, pour que la carte ne montre jamais de carrés de niveaux de zoom différents.",
       high: "Le même niveau unique, un cran plus net. Certaines images (la haute mer surtout) changent de source à ce cran, et il télécharge environ 4 fois plus : vérifiez le résultat.",
     },
