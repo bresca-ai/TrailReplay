@@ -186,7 +186,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
 
     try {
       const state = useAppStore.getState();
-      const exportSettings = state.videoExport;
+      const exportSettings = state.videoExportSettings;
       const locale = typeof document !== 'undefined' ? document.documentElement.lang || 'en' : 'en';
       const videoDurationMs = typeof state.playback?.totalDuration === 'number'
         ? Math.round(state.playback.totalDuration)
