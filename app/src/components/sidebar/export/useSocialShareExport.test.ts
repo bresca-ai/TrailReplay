@@ -76,9 +76,9 @@ describe('cover previews across export tabs', () => {
   it('keeps project saving available above video and cover editor views', () => {
     useAppStore.getState().setVideoExportSettings({ includeCover: true });
     render(createElement(ExportPanel));
-    expect(screen.getByText('Save your project').closest('details')).toBeInTheDocument();
+    expect(screen.getByText('Save your project').closest('section')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /cover/i }));
-    expect(screen.getByText('Save your project').closest('details')).toBeInTheDocument();
+    expect(screen.getByText('Save your project').closest('section')).toBeInTheDocument();
   });
   it('keeps Back to video visible in the cover editor and retains edits in the video cover', async () => {
     useAppStore.getState().setVideoExportSettings({ includeCover: true });
