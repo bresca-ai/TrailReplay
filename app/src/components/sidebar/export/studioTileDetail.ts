@@ -129,6 +129,8 @@ export function planStudioTileZoom(options: {
    * `native` with a close midground colour seam.
    */
   preferHorizonUniformity?: boolean;
+  /** Optional shift applied to the starting zoom level (e.g. -1 to skip the closest zoom). */
+  zoomOffset?: number;
   /** Zoom offset from the map's 512 px tile size to the source's 256 px tiles. */
   tileSizeZoomOffset?: number;
 }): StudioTileZoomPlan | null {
@@ -140,12 +142,13 @@ export function planStudioTileZoom(options: {
     budget = STUDIO_TILE_BUDGET,
     maxRaisedLevels = MAX_RAISED_LEVELS,
     preferHorizonUniformity = false,
+    zoomOffset = 0,
     tileSizeZoomOffset = 1,
   } = options;
   const zooms = routeZooms.filter(Number.isFinite).sort((a, b) => a - b);
   if (zooms.length === 0) return null;
   const median = zooms[Math.floor(zooms.length / 2)];
-  const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0);
+  const native = Math.floor(median + tileSizeZoomOffset) + (detail === 'high' ? 1 : 0) + zoomOffset;
 
   if (preferHorizonUniformity) {
     // Pass 1: prioritise pushing the colour seam all the way to the horizon

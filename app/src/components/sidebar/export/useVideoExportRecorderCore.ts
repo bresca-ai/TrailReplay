@@ -678,6 +678,9 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           budget: STUDIO_TILE_BUDGET,
           maxRaisedLevels: isCloudGpu ? CLOUD_MAX_RAISED_LEVELS : 3,
           preferHorizonUniformity: isCloudGpu,
+          // Skip the closest zoom level in Cloud Studio renders so Esri's
+          // closest-zoom colour shift never appears in the foreground/coast.
+          zoomOffset: isCloudGpu ? -1 : 0,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
         });
       } : undefined,
