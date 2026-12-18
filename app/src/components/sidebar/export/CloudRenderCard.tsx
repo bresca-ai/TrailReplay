@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDown,
   Cloud,
   Coffee,
   Download,
   ExternalLink,
+  FolderDown,
   Loader2,
+  X,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { trackEvent } from '@/utils/analytics';
@@ -100,6 +103,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [job, setJob] = useState<RenderJobState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savePromptArchive, setSavePromptArchive] = useState<Blob | null>(null);
 
   const isJobActive = job !== null && (job.status === 'queued' || job.status === 'rendering');
   const isBusy = submitting || isJobActive;
@@ -243,6 +247,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
 
       useAppStore.getState().resetPlayback?.();
       useAppStore.getState().play?.();
+      setSavePromptArchive(archive);
       setJob({
         jobId: data.jobId,
         status: 'queued',
@@ -381,7 +386,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
               <span className="flex items-center gap-2">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--trail-orange)]" aria-hidden="true" />
                 <span>
-                  queued · {job.queuePosition ?? 0} ahead
+                  {t('export.cloudRenderQueued', { count: job.queuePosition ?? 0 })}
                 </span>
               </span>
               {typeof job.estimatedWaitSeconds === 'number' && (
@@ -396,9 +401,9 @@ export function CloudRenderCard({ disabled, t }: Props) {
             <div role="status" className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-[var(--evergreen)]">
                 <span>
-                  rendering
+                  {t('export.cloudRenderRendering')}
                   {typeof job.estimatedRemainingSeconds === 'number'
-                    ? ` · ~${formatExportEta(job.estimatedRemainingSeconds * 1000)} left`
+                    ? ` · ${t('export.cloudRenderTimeLeft', { eta: `~${formatExportEta(job.estimatedRemainingSeconds * 1000)}` })}`
                     : ''}
                 </span>
                 <span className="font-semibold">{job.progress}%</span>
@@ -436,6 +441,76 @@ export function CloudRenderCard({ disabled, t }: Props) {
             </a>
           )}
         </div>
+      )}
+      {savePromptArchive && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cloud-render-save-prompt-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--trail-orange)]/12 text-[var(--trail-orange)]">
+                  <FolderDown className="h-4.5 w-4.5" aria-hidden="true" />
+                </span>
+                <h3
+                  id="cloud-render-save-prompt-title"
+                  className="text-sm font-bold text-[var(--evergreen)]"
+                >
+                  {t('export.cloudRenderSavePromptTitle')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label={t('export.cloudRenderSavePromptSkip')}
+                onClick={() => setSavePromptArchive(null)}
+                className="rounded-lg p-1 text-[var(--evergreen-60)] transition-colors hover:bg-[var(--evergreen)]/10 hover:text-[var(--evergreen)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-[var(--evergreen-60)]">
+              {t('export.cloudRenderSavePromptBody')}
+            </p>
+
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
+              <button
+                type="button"
+                onClick={() => {
+                  const blobUrl = URL.createObjectURL(savePromptArchive);
+                  const link = document.createElement('a');
+                  link.href = blobUrl;
+                  const journeyName = useAppStore.getState().journey?.name?.trim();
+                  const slug = (journeyName || 'trailreplay-project')
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '') || 'trailreplay-project';
+                  link.download = `${slug}.replay`;
+                  document.body.appendChild(link);
+                  link.click();
+                  link.remove();
+                  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+                  setSavePromptArchive(null);
+                }}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--trail-orange)] px-3.5 py-2 text-xs font-semibold text-[var(--canvas)] transition-opacity hover:opacity-90"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('export.cloudRenderSavePromptDownload')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSavePromptArchive(null)}
+                className="flex-1 rounded-lg border border-[var(--evergreen)]/20 bg-white px-3.5 py-2 text-xs font-semibold text-[var(--evergreen)] transition-colors hover:bg-[var(--evergreen)]/[0.05]"
+              >
+                {t('export.cloudRenderSavePromptSkip')}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
     </section>
   );

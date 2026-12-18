@@ -128,7 +128,8 @@ describe('CloudRenderCard', () => {
       fireEvent.click(screen.getByRole('button', { name: 'export.cloudRenderStart' }));
     });
 
-    expect(screen.getByRole('status')).toHaveTextContent('queued');
+    expect(screen.getByRole('status')).toHaveTextContent('export.cloudRenderQueued');
+    expect(screen.getByRole('dialog')).toHaveTextContent('export.cloudRenderSavePromptTitle');
     expect(screen.getByRole('button', { name: 'export.cloudRenderStart' })).toBeDisabled();
 
     await act(async () => {
