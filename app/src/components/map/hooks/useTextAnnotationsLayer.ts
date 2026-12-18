@@ -128,7 +128,7 @@ export function useTextAnnotationsLayer({
     if (!map.getSource(UPCOMING_SOURCE_ID)) map.addSource(UPCOMING_SOURCE_ID, { type: 'geojson', data: emptyFeatureCollection() });
     if (!map.getLayer(UPCOMING_LAYER_ID)) map.addLayer({
       id: UPCOMING_LAYER_ID, type: 'symbol', source: UPCOMING_SOURCE_ID,
-      layout: { 'icon-image': ['get', 'image'], 'icon-anchor': 'bottom-left', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport' },
+      layout: { 'icon-image': ['get', 'image'], 'icon-anchor': 'bottom-left', 'icon-allow-overlap': false, 'icon-ignore-placement': false, 'icon-padding': 4, 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport' },
     }, map.getLayer(CARD_LAYER_ID) ? CARD_LAYER_ID : undefined);
     const features: FeatureCollection<Point>['features'] = [];
     const imageIds: string[] = [];

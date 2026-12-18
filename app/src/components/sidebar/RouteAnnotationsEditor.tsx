@@ -51,6 +51,8 @@ export function RouteAnnotationsEditor() {
   const [draftDescription, setDraftDescription] = useState('');
   const [draftAnnotationColor, setDraftAnnotationColor] = useState(DEFAULT_ANNOTATION_COLOR);
   const [draftPresentation, setDraftPresentation] = useState<'map-card' | 'side-panel'>('side-panel');
+  const [draftPace, setDraftPace] = useState<'stop' | 'moving'>('stop');
+  const [draftMovingSeconds, setDraftMovingSeconds] = useState(5);
   const [draftMarkerFilled, setDraftMarkerFilled] = useState(true);
   const [draftLogo, setDraftLogo] = useState(pinheadAnnotationSymbol('jug_and_apple'));
   const [draftShowOnMatchingRoutes, setDraftShowOnMatchingRoutes] = useState(false);
@@ -127,15 +129,20 @@ export function RouteAnnotationsEditor() {
       description: draftDescription.trim() || undefined,
       color: draftAnnotationColor,
       elevation: placement.elevation > 0 ? placement.elevation : undefined,
-      displayDuration: DEFAULT_ANNOTATION_DURATION,
+      displayDuration: draftPace === 'moving'
+        ? Math.max(1, Math.min(60, draftMovingSeconds || 5)) * 1000
+        : DEFAULT_ANNOTATION_DURATION,
+      pace: draftPace === 'moving' ? 'moving' : undefined,
       translations: { [language]: { title: draftAnnotationTitle.trim(), eyebrow: draftEyebrow.trim() || undefined, description: draftDescription.trim() || undefined } },
       presentation: draftPresentation,
       logo: draftLogo, markerFilled: draftMarkerFilled,
     });
-    trackEvent('annotation_created', { annotation_type: 'text' });
+    trackEvent('annotation_created', { annotation_type: 'text', annotation_pace: draftPace });
     setDraftAnnotationTitle('');
     setDraftEyebrow('');
     setDraftDescription('');
+    setDraftPace('stop');
+    setDraftMovingSeconds(5);
     setDraftShowOnMatchingRoutes(false);
     setChosenDistance(null);
     setDistanceDraft(null);
@@ -167,6 +174,39 @@ export function RouteAnnotationsEditor() {
           </button>)}
         </div>
         <p className="text-right text-[9px] text-[var(--evergreen-60)]">© Esri</p>
+        <div className="space-y-2 border-t border-[var(--evergreen)]/10 pt-3">
+          <p className="text-xs font-semibold text-[var(--evergreen)]">{t('annotations.paceLabel')}</p>
+          <div role="group" aria-label={t('annotations.paceLabel')} className="grid grid-cols-2 gap-1.5">
+            {(['stop', 'moving'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={draftPace === mode}
+                onClick={() => setDraftPace(mode)}
+                className={`rounded-lg border px-2.5 py-2 text-center text-xs font-semibold transition-colors ${
+                  draftPace === mode
+                    ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)] text-[var(--evergreen)] ring-1 ring-[var(--trail-orange)]'
+                    : 'border-[var(--evergreen)]/20 bg-[var(--canvas)] text-[var(--evergreen-60)] hover:border-[var(--trail-orange)]/60 hover:text-[var(--evergreen)]'
+                }`}
+              >
+                {t(mode === 'moving' ? 'annotations.paceMoving' : 'annotations.paceStop')}
+              </button>
+            ))}
+          </div>
+          {draftPace === 'moving' && (
+            <label className="flex items-center justify-between gap-2 text-xs text-[var(--evergreen)]">
+              <span>{t('annotations.movingDisplay')}</span>
+              <input
+                type="number"
+                min="1"
+                max="60"
+                value={draftMovingSeconds}
+                onChange={(e) => setDraftMovingSeconds(Math.max(1, Math.min(60, Number(e.target.value) || 5)))}
+                className="w-20 rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-2 py-1.5 text-sm tabular-nums text-[var(--evergreen)]"
+              />
+            </label>
+          )}
+        </div>
         <div className="space-y-2 border-t border-[var(--evergreen)]/10 pt-3">
           <div className="flex items-center justify-between gap-2"><label htmlFor="annotation-position" className="text-xs font-semibold text-[var(--evergreen)]">{t('annotations.positionOnRoute')}</label>
             <button type="button" onClick={() => { setChosenDistance(null); setDistanceDraft(null); }} disabled={!currentPosition} className="text-xs font-semibold text-[var(--trail-orange)] underline underline-offset-2 disabled:opacity-40">{t('annotations.usePlayhead')}</button></div>
@@ -297,7 +337,7 @@ export function RouteAnnotationsEditor() {
                 <details key={annotation.id} ref={annotation.id === annotationEditorTarget ? requestedAnnotationRef : undefined} className="group rounded-xl border border-[var(--evergreen)]/15 bg-white/20">
                   <summary draggable onDragStart={(event) => { event.dataTransfer.setData(ANNOTATION_DRAG_TYPE, annotation.id); event.dataTransfer.effectAllowed = 'move'; }} className="flex cursor-pointer list-none items-center gap-2 px-3 py-3 text-left text-[var(--evergreen)]">
                     <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: annotation.color }} />
-                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{content.title || t('annotations.routeAnnotationTitlePlaceholder')}</span><span className="mt-0.5 block text-[10px] text-[var(--evergreen-60)]">{annotation.routeDistance !== undefined ? formatDistance(annotation.routeDistance, unitSystem) : t('annotations.routeAnnotationProgress', { percent: (annotation.progress * 100).toFixed(0) })} · {t(isSidePanel ? 'annotations.presentationSidePanel' : 'annotations.presentationMapCard')}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{content.title || t('annotations.routeAnnotationTitlePlaceholder')}</span><span className="mt-0.5 block text-[10px] text-[var(--evergreen-60)]">{annotation.routeDistance !== undefined ? formatDistance(annotation.routeDistance, unitSystem) : t('annotations.routeAnnotationProgress', { percent: (annotation.progress * 100).toFixed(0) })} · {t(isSidePanel ? 'annotations.presentationSidePanel' : 'annotations.presentationMapCard')}{annotation.pace === 'moving' ? ` · ${t('annotations.paceMoving')} (${Math.round(annotation.displayDuration / 1000)}s)` : ''}</span></span>
                     <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
                   </summary>
                   <div className="space-y-3 border-t border-[var(--evergreen)]/10 p-3">
@@ -339,7 +379,29 @@ export function RouteAnnotationsEditor() {
                       <AnnotationSymbolPicker value={annotation.logo ?? mapAnnotationSymbol('pin')} onChange={(logo) => updateTextAnnotation(annotation.id, { logo })} />
                       <label className="flex items-center gap-2"><input type="checkbox" checked={annotation.markerFilled ?? true} onChange={(event) => updateTextAnnotation(annotation.id, { markerFilled: event.target.checked })} />{t('annotations.markerFilled')}</label>
                       <label className="block w-full">{t('annotations.pinLeadOverride')} <input type="number" min="0" max="120" value={annotation.pinLeadDuration === undefined ? '' : annotation.pinLeadDuration / 1000} placeholder={String(defaultPinLead / 1000)} onChange={(e) => updateTextAnnotation(annotation.id, { pinLeadDuration: e.target.value === '' ? undefined : Math.max(0, Math.min(120, Number(e.target.value))) * 1000 })} className="w-20 rounded border bg-[var(--canvas)] p-2" /></label>
-                      <label className="block w-full">{t('annotations.paceLabel')} <select aria-label={t('annotations.paceLabel')} value={annotation.pace ?? 'stop'} onChange={(e) => updateTextAnnotation(annotation.id, { pace: e.target.value === 'moving' ? 'moving' : undefined })} className="rounded border bg-[var(--canvas)] p-2"><option value="stop">{t('annotations.paceStop')}</option><option value="moving">{t('annotations.paceMoving')}</option></select></label>
+                      <div className="space-y-1.5">
+                        <span className="block font-semibold text-[var(--evergreen)]">{t('annotations.paceLabel')}</span>
+                        <div role="group" aria-label={t('annotations.paceLabel')} className="grid grid-cols-2 gap-1.5">
+                          {(['stop', 'moving'] as const).map((mode) => {
+                            const active = (annotation.pace ?? 'stop') === mode;
+                            return (
+                              <button
+                                key={mode}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => updateTextAnnotation(annotation.id, { pace: mode === 'moving' ? 'moving' : undefined })}
+                                className={`rounded-lg border px-2 py-1.5 text-center text-[11px] font-semibold transition-colors ${
+                                  active
+                                    ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)] text-[var(--evergreen)] ring-1 ring-[var(--trail-orange)]'
+                                    : 'border-[var(--evergreen)]/20 bg-[var(--canvas)] text-[var(--evergreen-60)] hover:border-[var(--trail-orange)]/60 hover:text-[var(--evergreen)]'
+                                }`}
+                              >
+                                {t(mode === 'moving' ? 'annotations.paceMoving' : 'annotations.paceStop')}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                       {annotation.pace === 'moving'
                         ? <label className="block w-full">{t('annotations.movingDisplay')} <input type="number" min="1" max="60" value={annotation.displayDuration / 1000} onChange={(e) => updateTextAnnotation(annotation.id, { displayDuration: Math.max(1, Math.min(60, Number(e.target.value) || 5)) * 1000 })} className="w-20 rounded border bg-[var(--canvas)] p-2" /></label>
                         : <label className="block w-full">{t('annotations.slowdownOverride')} <input type="number" min="0" max="30" value={annotation.holdDuration === undefined ? '' : annotation.holdDuration / 1000} placeholder={String(defaultHold / 1000)} onChange={(e) => updateTextAnnotation(annotation.id, { holdDuration: e.target.value === '' ? undefined : Math.max(0, Math.min(30, Number(e.target.value))) * 1000 })} className="w-20 rounded border bg-[var(--canvas)] p-2" /></label>}
