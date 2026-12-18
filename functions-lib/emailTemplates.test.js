@@ -16,6 +16,10 @@ describe('renderExportReadyEmail', () => {
     expect(message.html).toContain('Download your video');
     expect(message.html).toContain('background:#e2703a');
     expect(message.html).toContain('t=secret&amp;part=1');
+    expect(message.html).toContain('https://www.instagram.com/trailreplay/');
+    expect(message.html).toContain('https://www.facebook.com/profile.php?id=61597373769447');
     expect(message.text).toContain('Download: https://trailreplay.com/api/download/job?t=secret&part=1');
+    expect(message.text).toContain('https://www.instagram.com/trailreplay/');
+    expect(message.text).toContain('https://www.facebook.com/profile.php?id=61597373769447');
   });
 });

@@ -22,6 +22,58 @@ export interface Env {
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 const LEASE_TIMEOUT_MS = 10 * 60 * 1000;
+const EMAIL_BRAND = '#1d3b32';
+const EMAIL_ACCENT = '#e2703a';
+const EMAIL_LOGO_URL = 'https://trailreplay.com/media/images/simplelogo.png';
+const INSTAGRAM_URL = 'https://www.instagram.com/trailreplay/';
+const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61597373769447';
+
+function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderEmailButton(href: string, label: string): string {
+  return `<a href="${escapeHtml(href)}" style="display:inline-block;background:${EMAIL_ACCENT};color:#fff;text-decoration:none;font-size:16px;font-weight:700;padding:14px 24px;border-radius:10px;box-shadow:0 5px 14px rgba(226,112,58,.28)">${escapeHtml(label)} &nbsp;&rarr;</a>`;
+}
+
+function renderEmailBadge(label: string): string {
+  return `<div style="display:inline-block;margin:0 0 16px;padding:6px 10px;border-radius:999px;background:#fdf0e9;color:${EMAIL_ACCENT};font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase">${escapeHtml(label)}</div>`;
+}
+
+function renderBrandedEmailLayout(bodyHtml: string, footerNote: string): string {
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:24px;background:#f6f5f1;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:${EMAIL_BRAND}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border:1px solid #e6e4dd;border-radius:16px;box-shadow:0 12px 32px rgba(29,59,50,.08)">
+<tr><td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${EMAIL_BRAND};border-radius:15px 15px 0 0"><tr>
+<td style="padding:20px 32px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:middle"><img src="${EMAIL_LOGO_URL}" width="42" height="42" alt="TrailReplay logo" style="display:block;width:42px;height:42px;border:0;border-radius:10px;background:#fff"></td>
+<td style="padding-left:12px;vertical-align:middle;color:#fff;font-size:20px;font-weight:700;letter-spacing:.02em">TrailReplay</td>
+</tr></table>
+</td></tr></table>
+<div style="padding:32px">
+${bodyHtml}
+</div>
+</td></tr></table>
+<div style="max-width:520px;margin-top:18px;font-size:12px;line-height:1.6;color:#6b7a75;text-align:center">
+<div style="margin:0 0 12px">
+<div style="margin:0 0 8px;font-size:12px;font-weight:600;color:${EMAIL_BRAND}">Follow TrailReplay for routes, tips and featured videos</div>
+<a href="${INSTAGRAM_URL}" style="display:inline-block;margin:0 4px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #d9d6cc;color:${EMAIL_BRAND};text-decoration:none;font-size:12px;font-weight:600">Instagram</a>
+<a href="${FACEBOOK_URL}" style="display:inline-block;margin:0 4px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #d9d6cc;color:${EMAIL_BRAND};text-decoration:none;font-size:12px;font-weight:600">Facebook</a>
+</div>
+${escapeHtml(footerNote)}
+</div>
+</td></tr></table>
+</body></html>`;
+}
+
+const SOCIAL_FOOTER_TEXT = `\n\nFollow TrailReplay on Instagram: ${INSTAGRAM_URL}\nFollow TrailReplay on Facebook: ${FACEBOOK_URL}`;
 
 interface TraceEvent {
   ts: string;
@@ -175,13 +227,21 @@ async function handleJobFailureSideEffects(
 
   if (row.email) {
     const codeLine = codeRefunded
-      ? `Your access code (${row.code_used}) has been automatically restored so you can retry right away.`
+      ? `Your password (${row.code_used}) has been automatically restored so you can retry right away.`
       : 'Our team has been notified and will follow up with you shortly.';
     await sendTransactionalEmail(env, {
       to: row.email,
       subject: 'Your TrailReplay cloud render ran into an issue',
-      text: `Hi,\n\nSomething went wrong while rendering your TrailReplay video on our cloud server.\n\n${codeLine}\n\nReference ID: ${jobId}\n\nSorry for the trouble,\nTrailReplay`,
-      html: `<p>Hi,</p><p>Something went wrong while rendering your <strong>TrailReplay</strong> video on our cloud server.</p><p>${codeLine}</p><p style="color:#666;font-size:12px;">Reference ID: <code>${jobId}</code></p>`,
+      text: `Hi,\n\nSomething went wrong while rendering your TrailReplay video on our cloud server.\n\n${codeLine}\n\nReference ID: ${jobId}\n\nSorry for the trouble,\nTrailReplay${SOCIAL_FOOTER_TEXT}`,
+      html: renderBrandedEmailLayout(
+        `${renderEmailBadge('Render issue')}
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">We hit a snag with your video</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#4a5c56">Something went wrong while rendering your TrailReplay video on our cloud server.</p>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${EMAIL_BRAND}">${escapeHtml(codeLine)}</p>
+<p style="margin:0 0 20px">${renderEmailButton('https://trailreplay.com', 'Open TrailReplay')}</p>
+<p style="margin:0;font-size:12px;color:#6b7a75">Reference ID: <code>${escapeHtml(jobId)}</code></p>`,
+        'You are receiving this because you started a cloud render on trailreplay.com.',
+      ),
     }).catch((err) => console.warn('Customer failure email failed:', err));
   }
 }
@@ -351,14 +411,22 @@ export default {
           .catch(() => {}),
       );
 
-      const usesLabel = uses === 1 ? '1 Cloud GPU video render' : `${uses} Cloud GPU video renders`;
+      const usesLabel = uses === 1 ? '1 cloud video render' : `${uses} cloud video renders`;
       if (buyerEmail) {
         ctx.waitUntil(
           sendTransactionalEmail(env, {
             to: buyerEmail,
-            subject: 'Your TrailReplay Cloud Render access code',
-            text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render access code (${usesLabel}) is:\n${code}\n\nOpen Export → Cloud Render on trailreplay.com, enter your email and this code, and we'll render your video on our NVIDIA L4 GPU server (up to 2K Studio quality) and email you the MP4. If anything fails, your code is refunded automatically.`,
-            html: `<p>Thanks for supporting <strong>TrailReplay</strong>!</p><p>Your Cloud Render access code (<strong>${usesLabel}</strong>) is:</p><p style="font-size:20px;font-weight:700;letter-spacing:2px;background:#f4f4f4;padding:12px 16px;border-radius:8px;display:inline-block;">${code}</p><p>Open <strong>Export → Cloud Render</strong> on <a href="https://trailreplay.com">trailreplay.com</a>, enter your email and this code, and we'll render your video on our NVIDIA L4 GPU server (up to 2K Studio quality) and email you the MP4. If anything fails, your code is refunded automatically.</p>`,
+            subject: 'Your TrailReplay Cloud Render password',
+            text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render password (${usesLabel}) is:\n${code}\n\nOpen Export > Cloud Render on https://trailreplay.com, enter your email and this password, and we will render your video on our servers in up to 2K Studio quality and email you the MP4. If anything fails, your password is restored automatically.${SOCIAL_FOOTER_TEXT}`,
+            html: renderBrandedEmailLayout(
+              `${renderEmailBadge('Cloud Render Pass')}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">Your password is ready</h1>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4a5c56">Thanks for supporting TrailReplay. Use the password below for <strong>${escapeHtml(usesLabel)}</strong> on our servers in up to 2K Studio quality.</p>
+<div style="margin:0 0 24px;padding:16px 20px;border-radius:12px;background:#f6f5f1;border:1px dashed ${EMAIL_BRAND};text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:${EMAIL_BRAND}">${escapeHtml(code)}</div>
+<p style="margin:0 0 20px">${renderEmailButton('https://trailreplay.com', 'Generate your video')}</p>
+<p style="margin:0;font-size:13px;line-height:1.6;color:#6b7a75">Open <strong>Export &rarr; Cloud Render</strong> on trailreplay.com, enter your email and this password, and we will email you the finished MP4. If anything fails, your password is restored automatically.</p>`,
+              'You are receiving this because you supported TrailReplay on Ko-fi.',
+            ),
           }).catch((err) => console.warn('Failed to send Ko-fi code email:', err)),
         );
       }
@@ -414,12 +482,20 @@ export default {
         .run();
 
       if (targetEmail && body.sendEmail !== false) {
+        const usesLabel = uses === 1 ? '1 cloud video render' : `${uses} cloud video renders`;
         ctx.waitUntil(
           sendTransactionalEmail(env, {
             to: targetEmail,
-            subject: 'Your TrailReplay Cloud Render access code',
-            text: `Here is your TrailReplay Cloud Render access code (${uses} render${uses > 1 ? 's' : ''}):\n\n${code}\n\nEnter it under Export → Cloud Render on trailreplay.com.`,
-            html: `<p>Here is your <strong>TrailReplay Cloud Render</strong> access code (${uses} render${uses > 1 ? 's' : ''}):</p><p style="font-size:20px;font-weight:700;letter-spacing:2px;background:#f4f4f4;padding:12px 16px;border-radius:8px;display:inline-block;">${code}</p>`,
+            subject: 'Your TrailReplay Cloud Render password',
+            text: `Here is your TrailReplay Cloud Render password (${usesLabel}):\n\n${code}\n\nEnter it under Export > Cloud Render on https://trailreplay.com.${SOCIAL_FOOTER_TEXT}`,
+            html: renderBrandedEmailLayout(
+              `${renderEmailBadge('Cloud Render Pass')}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">Your password is ready</h1>
+<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4a5c56">Use the password below for <strong>${escapeHtml(usesLabel)}</strong> on our servers.</p>
+<div style="margin:0 0 24px;padding:16px 20px;border-radius:12px;background:#f6f5f1;border:1px dashed ${EMAIL_BRAND};text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:${EMAIL_BRAND}">${escapeHtml(code)}</div>
+<p style="margin:0">${renderEmailButton('https://trailreplay.com', 'Open TrailReplay')}</p>`,
+              'You are receiving this from TrailReplay.',
+            ),
           }).catch(() => {}),
         );
       }
@@ -1000,9 +1076,16 @@ export default {
                 const downloadUrl = `${url.origin}/api/render-jobs/${jobId}?file=output`;
                 return sendTransactionalEmail(env, {
                   to: jobRow.email,
-                  subject: 'Your TrailReplay cloud video is ready!',
-                  text: `Your TrailReplay video has finished rendering on our cloud server.\n\nDownload your MP4 here:\n${downloadUrl}\n\n(The link stays active for 30 days.)`,
-                  html: `<p>Your <strong>TrailReplay</strong> video has finished rendering on our cloud server.</p><p><a href="${downloadUrl}" style="display:inline-block;padding:10px 18px;background:#e05a2b;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">Download MP4 Video</a></p><p style="color:#666;font-size:12px;">This download link stays active for 30 days.</p>`,
+                  subject: 'Your TrailReplay video is ready',
+                  text: `Your adventure is ready!\n\nYour TrailReplay video has finished rendering on our cloud server.\n\nDownload your MP4 here:\n${downloadUrl}\n\nThe link works for 30 days.${SOCIAL_FOOTER_TEXT}`,
+                  html: renderBrandedEmailLayout(
+                    `${renderEmailBadge('Cloud render complete')}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">Your adventure is ready</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#4a5c56">Your TrailReplay video has finished rendering on our servers. Download it below and share the journey.</p>
+<p style="margin:0 0 14px">${renderEmailButton(downloadUrl, 'Download your video')}</p>
+<p style="margin:0;font-size:13px;color:#6b7a75">The link works for 30 days.</p>`,
+                    'You are receiving this because you exported a video on trailreplay.com.',
+                  ),
                 });
               })
               .catch((err) => console.warn('Completion email failed:', err)),
