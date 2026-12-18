@@ -10,7 +10,7 @@ import {
   STATIC_FALLBACK_LAYER_IDS,
 } from '@/components/map/mapStyle';
 import { applyConsistentBasemapTileLod } from '@/components/map/basemapTileLod';
-import { currentStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
+import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
 import {
   getOpeningPreloadProgresses,
   getPredictivePlaybackPoses,
@@ -139,6 +139,10 @@ interface UseReplayTileWarmupParams {
  */
 export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
   const { animationPhase, onStartupReadyChange } = params;
+  const tileZoomConfig = useAppStore((s) => s.videoExportSettings.tileZoomConfig);
+  const videoExportTileDetail = useAppStore((s) => s.videoExportSettings.studioTileDetail);
+  const [deviceTileDetail] = useStudioTileDetail();
+  const activeTileDetail = videoExportTileDetail ?? deviceTileDetail;
   const latestParamsRef = useRef(params);
   const [scheduler] = useState(() => new TileRequestScheduler({
     concurrency: 10,
@@ -270,9 +274,10 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           }
           return discoveryTileRequest(url, resourceType);
         },
-        // The primary map owns decoded replay tiles. Discovery only needs a
-        // small working set; completed requests remain in the browser cache.
-        maxTileCacheSize: 128,
+        // The primary map owns decoded replay tiles. Discovery tiles are 1x1
+        // placeholders, so 512 entries holds multiple high-pitch frames (~150
+        // tiles each) without thrashing or adding GPU memory pressure.
+        maxTileCacheSize: 512,
         // Discovery uses CSS viewport coverage, not retina-quality output. The
         // hidden 1920x1080 retina map was competing with playback for the GPU.
         pixelRatio: 1,
@@ -329,15 +334,15 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
             rasterPredictionsRef.current.delete(predictionKey);
           } else {
             rasterPredictionsRef.current.set(predictionKey, prediction);
-            if (rasterPredictionsRef.current.size > 512) {
+            if (rasterPredictionsRef.current.size > 1024) {
               const oldest = rasterPredictionsRef.current.keys().next().value;
               if (oldest) rasterPredictionsRef.current.delete(oldest);
             }
           }
         }
-        // Don't let high-pitch horizon discovery blow up the queue to thousands
-        // of far-off tiles and starve the visible map during playback.
-        if (!openingCritical && scheduler.snapshot().queued >= 300) return;
+        // Pitched 3D views cover ~120–160 tiles per pose; allow enough headroom
+        // to queue several poses ahead of the marker without dropping them.
+        if (!openingCritical && scheduler.snapshot().queued >= 900) return;
         const canvas = warmupMap.getCanvas();
         const viewportPriority = viewportTilePriority(key, point => warmupMap.project(point), canvas.clientWidth, canvas.clientHeight);
         scheduler.enqueue({
@@ -391,12 +396,11 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           map.setLayoutProperty(layerId, 'visibility', activeLayers.has(layerId) ? 'visible' : 'none');
         }
       });
-      const exportSettings = useAppStore.getState().videoExportSettings;
       applyConsistentBasemapTileLod(
         map,
         latestParamsRef.current.mapStyle,
-        exportSettings.tileZoomConfig,
-        exportSettings.studioTileDetail ?? currentStudioTileDetail(),
+        tileZoomConfig,
+        activeTileDetail,
       );
     };
 
@@ -406,7 +410,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
     return () => {
       map.off('style.load', syncActiveBaseMap);
     };
-  }, [params.diagnostics, params.enabled, params.isMapLoaded, params.mapStyle, params.terrainExaggeration]);
+  }, [params.diagnostics, params.enabled, params.isMapLoaded, params.mapStyle, params.terrainExaggeration, tileZoomConfig, activeTileDetail]);
 
   useEffect(() => {
     if (!params.enabled || !params.isMapLoaded) return;

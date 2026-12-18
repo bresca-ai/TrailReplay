@@ -171,7 +171,7 @@ describe('replay tile warmup camera', () => {
     const options = MapConstructor.mock.calls[0][0];
     expect(options?.style).not.toHaveProperty('terrain');
     expect(options?.container).toHaveStyle({ width: '1118px', height: '575px' });
-    expect(options?.maxTileCacheSize).toBe(128);
+    expect(options?.maxTileCacheSize).toBe(512);
     unmount();
     expect(map.remove).toHaveBeenCalledOnce();
     expect(document.querySelector('[aria-hidden="true"]')).toBeNull();

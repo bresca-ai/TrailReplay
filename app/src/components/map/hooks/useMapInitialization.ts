@@ -70,7 +70,7 @@ export function useMapInitialization({
         // maxTileCacheZoomLevels. Its default of five zoom levels leaves a very
         // small decoded cache on narrow screens, even with a larger ceiling.
         // Keep more recently visited tiles for replay, with a per-source bound.
-        maxTileCacheSize: 512,
+        maxTileCacheSize: 1024,
         maxTileCacheZoomLevels: 20,
         // Preserve the coarser tiles already on screen while close-follow camera
         // zooms request their detailed replacements. This trades a little extra
