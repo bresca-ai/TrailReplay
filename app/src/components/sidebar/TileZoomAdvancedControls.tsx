@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CoveringTilesOptions } from 'maplibre-gl';
 import { RotateCcw } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { useI18n } from '@/i18n';
+import { useI18n } from '@/i18n/useI18n';
 import { mapGlobalRef } from '@/utils/mapRef';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
