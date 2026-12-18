@@ -6,10 +6,10 @@ import type { GPXTrack } from '@/types';
 import type { NearbyPlacesCoverage, RouteLandmark } from '@/types/landmarks';
 import { projectCoordinateToTrackWithin } from '@/utils/routeProjection';
 import {
+  bucketCountForRouteLimit,
   buildLandmarkLookupBatches,
   landmarkTrackSignature,
-  MAX_NEARBY_PLACES_PER_ROUTE,
-  MAX_NEARBY_PLACES_TOTAL,
+  placeLimitForRouteDistance,
   selectRouteWidePlaces,
   tracksNeedingLandmarkLookup,
 } from '@/utils/landmarkLookup';
@@ -56,14 +56,12 @@ function projectCachedPlaces(
   computedJourney: ComputedJourney | null,
 ): RouteLandmark[] {
   const unique = new Map<string, RouteLandmark>();
-  const perTrackLimit = Math.min(
-    MAX_NEARBY_PLACES_PER_ROUTE,
-    Math.max(1, Math.floor(MAX_NEARBY_PLACES_TOTAL / Math.max(1, tracks.length))),
-  );
 
   for (const track of tracks) {
     const cached = cache.get(track.id);
     if (!cached || cached.signature !== landmarkTrackSignature(track)) continue;
+    const perTrackLimit = placeLimitForRouteDistance(track.totalDistance, tracks.length);
+    const bucketCount = bucketCountForRouteLimit(perTrackLimit);
     const timings = computedJourney?.segmentTimings.filter(
       (segment) => segment.type === 'track' && segment.trackId === track.id,
     ) ?? [];
@@ -78,7 +76,7 @@ function projectCachedPlaces(
       match,
       place,
       progress: match.progress,
-    })), perTrackLimit);
+    })), perTrackLimit, bucketCount);
 
     for (const { place, match } of selectedMatches) {
       if (timings.length === 0) {
@@ -155,17 +153,32 @@ export function useRouteLandmarks(): RouteLandmark[] {
     setNearbyPlacesStatus(true);
 
     void Promise.allSettled(pendingTracks.map(async (track) => {
-      const payloads = await Promise.all(buildLandmarkLookupBatches(track.points).map(async (points) => {
-        const response = await fetch('/api/landmarks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ points }),
-          signal: controller.signal,
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || 'Could not find nearby places');
-        return payload as { landmarks: LandmarkApiPlace[]; coverage?: NearbyPlacesCoverage };
-      }));
+      const batches = buildLandmarkLookupBatches(track.points);
+      const payloads: Array<{ landmarks: LandmarkApiPlace[]; coverage?: NearbyPlacesCoverage }> = [];
+      const BATCH_CONCURRENCY = 3;
+      let lastBatchError: Error | null = null;
+      for (let offset = 0; offset < batches.length; offset += BATCH_CONCURRENCY) {
+        const slice = batches.slice(offset, offset + BATCH_CONCURRENCY);
+        const settledBatch = await Promise.allSettled(slice.map(async (points) => {
+          const response = await fetch('/api/landmarks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ points }),
+            signal: controller.signal,
+          });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || 'Could not find nearby places');
+          return payload as { landmarks: LandmarkApiPlace[]; coverage?: NearbyPlacesCoverage };
+        }));
+        for (const result of settledBatch) {
+          if (result.status === 'fulfilled') {
+            payloads.push(result.value);
+          } else if (result.reason instanceof Error) {
+            lastBatchError = result.reason;
+          }
+        }
+      }
+      if (payloads.length === 0 && lastBatchError) throw lastBatchError;
       const places = new Map<string, LandmarkApiPlace>();
       for (const payload of payloads) {
         for (const place of payload.landmarks ?? []) places.set(place.id, place);
