@@ -106,30 +106,36 @@ export function CloudRenderStatusBanner() {
 
   const isActive = job.status === 'queued' || job.status === 'rendering';
 
+  const borderClass = job.status === 'completed'
+    ? 'border-emerald-600'
+    : job.status === 'failed'
+      ? 'border-red-600'
+      : 'border-[var(--trail-orange)]';
+
   return (
     <aside
       role="status"
       aria-live="polite"
-      className="fixed right-3 top-14 z-50 w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--evergreen)]/20 bg-[var(--canvas)] p-3 shadow-lg"
+      className={`fixed left-1/2 top-16 z-50 w-[min(28rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-xl border-2 ${borderClass} bg-[var(--canvas)] px-4 py-3 shadow-xl`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
           {isActive && (
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[var(--trail-orange)]" aria-hidden="true" />
+            <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--trail-orange)]" aria-hidden="true" />
           )}
           {job.status === 'completed' && (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
           )}
           {job.status === 'failed' && (
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-700" aria-hidden="true" />
+            <AlertCircle className="h-5 w-5 shrink-0 text-red-700" aria-hidden="true" />
           )}
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--evergreen)]">
-              <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--trail-orange)]" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--evergreen)]">
+              <Cloud className="h-4 w-4 shrink-0 text-[var(--trail-orange)]" aria-hidden="true" />
               <span className="truncate">{t('export.cloudRenderTitle')}</span>
             </div>
             {job.status === 'queued' && (
-              <p className="text-[11px] text-[var(--evergreen-60)]">
+              <p className="text-xs font-medium text-[var(--evergreen-60)]">
                 {t('export.cloudRenderQueued', { count: job.queuePosition })}
                 {typeof job.estimatedWaitSeconds === 'number'
                   ? ` · ~${formatExportEta(job.estimatedWaitSeconds * 1000)}`
@@ -137,20 +143,20 @@ export function CloudRenderStatusBanner() {
               </p>
             )}
             {job.status === 'rendering' && (
-              <p className="text-[11px] text-[var(--evergreen-60)]">
-                {t('export.cloudRenderRendering')} · {job.progress}%
+              <p className="text-xs font-medium text-[var(--evergreen-60)]">
+                {t('export.cloudRenderRendering')} · <span className="font-bold text-[var(--evergreen)]">{job.progress}%</span>
                 {typeof job.estimatedRemainingSeconds === 'number'
                   ? ` · ${t('export.cloudRenderTimeLeft', { eta: `~${formatExportEta(job.estimatedRemainingSeconds * 1000)}` })}`
                   : ''}
               </p>
             )}
             {job.status === 'completed' && (
-              <p className="text-[11px] text-[var(--evergreen-60)]">
+              <p className="text-xs font-medium text-emerald-800">
                 {t('export.cloudRenderReady')}
               </p>
             )}
             {job.status === 'failed' && (
-              <p className="truncate text-[11px] text-red-700">
+              <p className="truncate text-xs font-medium text-red-700">
                 {job.error || 'Render failed'}
               </p>
             )}
@@ -163,12 +169,12 @@ export function CloudRenderStatusBanner() {
           aria-label={t('export.cloudRenderSavePromptSkip')}
           className="rounded-md p-1 text-[var(--evergreen-60)] transition-colors hover:bg-[var(--evergreen)]/10 hover:text-[var(--evergreen)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       {job.status === 'rendering' && (
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--evergreen)]/10">
+        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--evergreen)]/12">
           <div
             className="h-full rounded-full bg-[var(--trail-orange)] transition-all"
             style={{ width: `${job.progress}%` }}
@@ -180,7 +186,7 @@ export function CloudRenderStatusBanner() {
         <a
           href={job.downloadUrl}
           download
-          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--trail-orange)] px-3 py-1.5 text-xs font-semibold text-[var(--canvas)] transition-opacity hover:opacity-90"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--trail-orange)] px-3.5 py-2 text-xs font-semibold text-[var(--canvas)] transition-opacity hover:opacity-90"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t('export.download')}</span>
