@@ -7,7 +7,7 @@ import { parseReplayArchive } from '@/utils/projectFile/parseReplayArchive';
 import { applyRecipe } from '@/utils/recipe/applyRecipe';
 import { resolveCoverPhotos } from '@/utils/recipe/resolveCoverPhotos';
 import { resolveRecipe } from '@/utils/recipe/resolveRecipe';
-import { parseRouteFiles } from '@/utils/routeFileParser';
+import { parseRouteFiles } from '@/utils/gpxParser';
 
 export const HEADLESS_RENDER_QUERY_FLAG = 'headlessRender';
 
