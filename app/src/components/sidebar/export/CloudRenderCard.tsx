@@ -202,7 +202,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
           <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
             {t('export.cloudRenderHint')}{' '}
             <a
-              href="https://ko-fi.com/alexalmansa"
+              href="https://ko-fi.com/s/2792c46f28"
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[var(--trail-orange)] underline underline-offset-2 hover:opacity-80"

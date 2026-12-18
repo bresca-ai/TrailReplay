@@ -949,7 +949,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     slowExportWarning: 'Esta exportación va lenta (~{eta} restantes). Cambiar a 720p a 24 fps terminará mucho más rápido.',
     switchToFastMode: 'Cambiar a 720p (Rápido)',
     cloudRenderTitle: 'Renderizado en la nube (Beta privada)',
-    cloudRenderHint: 'Renderizado en nuestro servidor en la nube de 4 vCPU con FFmpeg H.264 — sin bloqueos, funciona en cualquier ordenador o móvil y te lo enviamos por correo.',
+    cloudRenderHint: 'Renderizado en nuestro servidor en la nube con GPU NVIDIA L4 (hasta calidad 2K Studio) — sin bloqueos, funciona en cualquier ordenador o móvil y te lo enviamos por correo.',
     cloudRenderKofiLink: 'Consigue un código de acceso en Ko-fi →',
     cloudRenderEmailNotice: 'Puedes cerrar esta pestaña — te enviaremos el enlace de descarga a {email} en cuanto tu vídeo esté listo.',
     cloudRenderEmail: 'Correo electrónico',

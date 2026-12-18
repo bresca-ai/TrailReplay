@@ -949,7 +949,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     slowExportWarning: 'Cet export est lent (~{eta} restantes). Passer en 720p à 24 ips terminera beaucoup plus vite.',
     switchToFastMode: 'Passer en 720p (Rapide)',
     cloudRenderTitle: 'Rendu cloud (Bêta privée)',
-    cloudRenderHint: 'Rendu sur notre serveur cloud 4 vCPU avec encodage FFmpeg H.264 — sans ralentissement, sur tout ordinateur ou mobile, envoyé par e-mail.',
+    cloudRenderHint: 'Rendu sur notre serveur cloud GPU NVIDIA L4 (jusqu’à 2K Studio) — sans ralentissement, sur tout ordinateur ou mobile, envoyé par e-mail.',
     cloudRenderKofiLink: 'Obtenir un code d’accès sur Ko-fi →',
     cloudRenderEmailNotice: 'Vous pouvez fermer cet onglet — nous enverrons le lien de téléchargement à {email} dès que votre vidéo sera prête.',
     cloudRenderEmail: 'E-mail',
