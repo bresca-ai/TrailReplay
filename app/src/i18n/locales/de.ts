@@ -949,6 +949,8 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     slowExportWarning: 'Dieser Export läuft langsam (~{eta} verbleibend). Ein Wechsel auf 720p mit 24 fps geht deutlich schneller.',
     switchToFastMode: 'Auf 720p wechseln (Schnell)',
     cloudRenderTitle: 'Cloud-GPU-Rendering',
+    alsoSaveProject: 'Bearbeitbares Projekt (.replay) mit herunterladen',
+    alsoSaveProjectHint: 'Speichert Route, Fotos und Einstellungen zusammen mit dem Video zum späteren Bearbeiten.',
     cloudRenderHint: 'Gerendert auf unserem NVIDIA-L4-GPU-Cloud-Server (bis zu 2K Studio-Qualität) — ruckelfrei auf jedem Computer oder Smartphone, direkt per E-Mail geliefert.',
     cloudRenderKofiLink: 'Zugangscode auf Ko-fi holen →',
     cloudRenderEmailNotice: 'Du kannst diesen Tab schließen — wir senden den Download-Link an {email}, sobald dein Video fertig ist.',

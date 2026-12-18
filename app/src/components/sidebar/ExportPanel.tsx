@@ -4,7 +4,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useProjectFile } from '@/hooks/useProjectFile';
 import { CloudRenderCard } from './export/CloudRenderCard';
-import { registerHeadlessExportStarter } from '@/utils/headlessRenderBridge';
+import { isHeadlessRenderMode, registerHeadlessExportStarter } from '@/utils/headlessRenderBridge';
 import { getResolution } from './export/exportConfig';
 import { VideoSettingsInline } from './export/VideoSettingsInline';
 import { useVideoExportRecorder } from './export/useVideoExportRecorder';
@@ -34,7 +34,9 @@ export function ExportPanel() {
   const setStudioDeliveryEmail = useAppStore((state) => state.setStudioDeliveryEmail);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentDefaultsLoaded, setConsentDefaultsLoaded] = useState(false);
+  const [alsoSaveProject, setAlsoSaveProject] = useState(true);
   const consentTouchedRef = useRef(false);
+  const autoSavedBlobRef = useRef<Blob | null>(null);
   const { saveProject, isSaving } = useProjectFile();
 
   useEffect(() => {
@@ -134,6 +136,21 @@ export function ExportPanel() {
     && studioDeliveryStatus === 'idle'
     && !shareModalDismissed;
 
+  useEffect(() => {
+    if (
+      !exportedBlob
+      || isExporting
+      || !alsoSaveProject
+      || isHeadlessRenderMode()
+      || autoSavedBlobRef.current === exportedBlob
+      || tracks.length === 0
+    ) {
+      return;
+    }
+    autoSavedBlobRef.current = exportedBlob;
+    void saveProject('sidebar');
+  }, [alsoSaveProject, exportedBlob, isExporting, saveProject, tracks.length]);
+
   return (
     <div className="space-y-4">
       {exportMode === 'image' ? (
@@ -208,16 +225,31 @@ export function ExportPanel() {
           )}
 
           {!isExporting && !exportedBlob && (
-            <button
-              onClick={handleStartExport}
-              disabled={playback.totalDuration === 0
-                || (videoExportSettings.includeCover && (!coverPreviewUrl || socialExport.isRendering))
-                || (videoExportSettings.qualityMode === 'studio' && !studioEmailValid)}
-              className="w-full tr-btn tr-btn-primary flex items-center justify-center gap-2 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Film className="w-5 h-5" />
-              {t('export.generateVideo')}
-            </button>
+            <div className="space-y-2.5">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--evergreen)]/12 bg-[var(--evergreen)]/[0.02] px-3 py-2.5 text-[var(--evergreen)] transition-colors hover:bg-[var(--evergreen)]/[0.04]">
+                <input
+                  type="checkbox"
+                  checked={alsoSaveProject}
+                  onChange={(event) => setAlsoSaveProject(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--trail-orange)]"
+                />
+                <span>
+                  <span className="block text-xs font-semibold">{t('export.alsoSaveProject')}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-[var(--evergreen-60)]">{t('export.alsoSaveProjectHint')}</span>
+                </span>
+              </label>
+
+              <button
+                onClick={handleStartExport}
+                disabled={playback.totalDuration === 0
+                  || (videoExportSettings.includeCover && (!coverPreviewUrl || socialExport.isRendering))
+                  || (videoExportSettings.qualityMode === 'studio' && !studioEmailValid)}
+                className="w-full tr-btn tr-btn-primary flex items-center justify-center gap-2 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Film className="w-5 h-5" />
+                {t('export.generateVideo')}
+              </button>
+            </div>
           )}
 
           {!isExporting && !exportedBlob && videoExportSettings.includeCover && !coverPreviewUrl ? (
@@ -345,15 +377,6 @@ export function ExportPanel() {
             </div>
           )}
 
-          {!isExporting && !exportedBlob && (
-            <details className="px-1 text-xs text-[var(--evergreen-60)]">
-              <summary className="cursor-pointer font-semibold text-[var(--evergreen)] hover:text-[var(--trail-orange)] transition-colors">
-                {t('export.howItWorksTitle')}
-              </summary>
-              <p className="mt-2 leading-relaxed">{t('export.howItWorksBody')}</p>
-            </details>
-          )}
-
           {showShareModal && (
             <div
               className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
@@ -411,23 +434,23 @@ export function ExportPanel() {
         </>
       )}
 
-      <section className="rounded-xl border border-[var(--evergreen)]/15 bg-[var(--evergreen)]/[0.025] p-3.5 space-y-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--evergreen)]/10 text-[var(--evergreen)]">
-              <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <div>
-              <h3 className="text-xs font-semibold text-[var(--evergreen)]">{t('export.saveProjectTitle')}</h3>
-              <p className="text-[11px] leading-snug text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
-            </div>
-          </div>
-          <span className="shrink-0 rounded-full border border-[var(--evergreen)]/15 bg-white/80 px-2 py-0.5 text-[10px] font-mono font-semibold text-[var(--evergreen-60)]">
-            .replay
+      <section className="rounded-xl border border-[var(--evergreen)]/12 bg-white/70 p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+        <div className="flex items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--evergreen)]/[0.07] text-[var(--evergreen)]">
+            <Save className="h-4 w-4" aria-hidden="true" />
           </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold text-[var(--evergreen)]">{t('export.saveProjectTitle')}</h3>
+              <span className="shrink-0 rounded-md bg-[var(--evergreen)]/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--evergreen-60)]">
+                .replay
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t('export.saveProjectBody')}</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 pt-0.5">
+        <div className="space-y-2 border-t border-[var(--evergreen)]/10 pt-2.5">
           <input
             id="export-project-name"
             type="text"
@@ -436,13 +459,13 @@ export function ExportPanel() {
             onChange={(event) => updateJourneyName(event.target.value)}
             disabled={!journeyName}
             placeholder={t('export.projectNamePlaceholder')}
-            className="min-w-0 flex-1 rounded-lg border border-[var(--evergreen)]/20 bg-white px-2.5 py-1.5 text-xs text-[var(--evergreen)] focus:outline-none focus:border-[var(--trail-orange)] disabled:opacity-50"
+            className="w-full rounded-lg border border-[var(--evergreen)]/15 bg-white px-3 py-2 text-xs text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60 focus:border-[var(--trail-orange)] focus:outline-none disabled:opacity-50"
           />
           <button
             type="button"
             onClick={() => saveProject('sidebar')}
             disabled={isAppExporting || isSaving || tracks.length === 0}
-            className="tr-btn tr-btn-secondary shrink-0 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs disabled:opacity-45 disabled:cursor-not-allowed"
+            className="tr-btn tr-btn-secondary flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             {t('sidebar.saveProject')}

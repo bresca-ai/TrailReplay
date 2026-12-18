@@ -949,6 +949,8 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     slowExportWarning: 'Esta exportación va lenta (~{eta} restantes). Cambiar a 720p a 24 fps terminará mucho más rápido.',
     switchToFastMode: 'Cambiar a 720p (Rápido)',
     cloudRenderTitle: 'Renderizado en la nube (GPU)',
+    alsoSaveProject: 'Descargar también el proyecto editable (.replay)',
+    alsoSaveProjectHint: 'Guarda tu ruta, fotos y ajustes junto con el vídeo para volver a editarlo cuando quieras.',
     cloudRenderHint: 'Renderizado en nuestro servidor en la nube con GPU NVIDIA L4 (hasta calidad 2K Studio) — sin bloqueos, funciona en cualquier ordenador o móvil y te lo enviamos por correo.',
     cloudRenderKofiLink: 'Consigue un código de acceso en Ko-fi →',
     cloudRenderEmailNotice: 'Puedes cerrar esta pestaña — te enviaremos el enlace de descarga a {email} en cuanto tu vídeo esté listo.',
