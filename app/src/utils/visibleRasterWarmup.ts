@@ -33,8 +33,8 @@ export class VisibleRasterWarmup {
     if (this.active.has(key)) return;
     const existing = this.queued.get(key);
     if (!existing || neededAt < existing.neededAt) this.queued.set(key, { sourceId, id, TileClass, neededAt });
-    // Restrict speculative GPU work to a small rolling window.
-    if (this.queued.size > 96) {
+    // Restrict speculative GPU work to a bounded rolling window ahead of the marker.
+    if (this.queued.size > 160) {
       const furthest = [...this.queued].reduce((a, b) => a[1].neededAt > b[1].neededAt ? a : b);
       this.queued.delete(furthest[0]);
     }
@@ -42,7 +42,7 @@ export class VisibleRasterWarmup {
   }
 
   private drain(): void {
-    while (!this.disposed && this.active.size < 2 && this.queued.size) {
+    while (!this.disposed && this.active.size < 6 && this.queued.size) {
       const [key, job] = [...this.queued].reduce((a, b) => a[1].neededAt < b[1].neededAt ? a : b);
       this.queued.delete(key);
       const map = this.getMap() as InternalMap | null;

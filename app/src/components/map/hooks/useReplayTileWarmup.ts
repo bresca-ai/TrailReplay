@@ -42,6 +42,9 @@ const WARMUP_VIEWPORT = { width: 1920, height: 1080 };
 // arrives. Give each view a short bounded discovery window without waiting for
 // every image to finish; the independent scheduler completes the requests.
 const DISCOVERY_RENDER_WINDOW_MS = 200;
+const LIVE_DISCOVERY_RENDER_WINDOW_MS = 90;
+const LIVE_VISIBLE_WARMUP_SECONDS = 14;
+const LIVE_LOOKAHEAD_MIN_MS = 1000;
 const RESCHEDULE_INTERVAL_MS = 1500;
 const CRITICAL_OPENING_SECONDS = 3;
 const NORMAL_HORIZON_MS = 20000;
@@ -138,7 +141,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
   const { animationPhase, onStartupReadyChange } = params;
   const latestParamsRef = useRef(params);
   const [scheduler] = useState(() => new TileRequestScheduler({
-    concurrency: 6,
+    concurrency: 10,
     load: (url, signal, request) => request?.retain || request?.cache ? retainRouteTile(url, signal) : preloadTileImage(url, signal),
     isCompletedAvailable: (request) => !(request.retain || request.cache) || hasRetainedTile(request.url),
     // Keep missed predictions available, but do not let a long backlog from
@@ -195,7 +198,10 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
   useEffect(() => {
     if (!params.enabled || !params.isMapLoaded) return;
     const predictions = rasterPredictionsRef.current;
-    const warmer = new VisibleRasterWarmup(() => latestParamsRef.current.visibleMapRef.current, maplibregl.getVersion() === '6.16.0');
+    const warmer = new VisibleRasterWarmup(
+      () => latestParamsRef.current.visibleMapRef.current,
+      /^6\./.test(maplibregl.getVersion()),
+    );
     visibleRasterWarmupRef.current = warmer;
     return () => { visibleRasterWarmupRef.current = null; predictions.clear(); warmer.dispose(); };
   }, [params.enabled, params.isMapLoaded]);
@@ -315,7 +321,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
         const eventTile = (event as { tile?: { tileID?: unknown; constructor?: unknown }; coord?: unknown });
         const id = eventTile.tile?.tileID ?? eventTile.coord;
         const TileClass = eventTile.tile?.constructor;
-        if (sourceId === presentation.sourceId && discoveryOffsetRef.current <= 8 && id && TileClass) {
+        if (sourceId === presentation.sourceId && discoveryOffsetRef.current <= LIVE_VISIBLE_WARMUP_SECONDS && id && TileClass) {
           const prediction = { id, TileClass, neededAt: discoveryScanTimeRef.current + discoveryOffsetRef.current } as Parameters<VisibleRasterWarmup['enqueue']> extends [string, infer I, infer C, number] ? { id: I; TileClass: C; neededAt: number } : never;
           const predictionKey = `${sourceId}:${key}`;
           if (hasRetainedTile(url)) {
@@ -411,7 +417,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
     let finishActivePose: (() => void) | null = null;
     let intervalId: ReturnType<typeof setInterval> | null = null;
 
-    const warmPose = (map: maplibregl.Map, pose: ReplayCameraPose) => new Promise<void>((resolve) => {
+    const warmPose = (map: maplibregl.Map, pose: ReplayCameraPose, windowMs = DISCOVERY_RENDER_WINDOW_MS) => new Promise<void>((resolve) => {
       const finish = () => {
         finishActivePose = null;
         if (timeoutId) {
@@ -421,7 +427,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
         resolve();
       };
       finishActivePose = finish;
-      timeoutId = setTimeout(finish, DISCOVERY_RENDER_WINDOW_MS);
+      timeoutId = setTimeout(finish, windowMs);
       const current = latestParamsRef.current;
       const visiblePadding = current.visibleMapRef.current?.getPadding();
       map.jumpTo({ ...pose, padding: visiblePadding ?? { top: current.cameraMode === 'aerial-follow' ? map.getCanvas().clientHeight * 0.16 : 0, bottom: 0, left: 0, right: 0 } });
@@ -522,9 +528,10 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
         const template = presentation.sourceId === 'wayback' ? current.waybackItemURL?.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}') : source && 'tiles' in source ? source.tiles[0] : undefined;
         const route = current.routeCoordinates ?? current.allCoordinates;
         const zooms = new Set<number>();
+        const tileSizeZoomOffset = source && 'tileSize' in source && source.tileSize === 256 ? 1 : 0;
         for (let i = 0; i <= 12; i++) {
           const pose = getReplayWarmupPose({ cameraMode: current.cameraMode, cinematicKeyframes: current.cinematicKeyframes, aerialTerrainPlan: current.aerialTerrainPlan, cameraStability: current.cameraStability, totalDurationMs: current.totalDurationMs, coordinates: current.allCoordinates, elevationData: current.elevationData, followBehindZoomLevel: current.followBehindZoomLevel, followBehindPitch: current.followBehindPitch, cinematicZoomOffset: current.cinematicZoomOffset, cinematicPitchOffset: current.cinematicPitchOffset, progress: i / 12 });
-          if (pose) { const z = Math.max(0, Math.min(19, Math.floor(pose.zoom))); zooms.add(z); zooms.add(Math.max(0, z - 1)); }
+          if (pose) { const z = Math.max(0, Math.min(19, Math.floor(pose.zoom) + tileSizeZoomOffset)); zooms.add(z); zooms.add(Math.max(0, z - 1)); }
         }
         // Phase 1: Always warm the low-zoom fallback imagery (z11, radius 2) and
         // coarse terrain DEM (z11, radius 1) FIRST at highest priority. That's only
@@ -604,10 +611,18 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
       );
       const sampleCount = startupScan ? Math.max(32, Math.min(96, Math.ceil(current.totalDurationMs / 1000))) : isClose3D ? CLOSE_3D_SAMPLE_COUNT : NORMAL_SAMPLE_COUNT;
       const viewOffsets = new Map<ReplayCameraPose, number>();
+      const durationMs = current.totalDurationMs || 60000;
+      // During live playback, start warming slightly ahead of the marker so the
+      // preloader stops racing the visible map for tiles the marker is already
+      // passing and instead decodes upcoming tiles before the camera arrives.
+      const leadProgress = !startupScan && current.isPlaying
+        ? Math.min(0.15, (LIVE_LOOKAHEAD_MIN_MS * Math.max(0.25, current.playbackSpeed)) / Math.max(1, durationMs))
+        : 0;
+      const scanStartProgress = Math.min(1, current.playbackProgress + leadProgress);
       const playbackPoses = current.cameraMode === 'cinematic' || current.cameraMode === 'aerial-follow'
-        ? getOpeningPreloadProgresses(current.totalDurationMs || 60000, horizonMs, sampleCount)
+        ? getOpeningPreloadProgresses(durationMs, horizonMs, sampleCount)
             .map((offset) => {
-              const progress = Math.min(1, current.playbackProgress + offset);
+              const progress = Math.min(1, scanStartProgress + offset);
               const pose = getReplayWarmupPose({
               cameraMode: current.cameraMode,
               cinematicKeyframes: current.cinematicKeyframes,
@@ -626,7 +641,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
             })
             .filter((pose): pose is ReplayCameraPose => pose !== null)
         : getPredictivePlaybackPoses({
-            currentProgress: current.playbackProgress,
+            currentProgress: scanStartProgress,
             horizonMs,
             options: {
               cameraMode: current.cameraMode,
@@ -636,12 +651,12 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
               followBehindPitch: current.followBehindPitch,
             },
             sampleCount,
-            totalDurationMs: current.totalDurationMs || 60000,
+            totalDurationMs: durationMs,
           });
 
       playbackPoses.forEach((pose, index) => {
         const offset = (horizonMs / Math.max(1, current.totalDurationMs)) * index / Math.max(1, playbackPoses.length - 1);
-        viewOffsets.set(pose, replayViewOffsetSeconds(Math.min(1, current.playbackProgress + offset), current.playbackProgress, current.totalDurationMs, current.playbackSpeed));
+        viewOffsets.set(pose, replayViewOffsetSeconds(Math.min(1, scanStartProgress + offset), current.playbackProgress, current.totalDurationMs, current.playbackSpeed));
       });
 
       const reachesOutro = current.animationPhase === 'outro'
@@ -720,8 +735,8 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
             break;
           }
           discoveryOffsetRef.current = viewOffsets.get(pose) ?? 0;
-          await warmPose(map, pose);
-          if (!cancelled && discoveryOffsetRef.current <= 8) warmVisibleView(map, discoveryScanTimeRef.current + discoveryOffsetRef.current);
+          await warmPose(map, pose, startupScan ? DISCOVERY_RENDER_WINDOW_MS : LIVE_DISCOVERY_RENDER_WINDOW_MS);
+          if (!cancelled && discoveryOffsetRef.current <= LIVE_VISIBLE_WARMUP_SECONDS) warmVisibleView(map, discoveryScanTimeRef.current + discoveryOffsetRef.current);
         }
         if (startupScan && !cancelled) {
           scannedValuesRef.current = startupValues;

@@ -228,7 +228,7 @@ describe('replay tile warmup camera', () => {
     const loadListener = map.once.mock.calls.find(([event]) => event === 'style.load')?.[1];
     act(() => { loadListener(); vi.advanceTimersByTime(1500); });
     expect(map.jumpTo).toHaveBeenCalledTimes(1);
-    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(90); });
     expect(map.jumpTo).toHaveBeenCalledTimes(2);
     unmount();
   });
@@ -289,13 +289,13 @@ describe('replay tile warmup camera', () => {
     act(() => { loadListener(); vi.advanceTimersByTime(1600); });
     const onLoading = map.on.mock.calls.find(([event]) => event === 'sourcedataloading')?.[1];
     act(() => {
-      for (let y = 0; y < 7; y++) onLoading({ sourceId: 'satellite', coord: { canonical: { z: 12, x: 20, y } } });
+      for (let y = 0; y < 11; y++) onLoading({ sourceId: 'satellite', coord: { canonical: { z: 12, x: 20, y } } });
     });
-    expect(requests).toHaveLength(6);
+    expect(requests).toHaveLength(10);
     await act(async () => { await vi.advanceTimersByTimeAsync(3200); });
     await act(async () => { requests[0].finish(); await Promise.resolve(); });
-    expect(requests).toHaveLength(7);
-    expect(requests[6].url).toContain('/12/6/20');
+    expect(requests).toHaveLength(11);
+    expect(requests[10].url).toContain('/12/10/20');
     unmount();
   });
 
@@ -311,7 +311,11 @@ describe('replay tile warmup camera', () => {
     }));
     const loadListener = map.once.mock.calls.find(([event]) => event === 'style.load')?.[1];
     act(() => { loadListener(); vi.advanceTimersByTime(1500); });
-    expect(map.jumpTo.mock.calls[0][0]).toEqual(expect.objectContaining({ center: [1.83, 41.58] }));
+    const firstCenter = map.jumpTo.mock.calls[0][0].center as [number, number];
+    expect(firstCenter[0]).toBeGreaterThan(1.83);
+    expect(firstCenter[0]).toBeLessThan(1.831);
+    expect(firstCenter[1]).toBeGreaterThan(41.58);
+    expect(firstCenter[1]).toBeLessThan(41.581);
     for (let i = 0; i < 26; i++) {
       await act(async () => { await vi.advanceTimersByTimeAsync(200); });
     }
