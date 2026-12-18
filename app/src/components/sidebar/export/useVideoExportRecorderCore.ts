@@ -63,7 +63,6 @@ import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
   CLOUD_MAX_RAISED_LEVELS,
   CLOUD_STUDIO_TILE_BUDGET,
-  isFastReplayFlyover,
   planStudioTileZoom,
   STUDIO_TILE_BUDGET,
   type StudioTileZoomPlan,
@@ -684,16 +683,12 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           return Math.max(most, poseMax);
         }, 0);
         const isCloudGpu = isHeadlessRenderMode();
-        const fastFlyover = isFastReplayFlyover(totalDistance, state.playback.totalDuration);
-        const preferHorizonUniformity =
-          tileDetail === 'smooth'
-          || (tileDetail === 'standard' && (isCloudGpu || fastFlyover));
-        const zoomOffset =
-          tileDetail === 'smooth'
-            ? -1
-            : tileDetail === 'high'
-              ? 0
-              : (fastFlyover ? -1 : 0);
+        // Keep full native imagery zoom for Standard and High (matching main /
+        // Dec 14 sharpness), moving the seam as far toward the horizon as the
+        // tile budget allows. Only explicit Smooth mode steps down -1 zoom to
+        // prioritize horizon uniformity over foreground sharpness.
+        const preferHorizonUniformity = tileDetail === 'smooth';
+        const zoomOffset = tileDetail === 'smooth' ? -1 : 0;
         return planStudioTileZoom({
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
@@ -716,7 +711,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,
     });
-  }, [totalDistance]);
+  }, []);
 
   const restoreStudioMapSettings = useCallback(() => {
     studioMapPresentationRestoreRef.current?.();
