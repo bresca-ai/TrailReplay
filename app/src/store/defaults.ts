@@ -66,7 +66,7 @@ export function createDefaultSettings(): AppSettings {
       showMarker: true,
       markerSize: 1.0,
       currentIcon: DEFAULT_ACTIVITY_ICON,
-      showCircle: true,
+      showCircle: false,
       showTrackLabels: false,
       trackLabel: 'Track 1',
       ghostTrailOpacity: 0.5,
