@@ -650,7 +650,7 @@ export const fr = {
     routeAnnotationsTitle: 'Annotations du parcours',
     routeAnnotationsHint: 'Ajoutez une légende transparente ou une note de parcours à la position actuelle. Les notes ralentissent le parcours pour faciliter la lecture.',
     presentationLabel: 'Présentation',
-annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqueur', annotationTextSize: 'Taille du texte des annotations', sharedTiming: "Durées par défaut de toutes les annotations", defaultPinLead: "Afficher le marqueur avant (s)", defaultSlowdown: "Ralentissement (s)", pinLeadOverride: "Anticipation du marqueur (s)", slowdownOverride: "Ralentissement personnalisé (s)", timingOverrideHint: "Laisser vide pour utiliser le réglage général.", markerFilled: 'Remplir le marqueur',     presentationMapCard: 'Légende sur la carte',
+annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqueur', annotationTextSize: 'Taille du texte des annotations', sharedTiming: "Durées par défaut de toutes les annotations", defaultPinLead: "Afficher le marqueur avant (s)", defaultSlowdown: "Ralentissement (s)", pinLeadOverride: "Anticipation du marqueur (s)", slowdownOverride: "Ralentissement personnalisé (s)", paceLabel: "Rythme", paceStop: "S’arrêter et ralentir", paceMoving: "Continuer (sans arrêt)", movingDisplay: "À l’écran en mouvement (s)", timingOverrideHint: "Laisser vide pour utiliser le réglage général.", markerFilled: 'Remplir le marqueur',     presentationMapCard: 'Légende sur la carte',
     presentationSidePanel: 'Note de parcours',
     codeLabel: "Code du ravitaillement",
     routeDetailsLabel: "Détails du parcours (distance · horaires)",

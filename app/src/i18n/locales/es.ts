@@ -650,7 +650,7 @@ export const es = {
     routeAnnotationsTitle: 'Anotaciones de ruta',
     routeAnnotationsHint: 'Añade una leyenda transparente o una nota de ruta en la posición actual. Las notas ralentizan el recorrido para poder leerlas.',
     presentationLabel: 'Presentación',
-annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del marcador', annotationTextSize: 'Tamaño del texto de las anotaciones', sharedTiming: "Tiempos predeterminados para todas las anotaciones", defaultPinLead: "Mostrar marcador antes (s)", defaultSlowdown: "Ralentización (s)", pinLeadOverride: "Antelación del marcador (s)", slowdownOverride: "Ralentización personalizada (s)", timingOverrideHint: "Déjalo vacío para usar el valor general.", markerFilled: 'Rellenar marcador',     presentationMapCard: 'Leyenda en el mapa',
+annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del marcador', annotationTextSize: 'Tamaño del texto de las anotaciones', sharedTiming: "Tiempos predeterminados para todas las anotaciones", defaultPinLead: "Mostrar marcador antes (s)", defaultSlowdown: "Ralentización (s)", pinLeadOverride: "Antelación del marcador (s)", slowdownOverride: "Ralentización personalizada (s)", paceLabel: "Ritmo", paceStop: "Parar y ralentizar", paceMoving: "Seguir en marcha (sin parar)", movingDisplay: "En pantalla en marcha (s)", timingOverrideHint: "Déjalo vacío para usar el valor general.", markerFilled: 'Rellenar marcador',     presentationMapCard: 'Leyenda en el mapa',
     presentationSidePanel: 'Nota de ruta',
     codeLabel: "Código del avituallamiento",
     routeDetailsLabel: "Datos de ruta (distancia · horario)",

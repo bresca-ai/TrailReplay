@@ -1,5 +1,5 @@
 import type { TextAnnotation } from '@/types';
-import { sidePanelVisible } from './annotationTiming';
+import { annotationSlowdownWeight, isMovingNote, sidePanelVisible } from './annotationTiming';
 
 export function getActivePlaybackAnnotationId(params: {
   annotations: TextAnnotation[];
@@ -19,13 +19,26 @@ export function getActivePlaybackAnnotationId(params: {
     return null;
   }
 
-  const sortedAnnotations = [...annotations].sort((a, b) => a.progress - b.progress);
+  const visible = annotations.filter((annotation) => sidePanelVisible(annotation, currentTime, totalDuration));
+  if (visible.length === 0) return null;
 
-  for (const annotation of sortedAnnotations) {
-    if (sidePanelVisible(annotation, currentTime, totalDuration)) return annotation.id;
+  // A stop owns the screen while its own slowdown dominates. Taking the first
+  // visible note in route order instead let a card sitting just before another
+  // keep the screen through most of the next one's hold, so the second note
+  // flashed by while the replay crawled under the first.
+  const stops = visible.filter((annotation) => !isMovingNote(annotation));
+  if (stops.length > 0) {
+    const ranked = stops.map((annotation) => ({
+      annotation,
+      weight: annotationSlowdownWeight(annotation, currentTime, totalDuration),
+      distance: Math.abs(annotation.progress * totalDuration - currentTime),
+    }));
+    ranked.sort((a, b) => (b.weight - a.weight) || (a.distance - b.distance) || (a.annotation.progress - b.annotation.progress));
+    return ranked[0].annotation.id;
   }
 
-  return null;
+  // Between stops, the most recently reached moving note is the one on screen.
+  return [...visible].sort((a, b) => b.progress - a.progress)[0].id;
 }
 
 /** Pins appear ahead of the text and remain through the annotation slowdown. */
