@@ -436,7 +436,17 @@ async function renderReplay({
   const finalOutputPath = path.join(workDir, 'final-output.mp4');
 
   const gpuEnabled = /^(1|true|yes)$/i.test(process.env.GPU_ENABLED || '');
-  const browserArgs = gpuEnabled
+  // On a Mac, GPU_ENABLED renders through Metal: Chromium has no Vulkan
+  // there, and SwiftShader would make a local render far slower than the
+  // machine allows.
+  const browserArgs = gpuEnabled && process.platform === 'darwin'
+    ? [
+        '--enable-webgl',
+        '--enable-gpu-rasterization',
+        '--ignore-gpu-blocklist',
+        '--use-angle=metal',
+      ]
+    : gpuEnabled
     ? [
         '--no-sandbox',
         '--disable-setuid-sandbox',
@@ -462,9 +472,14 @@ async function renderReplay({
         '--use-angle=swiftshader-webgl',
       ];
 
+  // A Mac already has Google Chrome, which renders through Metal; CHROME_CHANNEL
+  // picks another installed channel (or 'chromium' for Playwright's own build).
+  const browserChannel = gpuEnabled
+    ? process.env.CHROME_CHANNEL || (process.platform === 'darwin' ? 'chrome' : 'chromium')
+    : null;
   const browser = await chromium.launch({
     headless: true,
-    ...(gpuEnabled ? { channel: 'chromium' } : {}),
+    ...(browserChannel ? { channel: browserChannel } : {}),
     args: browserArgs,
   });
 
