@@ -9,6 +9,10 @@ import { chromium } from 'playwright';
 
 const execFileAsync = promisify(execFile);
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[worker] Unhandled promise rejection (caught by safety net):', reason);
+});
+
 const DEFAULT_APP_URL = 'http://localhost:5173';
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 const DEFAULT_RENDER_TIMEOUT_MS = 14 * 60 * 1000;
@@ -296,6 +300,12 @@ async function renderChunkOnPage({
     { renderQuality: quality || null, renderFps: fps || null, isGpu: gpuEnabled, cIndex: chunkIndex, cCount: chunkCount },
   );
 
+  if (chunkCount > 1 && chunkIndex > 0) {
+    // Stagger parallel chunk launches slightly so all 3 MapLibre 3D contexts
+    // don't spike GPU/tile initialization on the exact same millisecond.
+    await new Promise((resolve) => setTimeout(resolve, chunkIndex * 750));
+  }
+
   const downloadPromise = useFfmpegSink ? null : page.waitForEvent('download', { timeout: timeoutMs });
 
   await page.evaluate(async () => {
@@ -308,9 +318,15 @@ async function renderChunkOnPage({
   const abortPromise = new Promise((_, reject) => {
     abortReject = reject;
   });
+  // Prevent Node 22 from crashing the whole container on an unhandled rejection
+  // if abortReject fires while useFfmpegSink is racing sinkCompletedPromise.
+  abortPromise.catch(() => {});
+  if (sinkCompletedPromise) sinkCompletedPromise.catch(() => {});
+
   const progressTimer = setInterval(async () => {
     try {
       if (dialogMessages.length > 0) {
+        clearInterval(progressTimer);
         const err = new Error(`Browser alert blocked export: ${dialogMessages.join('; ')}`);
         sinkCompletedReject(err);
         abortReject(err);
@@ -320,7 +336,9 @@ async function renderChunkOnPage({
       if (status && typeof status.exportProgress === 'number') {
         if (!status.isExporting && status.exportProgress === 0) {
           idleChecks += 1;
-          if (idleChecks >= 10) {
+          // Allow up to 60s (40 * 1.5s) for heavy 3-tab GPU + tile warm-up before aborting.
+          if (idleChecks >= 40) {
+            clearInterval(progressTimer);
             const err = new Error(`Chunk ${chunkIndex} export did not start (stage: ${status.exportStage || 'idle'})`);
             sinkCompletedReject(err);
             abortReject(err);
@@ -343,6 +361,7 @@ async function renderChunkOnPage({
     if (useFfmpegSink) {
       await Promise.race([
         sinkCompletedPromise,
+        abortPromise,
         new Promise((_, reject) =>
           setTimeout(() => reject(new Error(`Chunk ${chunkIndex} timed out after ${timeoutMs}ms`)), timeoutMs),
         ),
