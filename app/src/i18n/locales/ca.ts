@@ -959,6 +959,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     cloudRenderEmailNotice: 'Pots tancar aquesta pestanya tranquil·lament. T’enviarem l’enllaç de descàrrega a {email} quan el vídeo estigui llest.',
     cloudRenderQueued: 'A la cua · {count} davant',
     cloudRenderRendering: 'Renderitzant',
+    cloudRenderReady: 'El teu vídeo al núvol està llest',
     cloudRenderTimeLeft: 'falten {eta}',
     cloudRenderSavePromptTitle: 'Vols desar el projecte abans de marxar?',
     cloudRenderSavePromptBody: 'El teu vídeo s’està generant als nostres servidors i t’arribarà per correu. Descarrega ara una còpia .replay per poder editar la ruta, fotos o ajustos més endavant.',

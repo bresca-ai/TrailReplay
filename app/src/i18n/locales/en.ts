@@ -970,6 +970,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     cloudRenderEmailNotice: 'You can safely close this tab. We will email the download link to {email} when your video is ready.',
     cloudRenderQueued: 'Queued · {count} ahead',
     cloudRenderRendering: 'Rendering',
+    cloudRenderReady: 'Your cloud video is ready',
     cloudRenderTimeLeft: '{eta} left',
     cloudRenderSavePromptTitle: 'Save your project before leaving?',
     cloudRenderSavePromptBody: 'Your video is rendering on our servers and will arrive by email. Download a .replay copy now so you can re-edit your route, photos, or settings later.',

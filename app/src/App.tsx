@@ -3,6 +3,7 @@ import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
 import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
+import { CloudRenderStatusBanner } from '@/components/app/CloudRenderStatusBanner';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
 import { lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from 'react';
@@ -862,6 +863,7 @@ function App() {
         </main>
         
         <WaypointImportDialog />
+        <CloudRenderStatusBanner />
         <Toaster 
           position="bottom-right"
           toastOptions={{

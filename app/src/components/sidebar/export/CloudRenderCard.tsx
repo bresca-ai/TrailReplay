@@ -14,6 +14,12 @@ import { useAppStore } from '@/store/useAppStore';
 import { trackEvent } from '@/utils/analytics';
 import { buildReplayArchive } from '@/utils/projectFile/buildReplayArchive';
 import { formatExportEta } from './exportWatchdog';
+import {
+  clearActiveCloudRender,
+  loadActiveCloudRender,
+  RENDER_API_BASE,
+  saveActiveCloudRender,
+} from './cloudRenderStorage';
 
 type Props = {
   disabled: boolean;
@@ -34,11 +40,6 @@ type RenderJobState = {
 };
 
 const POLL_INTERVAL_MS = 3000;
-const DEFAULT_RENDER_WORKER_URL = 'https://trailreplay-render-worker.reserbee.workers.dev';
-const RENDER_API_BASE = (
-  (import.meta.env.VITE_RENDER_WORKER_URL as string | undefined)
-  ?? DEFAULT_RENDER_WORKER_URL
-).replace(/\/$/, '');
 
 function sendCloudAnalytics(
   event: string,
@@ -97,11 +98,16 @@ async function readErrorMessage(response: Response): Promise<string> {
 }
 
 export function CloudRenderCard({ disabled, t }: Props) {
+  const initialStored = loadActiveCloudRender();
   const [expanded, setExpanded] = useState(true);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialStored?.email ?? '');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [job, setJob] = useState<RenderJobState | null>(null);
+  const [job, setJob] = useState<RenderJobState | null>(() =>
+    initialStored
+      ? { jobId: initialStored.jobId, status: 'queued', progress: 0 }
+      : null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [savePromptArchive, setSavePromptArchive] = useState<Blob | null>(null);
 
@@ -121,6 +127,11 @@ export function CloudRenderCard({ disabled, t }: Props) {
         const response = await fetch(`${RENDER_API_BASE}/api/render-jobs/${encodeURIComponent(jobId)}`);
         if (cancelled) return;
         if (!response.ok) {
+          if (response.status === 404) {
+            clearActiveCloudRender();
+            setJob(null);
+            return;
+          }
           const message = await readErrorMessage(response);
           if (cancelled) return;
           setError(message);
@@ -247,6 +258,7 @@ export function CloudRenderCard({ disabled, t }: Props) {
 
       useAppStore.getState().resetPlayback?.();
       useAppStore.getState().play?.();
+      saveActiveCloudRender({ jobId: data.jobId, email: email.trim() });
       setSavePromptArchive(archive);
       setJob({
         jobId: data.jobId,

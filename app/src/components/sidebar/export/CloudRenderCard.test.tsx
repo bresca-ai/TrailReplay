@@ -29,6 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
   mockBuildReplayArchive.mockReset();
@@ -199,5 +200,27 @@ describe('CloudRenderCard', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores a pending cloud render job after page reload', async () => {
+    window.localStorage.setItem(
+      'trailreplay-active-cloud-render-v1',
+      JSON.stringify({ jobId: 'job-restored', email: 'runner@example.com', createdAt: Date.now() }),
+    );
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 'rendering', progress: 68, estimatedRemainingSeconds: 90 }), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<CloudRenderCard disabled={false} t={t} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('export.cloudRenderQueued');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/render-jobs/job-restored'));
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
   });
 });
