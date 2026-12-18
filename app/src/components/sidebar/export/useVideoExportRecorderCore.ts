@@ -61,6 +61,7 @@ import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
+  isFastReplayFlyover,
   planStudioTileZoom,
   STUDIO_TILE_BUDGET,
   type StudioTileZoomPlan,
@@ -666,20 +667,19 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           return Math.max(most, map.coveringTiles(options).length);
         }, 0);
         const isCloudGpu = isHeadlessRenderMode();
+        const fastFlyover = isFastReplayFlyover(totalDistance, state.playback.totalDuration);
         return planStudioTileZoom({
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
           maxTilesFor,
           detail: tileDetail,
-          // Keep the 600-tile budget with preferHorizonUniformity so Cloud GPU
-          // steps down 1 zoom level (native - 1) to reach the far horizon fast
-          // instead of downloading 2,000+ native tiles.
           budget: STUDIO_TILE_BUDGET,
           maxRaisedLevels: 3,
-          preferHorizonUniformity: isCloudGpu,
-          // Skip the closest zoom level in Cloud Studio renders so Esri's
-          // closest-zoom colour shift never appears in the foreground/coast.
-          zoomOffset: isCloudGpu ? -1 : 0,
+          preferHorizonUniformity: isCloudGpu || fastFlyover,
+          // Fast flyovers (>= 2 km/s of replay speed, e.g. >60 km in 30 s) skip
+          // the closest imagery zoom level on both Website & Cloud exports so
+          // Esri's closest-zoom colour shifts never appear.
+          zoomOffset: fastFlyover ? -1 : 0,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
         });
       } : undefined,
@@ -691,7 +691,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       mapStyle: state.settings.mapStyle,
       resolution: state.videoExportSettings.resolution,
     });
-  }, []);
+  }, [totalDistance]);
 
   const restoreStudioMapSettings = useCallback(() => {
     studioMapPresentationRestoreRef.current?.();

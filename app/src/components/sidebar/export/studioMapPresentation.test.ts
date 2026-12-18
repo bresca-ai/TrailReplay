@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyStudioMapPresentation } from './studioMapPresentation';
-import { STUDIO_DETAIL_FADE_END_RATIO, STUDIO_DETAIL_FULL_RATIO, planStudioTileZoom, withStudioForegroundDetail, withStudioTileZoomPlan, type TileZoomCalculator } from './studioTileDetail';
+import {
+  isFastReplayFlyover,
+  STUDIO_DETAIL_FADE_END_RATIO,
+  STUDIO_DETAIL_FULL_RATIO,
+  planStudioTileZoom,
+  withStudioForegroundDetail,
+  withStudioTileZoomPlan,
+  type TileZoomCalculator,
+} from './studioTileDetail';
 import { WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO } from '@/components/map/basemapTileLod';
 
 function createMap() {
@@ -140,6 +148,14 @@ describe('studio map presentation', () => {
           preferHorizonUniformity: true,
         }),
       ).toEqual({ zoom: 12, fromZoom: 9, maxTiles: 800 });
+    });
+
+    it('detects fast flyover replays (>= 2 km/s) so both website and cloud exports skip the closest zoom level', () => {
+      expect(isFastReplayFlyover(10_000, 30_000)).toBe(false); // 10 km in 30s = 0.33 km/s
+      expect(isFastReplayFlyover(45_000, 30_000)).toBe(false); // 45 km in 30s = 1.5 km/s
+      expect(isFastReplayFlyover(60_000, 30_000)).toBe(true);  // 60 km in 30s = 2.0 km/s
+      expect(isFastReplayFlyover(558_000, 60_000)).toBe(true); // 558 km in 60s = 9.3 km/s
+      expect(isFastReplayFlyover(100_000, 0)).toBe(false);
     });
 
     it('installs the plan on the basemap source and reports it', () => {

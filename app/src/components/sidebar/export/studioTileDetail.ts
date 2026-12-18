@@ -84,6 +84,20 @@ export interface StudioTileZoomPlan {
  * an ordinary laptop GPU holds alongside terrain without losing the context
  * (914 tiles lost it on an M-series Mac in a 45 s 5-island export).
  */
+/**
+ * Replay ground speed (km per second of video) above which skipping the closest
+ * satellite imagery zoom level produces a much cleaner, seam-free result
+ * (e.g., >60 km in a 30 s video or >120 km in a 60 s video).
+ */
+export const FAST_REPLAY_KM_PER_SECOND = 2.0;
+
+export function isFastReplayFlyover(totalDistanceMeters: number, routeDurationMs: number): boolean {
+  if (!Number.isFinite(totalDistanceMeters) || !Number.isFinite(routeDurationMs) || routeDurationMs <= 0) {
+    return false;
+  }
+  return totalDistanceMeters / routeDurationMs >= FAST_REPLAY_KM_PER_SECOND;
+}
+
 export const STUDIO_TILE_BUDGET = 600;
 
 /**
