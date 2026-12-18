@@ -234,6 +234,13 @@ export interface TextAnnotation {
   markerFilled?: boolean;
   /** Additional playback time spent easing through this point, in ms. */
   holdDuration?: number;
+  /**
+   * `stop` (default) eases the marker down around the point while the note is
+   * read. `moving` keeps the replay at normal speed: the note is shown on
+   * screen for `displayDuration` as the marker carries on, and `holdDuration`
+   * is ignored — for context ("how it works") that needs no stop.
+   */
+  pace?: 'stop' | 'moving';
   /** Optional authored wording for each UI language. Missing languages use title/subtitle. */
   translations?: Partial<Record<LanguageCode, { title: string; subtitle?: string; eyebrow?: string; meta?: string; description?: string }>>;
 }

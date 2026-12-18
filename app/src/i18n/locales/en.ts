@@ -658,7 +658,7 @@ export const en = {
     routeAnnotationsTitle: 'Route Annotations',
     routeAnnotationsHint: 'Add a transparent map caption or field note at the current playback position. Field notes slow the replay so viewers can read them.',
     presentationLabel: 'Presentation',
-annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotationTextSize: 'Annotation text size', sharedTiming: "Default timing for all annotations", defaultPinLead: "Pin appears before (sec)", defaultSlowdown: "Slowdown (sec)", pinLeadOverride: "Pin lead override (sec)", slowdownOverride: "Slowdown override (sec)", timingOverrideHint: "Leave blank to use the shared setting.", markerFilled: 'Fill marker',     presentationMapCard: 'Map caption',
+annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotationTextSize: 'Annotation text size', sharedTiming: "Default timing for all annotations", defaultPinLead: "Pin appears before (sec)", defaultSlowdown: "Slowdown (sec)", pinLeadOverride: "Pin lead override (sec)", slowdownOverride: "Slowdown override (sec)", paceLabel: "Pace", paceStop: "Stop and slow down", paceMoving: "Keep moving (no stop)", movingDisplay: "On screen while moving (sec)", timingOverrideHint: "Leave blank to use the shared setting.", markerFilled: 'Fill marker',     presentationMapCard: 'Map caption',
     presentationSidePanel: 'Field note',
     codeLabel: "Station code",
     routeDetailsLabel: "Route details (distance · hours)",

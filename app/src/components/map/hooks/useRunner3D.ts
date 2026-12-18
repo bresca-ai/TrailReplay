@@ -85,7 +85,7 @@ export function useRunner3D({ mapRef, markerRef, icon, coordinates, completedCoo
             const map = mapRef.current;
             if (!map) return;
             const { coordinates: route, progress: routeProgress } = state.current;
-            const heading = markerRouteHeading(state.current.completedCoordinates, markerRef.current?.getPosition() ?? null)
+            const heading = markerRouteHeading(state.current.completedCoordinates, markerRef.current?.getPosition() ?? null, (c) => map.project(c))
               ?? getRouteBearingAtProgress(route, routeProgress);
             steering = steerMarker(steering, heading, time);
             if (renderTransition(canvas, time, steering.heading, map)) return;

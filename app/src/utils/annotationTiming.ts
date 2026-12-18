@@ -4,10 +4,23 @@ import type { TextAnnotation } from '@/types';
  * raised-cosine density gives a continuous change of speed at both ends and
  * never makes the marker completely stationary. */
 const APPROACH_MS = 500;
+/** A moving note fades in this far ahead of its point so it is readable on arrival. */
+const MOVING_LEAD_MS = 250;
+const DEFAULT_MOVING_DISPLAY_MS = 5000;
+
+/** A moving note is read while the marker keeps its normal speed. */
+export function isMovingNote(annotation: Pick<TextAnnotation, 'pace'>): boolean {
+  return annotation.pace === 'moving';
+}
+
+function holdFor(annotation: TextAnnotation, defaultHoldDuration: number): number {
+  if (isMovingNote(annotation)) return 0;
+  return Math.max(0, annotation.holdDuration ?? defaultHoldDuration);
+}
 
 export function annotationExtraTime(routeTime: number, totalDuration: number, annotations: TextAnnotation[], defaultHoldDuration = 5000): number {
   return annotations.reduce((extra, annotation) => {
-    const duration = Math.max(0, annotation.holdDuration ?? defaultHoldDuration);
+    const duration = holdFor(annotation, defaultHoldDuration);
     if (!duration || !totalDuration) return extra;
     const arrival = annotation.progress * totalDuration;
     const start = Math.max(0, arrival - APPROACH_MS);
@@ -25,21 +38,28 @@ export function playbackTimeForRoute(routeTime: number, totalDuration: number, a
 }
 
 /**
+ * How much one annotation slows the replay at `routeTime`: its share of
+ * {@link annotationPlaybackRate} above 1. Zero outside its slowdown and for
+ * moving notes. It is what decides which of two nearby stops owns the screen.
+ */
+export function annotationSlowdownWeight(annotation: TextAnnotation, routeTime: number, totalDuration: number, defaultHoldDuration = 5000): number {
+  const duration = holdFor(annotation, defaultHoldDuration);
+  if (!duration || !totalDuration) return 0;
+  const arrival = annotation.progress * totalDuration;
+  const start = Math.max(0, arrival - APPROACH_MS);
+  const end = Math.min(totalDuration, arrival + APPROACH_MS);
+  if (end <= start || routeTime <= start || routeTime >= end) return 0;
+  const x = (routeTime - start) / (end - start);
+  const addedDuration = Math.max(0, duration - (end - start));
+  return (addedDuration / (end - start)) * (1 - Math.cos(2 * Math.PI * x));
+}
+
+/**
  * How many milliseconds of output time one millisecond of route time occupies.
  * It is 1 away from a field note and rises smoothly through its slowdown.
  */
 export function annotationPlaybackRate(routeTime: number, totalDuration: number, annotations: TextAnnotation[], defaultHoldDuration = 5000): number {
-  return annotations.reduce((rate, annotation) => {
-    const duration = Math.max(0, annotation.holdDuration ?? defaultHoldDuration);
-    if (!duration || !totalDuration) return rate;
-    const arrival = annotation.progress * totalDuration;
-    const start = Math.max(0, arrival - APPROACH_MS);
-    const end = Math.min(totalDuration, arrival + APPROACH_MS);
-    if (end <= start || routeTime <= start || routeTime >= end) return rate;
-    const x = (routeTime - start) / (end - start);
-    const addedDuration = Math.max(0, duration - (end - start));
-    return rate + (addedDuration / (end - start)) * (1 - Math.cos(2 * Math.PI * x));
-  }, 1);
+  return annotations.reduce((rate, annotation) => rate + annotationSlowdownWeight(annotation, routeTime, totalDuration, defaultHoldDuration), 1);
 }
 
 /**
@@ -69,7 +89,16 @@ export function routeTimeForPlayback(elapsed: number, totalDuration: number, ann
   return (low + high) / 2;
 }
 
+/**
+ * Whether the note can be on screen at `routeTime`. A stop is visible through
+ * its slowdown; a moving note from just before its point for `displayDuration`
+ * of route time, which away from stops is the same as on-screen time.
+ */
 export function sidePanelVisible(annotation: TextAnnotation, routeTime: number, totalDuration: number): boolean {
   const arrival = annotation.progress * totalDuration;
+  if (isMovingNote(annotation)) {
+    const display = annotation.displayDuration > 0 ? annotation.displayDuration : DEFAULT_MOVING_DISPLAY_MS;
+    return routeTime >= Math.max(0, arrival - MOVING_LEAD_MS) && routeTime <= Math.min(totalDuration, arrival + display);
+  }
   return routeTime >= Math.max(0, arrival - APPROACH_MS) && routeTime <= Math.min(totalDuration, arrival + APPROACH_MS);
 }

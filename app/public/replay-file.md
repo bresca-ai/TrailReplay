@@ -203,6 +203,24 @@ The top-level text is the fallback when a language is missing. Older annotations
 combining fields in `title` and `subtitle` still display, but new recipes
 should use the separate fields. The panel disappears for the final zoom-out.
 
+Not every note needs a stop. Give it `"pace": "moving"` and the replay keeps
+its normal speed: the note is shown on screen for `displayDuration` ms from its
+point while the camera keeps following the marker, and `holdDuration` is
+ignored. Use it for context the viewer can read on the go, such as how the
+event works, and keep stops for the places where the marker should pause
+(checkpoints, summits, the finish). A stop always takes the screen over a
+moving note; the moving note returns afterwards if its time is not up.
+
+```json
+{ "track": 0, "km": 2, "pace": "moving", "displayDuration": 7000,
+  "presentation": "side-panel", "code": "INFO", "title": "Cómo funciona",
+  "meta": "275 km · 54 h", "description": "Autosuficiente y sin asistencia.",
+  "logo": "pinhead:compass" }
+```
+
+When two stops are close together, each one is on screen for its own slowdown,
+so a checkpoint just before a leg card no longer hides the card.
+
 Pinhead is a CC0 library already bundled by TrailReplay. Agents do not need to
 add a new icon asset or ask for a limited icon list: any non-sensitive ID in
 the bundled Pinhead index can be used as `pinhead:<icon id>`. Choose the ID by

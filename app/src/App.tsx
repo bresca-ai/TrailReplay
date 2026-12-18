@@ -35,6 +35,7 @@ import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { getCropPreviewMetrics, getVideoCropPreviewMetrics, type CropPreviewMetrics } from '@/utils/crop';
 import { getActivePlaybackAnnotationId } from '@/utils/playbackAnnotations';
+import { isMovingNote } from '@/utils/annotationTiming';
 import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
@@ -576,7 +577,7 @@ function App() {
     totalDuration: playback.totalDuration,
     phase: animationPhase,
   }), [animationPhase, playback.currentTime, playback.totalDuration, playback.routeTimingMode, textAnnotations, journeySegments, tracks]);
-  const screenAnnotation = textAnnotations.find(annotation => annotation.id === activeTextAnnotationId && annotation.presentation !== 'side-panel');
+  const screenAnnotation = textAnnotations.find(annotation => annotation.id === activeTextAnnotationId && (annotation.presentation !== 'side-panel' || isMovingNote(annotation)));
   const localizedScreenAnnotation = useMemo(() => screenAnnotation ? localizedAnnotation(screenAnnotation, settings.language) : null, [screenAnnotation, settings.language]);
   const annotationFrame = (activePanel === 'export' || isExporting) ? annotationCropMetrics : null;
   const annotationNarrow = annotationFrame ? isNarrowFrame(annotationFrame.frameWidth, annotationFrame.frameHeight) : isNarrowScreen;

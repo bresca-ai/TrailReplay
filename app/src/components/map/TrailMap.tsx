@@ -55,6 +55,7 @@ import { useMapControlLabels } from './hooks/useMapControlLabels';
 import type { CropPreviewMetrics } from '@/utils/crop';
 import { loadRouteTerrainPlan, registerAerialTerrainPlan, terrainPlanBearing, trailingFlightBearing, unregisterAerialTerrainPlan } from '@/utils/aerialTerrainPlan';
 import { cinematicAnchorSmoothingHalfWindow } from '@/components/map/cameraUtils';
+import { isMovingNote } from '@/utils/annotationTiming';
 
 interface TrailMapProps {
   activeTextAnnotationId?: string | null;
@@ -424,6 +425,9 @@ export function TrailMap(_props: TrailMapProps) {
   // presentation: the camera keeps following and the marker stays visible.
   const activeSectionCard = activeMarker && textAnnotations.find(annotation => annotation.id === _props.activeTextAnnotationId
     && annotation.routeSectionSegmentId === activeMarker.segmentId);
+  // A moving note is read while the replay carries on at normal speed: the
+  // camera keeps following and the marker stays on screen, as for a leg card.
+  const activeMovingNote = textAnnotations.some(annotation => annotation.id === _props.activeTextAnnotationId && isMovingNote(annotation));
 
   useTrailPlaybackCamera({
     activeTrack,
@@ -432,7 +436,7 @@ export function TrailMap(_props: TrailMapProps) {
     introStageOverrides,
     locationChapters: settings.locationChapters,
     locationChapterCameraCue: locationChapter.cameraCueRef,
-    activeTextAnnotationId: activeSectionCard ? null : _props.activeTextAnnotationId ?? null,
+    activeTextAnnotationId: activeSectionCard || activeMovingNote ? null : _props.activeTextAnnotationId ?? null,
     allCoordinates,
     cameraCoordinates: cameraPathCoordinates,
     aerialTerrainPlan: matchingTerrainPlan?.plan ?? null,

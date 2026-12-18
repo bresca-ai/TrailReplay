@@ -647,7 +647,7 @@ export const de = {
     routeAnnotationsTitle: 'Routenanmerkungen',
     routeAnnotationsHint: 'Füge an der aktuellen Position eine transparente Kartenbeschriftung oder Routennotiz hinzu. Notizen verlangsamen die Wiedergabe zum Lesen.',
     presentationLabel: 'Darstellung',
-annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgröße', annotationTextSize: 'Größe des Anmerkungstexts', sharedTiming: "Standardzeiten für alle Anmerkungen", defaultPinLead: "Markierung vorher anzeigen (s)", defaultSlowdown: "Verlangsamung (s)", pinLeadOverride: "Vorlauf der Markierung (s)", slowdownOverride: "Eigene Verlangsamung (s)", timingOverrideHint: "Leer lassen, um die allgemeine Einstellung zu verwenden.", markerFilled: 'Markierung ausfüllen',     presentationMapCard: 'Kartenbeschriftung',
+annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgröße', annotationTextSize: 'Größe des Anmerkungstexts', sharedTiming: "Standardzeiten für alle Anmerkungen", defaultPinLead: "Markierung vorher anzeigen (s)", defaultSlowdown: "Verlangsamung (s)", pinLeadOverride: "Vorlauf der Markierung (s)", slowdownOverride: "Eigene Verlangsamung (s)", paceLabel: "Tempo", paceStop: "Anhalten und verlangsamen", paceMoving: "Weiterfahren (ohne Halt)", movingDisplay: "Anzeigedauer in Bewegung (s)", timingOverrideHint: "Leer lassen, um die allgemeine Einstellung zu verwenden.", markerFilled: 'Markierung ausfüllen',     presentationMapCard: 'Kartenbeschriftung',
     presentationSidePanel: 'Routennotiz',
     codeLabel: "Stationscode",
     routeDetailsLabel: "Routendetails (Entfernung · Zeiten)",

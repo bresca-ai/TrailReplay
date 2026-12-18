@@ -135,6 +135,7 @@ function annotationFrom(
     presentation,
     ...(spec.logo ? { logo: spec.logo } : {}),
     ...(holdDuration !== undefined ? { holdDuration } : {}),
+    ...(spec.pace === 'moving' ? { pace: 'moving' as const } : {}),
     ...(spec.translations ? { translations: spec.translations } : {}),
   };
 }
