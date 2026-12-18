@@ -515,10 +515,10 @@ async function renderReplay({
       { base64: replayBase64 },
     );
 
-    // Default to 1 continuous take so smooth-follow camera & markers have zero
-    // cut seams; opt into multi-tab chunking explicitly via PARALLEL_CHUNKS=3.
+    // Default to 3 parallel chunks on NVIDIA L4 GPU (each chunk snaps & runs
+    // 60-frame camera convergence + full tile/terrain settle for seamless joins).
     const requestedChunks = gpuEnabled
-      ? Math.max(1, Math.min(4, Number(process.env.PARALLEL_CHUNKS || 1)))
+      ? Math.max(1, Math.min(4, Number(process.env.PARALLEL_CHUNKS || 3)))
       : 1;
     const effectiveDurationMs = loaded?.totalDurationMs > 0 ? loaded.totalDurationMs : 30_000;
     const chunkCount =

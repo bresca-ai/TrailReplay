@@ -63,7 +63,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     frameRequestRef, frameCleanupRef, cachedLogoRef, studioQualityRef, studioStatsRef, wakeLockRef, hiddenSinceRef,
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
-    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, captureDeterministicPhase, capturePictureHold, captureVideoHold,
+    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
     waitForVideoPopup,
   } = useVideoExportRecorderCore(options);
 
@@ -343,6 +343,16 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       }
       store.setCinematicPlayed(true);
       store.setAnimationPhase('playing');
+      // Snap camera directly to the route pose 60 frames (~2s) before the seam
+      // so exponential smoothing never starts from the overview camera.
+      const warmOriginTime = routeTimeForPlayback(
+        Math.min(outputDurationMs, chunkBounds.warmupStartFrame * frameDurationMs),
+        routeDurationMs,
+        annotations,
+        store.settings.annotationHoldDuration ?? 5000,
+      );
+      const warmOriginProgress = routeDurationMs > 0 ? warmOriginTime / routeDurationMs : 0;
+      jumpToRouteProgress(warmOriginProgress);
       for (let warm = chunkBounds.warmupStartFrame; warm < chunkBounds.startFrame; warm += 1) {
         if (!isRecordingRef.current || recordingCancelledRef.current) return;
         const warmTime = routeTimeForPlayback(
@@ -354,8 +364,11 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
         const warmProgress = routeDurationMs > 0 ? warmTime / routeDurationMs : 1;
         setStudioMapTime(warm * frameDurationMs);
         useAppStore.getState().setPlayback({ isPlaying: true, currentTime: warmTime, progress: warmProgress });
-        await waitForMapFrame();
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       }
+      // Fully settle satellite tiles, 3D terrain DEMs, and place markers before
+      // encoding the first frame of this parallel chunk.
+      await waitForExportFrame();
     }
 
     store.setCinematicPlayed(true);
@@ -482,7 +495,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     }
 
     if (!recordingCancelledRef.current) finishRecording();
-  }, [captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
+  }, [captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, jumpToRouteProgress, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
 
   useEffect(() => {
     if (!isRecordingRef.current) return;

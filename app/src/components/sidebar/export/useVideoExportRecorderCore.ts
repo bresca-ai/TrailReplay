@@ -1002,6 +1002,37 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     }
   }, []);
 
+  const jumpToRouteProgress = useCallback((progress: number) => {
+    const map = mapGlobalRef.current;
+    if (!map || cameraPathCoordinates.length < 2) return;
+    const state = useAppStore.getState();
+    const pose = getReplayWarmupPose({
+      cameraMode: replayCameraMode,
+      cinematicKeyframes,
+      aerialTerrainPlan: null,
+      cameraStability: cameraSettings.cameraStability,
+      totalDurationMs: state.playback.totalDuration,
+      coordinates: cameraPathCoordinates,
+      elevationData,
+      followBehindZoomLevel: cameraSettings.followBehindZoomLevel,
+      followBehindPitch: cameraSettings.followBehindPitch,
+      cinematicZoomOffset: cameraSettings.cinematicZoomOffset,
+      cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
+      progress: Math.max(0, Math.min(1, progress)),
+    });
+    if (pose) map.jumpTo(pose);
+  }, [
+    cameraPathCoordinates,
+    cameraSettings.cameraStability,
+    cameraSettings.cinematicPitchOffset,
+    cameraSettings.cinematicZoomOffset,
+    cameraSettings.followBehindPitch,
+    cameraSettings.followBehindZoomLevel,
+    cinematicKeyframes,
+    elevationData,
+    replayCameraMode,
+  ]);
+
   return {
     t, language, studioDelivery, videoExportSettings, mapStyle, show3DTerrain, tracks,
     visibleStats, pictures, videos, journeySegments, cameraSettings, playback, animationPhase,
@@ -1013,7 +1044,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     frameRequestRef, frameCleanupRef, cachedLogoRef, studioQualityRef, studioStatsRef, wakeLockRef, hiddenSinceRef,
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
-    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, captureDeterministicPhase, capturePictureHold, captureVideoHold,
+    applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
     waitForVideoPopup,
   };
 }

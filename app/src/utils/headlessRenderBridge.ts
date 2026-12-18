@@ -48,7 +48,9 @@ export function computeRenderChunkBounds(
   return {
     startFrame,
     endFrame,
-    warmupStartFrame: safeIndex === 0 ? startFrame : Math.max(1, startFrame - 5),
+    // 60 frames (~2s at 30fps) of fast non-encoded camera convergence so
+    // exponential camera smoothing matches chunk k-1's pose seamlessly.
+    warmupStartFrame: safeIndex === 0 ? startFrame : Math.max(1, startFrame - 60),
     includeIntro: safeIndex === 0,
     includeOutro: safeIndex === chunkCount - 1,
   };

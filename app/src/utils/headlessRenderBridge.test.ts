@@ -131,8 +131,8 @@ describe('headlessRenderBridge', () => {
       const c1 = computeRenderChunkBounds(900, 1, 3);
       const c2 = computeRenderChunkBounds(900, 2, 3);
       expect(c0).toEqual({ startFrame: 1, endFrame: 300, warmupStartFrame: 1, includeIntro: true, includeOutro: false });
-      expect(c1).toEqual({ startFrame: 301, endFrame: 600, warmupStartFrame: 296, includeIntro: false, includeOutro: false });
-      expect(c2).toEqual({ startFrame: 601, endFrame: 900, warmupStartFrame: 596, includeIntro: false, includeOutro: true });
+      expect(c1).toEqual({ startFrame: 301, endFrame: 600, warmupStartFrame: 241, includeIntro: false, includeOutro: false });
+      expect(c2).toEqual({ startFrame: 601, endFrame: 900, warmupStartFrame: 541, includeIntro: false, includeOutro: true });
       expect(computeRenderChunkBounds(45, 0, 3)).toEqual({
         startFrame: 1,
         endFrame: 45,
