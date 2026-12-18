@@ -10,6 +10,8 @@ export interface Env {
   RENDER_WORKER_SECRET: string;
   /** Optional external scale-to-zero GPU worker URL (e.g. Cloud Run NVIDIA L4 or Modal). */
   GPU_WORKER_URL?: string;
+  /** Maximum concurrent rendering jobs allowed across GPU instances (defaults to 2 to match Cloud Run max-instances=2). */
+  MAX_CONCURRENT_RENDERS?: string;
   /** Ko-fi webhook verification token for automatic single-use render codes. */
   KOFI_VERIFICATION_TOKEN?: string;
   /** Admin email to notify immediately when any render fails (defaults to alex@bresca.ai). */
@@ -22,6 +24,40 @@ export interface Env {
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 const LEASE_TIMEOUT_MS = 10 * 60 * 1000;
+const DEFAULT_MAX_CONCURRENT_RENDERS = 2;
+const AVG_GPU_RENDER_SECONDS = 480;
+
+function getMaxConcurrentRenders(env: Env): number {
+  const parsed = Number(env.MAX_CONCURRENT_RENDERS);
+  if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 10) {
+    return Math.floor(parsed);
+  }
+  return DEFAULT_MAX_CONCURRENT_RENDERS;
+}
+
+async function countActiveRenders(db: D1Database): Promise<number> {
+  const staleBefore = new Date(Date.now() - LEASE_TIMEOUT_MS).toISOString();
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM render_jobs
+       WHERE status = 'rendering' AND updated_at >= ?`,
+    )
+    .bind(staleBefore)
+    .first<{ cnt: number }>();
+  return Number(row?.cnt ?? 0);
+}
+
+async function wakeNextQueuedIfCapacity(env: Env): Promise<void> {
+  const maxConcurrent = getMaxConcurrentRenders(env);
+  const active = await countActiveRenders(env.LEADS_DB);
+  if (active >= maxConcurrent) return;
+  const queued = await env.LEADS_DB.prepare(
+    `SELECT id FROM render_jobs WHERE status = 'queued' ORDER BY created_at ASC LIMIT 1`,
+  ).first<{ id: string }>();
+  if (queued) {
+    await wakeRenderWorker(env);
+  }
+}
 const EMAIL_BRAND = '#1d3b32';
 const EMAIL_ACCENT = '#e2703a';
 const EMAIL_LOGO_URL = 'https://trailreplay.com/media/images/simplelogo.png';
@@ -816,9 +852,24 @@ export default {
         );
       }
 
-      ctx.waitUntil(
-        wakeRenderWorker(env).catch((err) => console.error('Failed to wake render worker:', err)),
-      );
+      const maxConcurrent = getMaxConcurrentRenders(env);
+      const activeRendering = await countActiveRenders(env.LEADS_DB);
+      if (activeRendering < maxConcurrent) {
+        ctx.waitUntil(
+          wakeRenderWorker(env).catch((err) => console.error('Failed to wake render worker:', err)),
+        );
+      }
+
+      const queuedAheadRow = await env.LEADS_DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM render_jobs WHERE status = 'queued' AND created_at < ?`,
+      )
+        .bind(now)
+        .first<{ cnt: number }>();
+      const queuedAhead = Number(queuedAheadRow?.cnt ?? 0);
+      const queuePosition = activeRendering >= maxConcurrent ? queuedAhead + 1 : queuedAhead;
+      const estimatedWaitSeconds = queuePosition > 0
+        ? Math.round((queuePosition * AVG_GPU_RENDER_SECONDS) / maxConcurrent)
+        : 15;
 
       return json(
         request,
@@ -826,6 +877,10 @@ export default {
           jobId,
           status: 'queued',
           progress: 0,
+          queuePosition,
+          estimatedWaitSeconds,
+          activeRendering,
+          maxConcurrent,
           statusUrl: `${url.origin}/api/render-jobs/${jobId}`,
         },
         202,
@@ -849,12 +904,18 @@ export default {
 
       for (const stale of staleJobs ?? []) {
         await env.LEADS_DB.prepare(
-          `UPDATE render_jobs SET status = 'failed', error = 'Render lease expired', updated_at = ? WHERE id = ?`,
+          `UPDATE render_jobs SET status = 'failed', error = 'Render lease expired', failed_at = ?, updated_at = ? WHERE id = ?`,
         )
-          .bind(now, stale.id)
+          .bind(now, now, stale.id)
           .run();
         await appendJobTrace(env.LEADS_DB, stale.id, { stage: 'failed', detail: 'Render lease expired' });
         ctx.waitUntil(handleJobFailureSideEffects(env, stale.id, 'Render lease expired'));
+      }
+
+      const maxConcurrent = getMaxConcurrentRenders(env);
+      const activeRendering = await countActiveRenders(env.LEADS_DB);
+      if (activeRendering >= maxConcurrent) {
+        return json(request, { job: null, busy: true, activeRendering, maxConcurrent });
       }
 
       const candidate = await env.LEADS_DB.prepare(
@@ -973,18 +1034,21 @@ export default {
         let estimatedRemainingSeconds: number | null = null;
 
         if (row.status === 'queued') {
-          const staleBefore = new Date(Date.now() - LEASE_TIMEOUT_MS).toISOString();
-          const ahead = await env.LEADS_DB.prepare(
+          const maxConcurrent = getMaxConcurrentRenders(env);
+          const activeRendering = await countActiveRenders(env.LEADS_DB);
+          const aheadQueued = await env.LEADS_DB.prepare(
             `SELECT COUNT(*) AS cnt FROM render_jobs
-             WHERE (status = 'queued' OR (status = 'rendering' AND updated_at >= ?))
-               AND created_at < ?`,
+             WHERE status = 'queued' AND created_at < ?`,
           )
-            .bind(staleBefore, row.created_at)
+            .bind(row.created_at)
             .first<{ cnt: number }>();
-          queuePosition = Number(ahead?.cnt ?? 0);
-          const perJobSec = env.GPU_WORKER_URL ? 35 : 180;
-          estimatedWaitSeconds = queuePosition > 0 ? queuePosition * perJobSec : 15;
-          if (queuePosition === 0) {
+          const queuedBefore = Number(aheadQueued?.cnt ?? 0);
+          queuePosition = activeRendering >= maxConcurrent ? queuedBefore + 1 : queuedBefore;
+          const perJobSec = env.GPU_WORKER_URL ? AVG_GPU_RENDER_SECONDS : 180;
+          estimatedWaitSeconds = queuePosition > 0
+            ? Math.round((queuePosition * perJobSec) / maxConcurrent)
+            : 15;
+          if (queuedBefore === 0 && activeRendering < maxConcurrent) {
             ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
           }
         } else if (row.status === 'rendering' && row.progress > 5 && row.claimed_at) {
@@ -1069,6 +1133,7 @@ export default {
               .catch(() => {}),
           );
           ctx.waitUntil(env.EXPORTS_BUCKET.delete(`inputs/${jobId}.replay`).catch(() => {}));
+          ctx.waitUntil(wakeNextQueuedIfCapacity(env).catch(() => {}));
           ctx.waitUntil(
             Promise.resolve(timingRow)
               .then((jobRow) => {
@@ -1139,6 +1204,7 @@ export default {
               .catch(() => {}),
           );
           ctx.waitUntil(handleJobFailureSideEffects(env, jobId, errMsg));
+          ctx.waitUntil(wakeNextQueuedIfCapacity(env).catch(() => {}));
           return json(request, { ok: true, status: 'failed' });
         }
 
