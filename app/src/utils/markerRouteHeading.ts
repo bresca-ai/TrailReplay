@@ -8,7 +8,7 @@ export type ScreenProjector = (coordinate: [number, number]) => { x: number; y: 
  * direction: a dense track zig-zags inside a few pixels, and steering by the
  * one segment under the marker made the 3D figure twitch from frame to frame.
  */
-export const MARKER_HEADING_MIN_PIXELS = 22;
+export const MARKER_HEADING_MIN_PIXELS = 30;
 
 /**
  * Heading of the painted trail under a marker, without looking ahead.
@@ -50,12 +50,23 @@ export function markerRouteHeading(
 
   const here = project([position[0], position[1]]);
   if (!Number.isFinite(here.x) || !Number.isFinite(here.y)) return segmentHeading();
+  let prevPoint: readonly number[] = position;
+  let prevDist = 0;
   for (let i = bestIndex; i >= 0; i--) {
     const point = coordinates[i];
     const screen = project([point[0], point[1]]);
-    if (Math.hypot(screen.x - here.x, screen.y - here.y) >= minPixels) {
-      return calculateBearing({ lon: point[0], lat: point[1] }, { lon: position[0], lat: position[1] });
+    const dist = Math.hypot(screen.x - here.x, screen.y - here.y);
+    if (dist >= minPixels) {
+      // Interpolate the exact point at `minPixels` along this segment so the
+      // chord heading slides continuously instead of popping between vertices.
+      const span = dist - prevDist;
+      const fraction = span > 1e-6 ? Math.max(0, Math.min(1, (minPixels - prevDist) / span)) : 1;
+      const lon = prevPoint[0] + (point[0] - prevPoint[0]) * fraction;
+      const lat = prevPoint[1] + (point[1] - prevPoint[1]) * fraction;
+      return calculateBearing({ lon, lat }, { lon: position[0], lat: position[1] });
     }
+    prevPoint = point;
+    prevDist = dist;
   }
   return segmentHeading();
 }
