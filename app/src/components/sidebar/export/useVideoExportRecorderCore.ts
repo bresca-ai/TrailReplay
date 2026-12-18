@@ -821,8 +821,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         cinematicPitchOffset: cameraSettings.cinematicPitchOffset,
         progress: index / STUDIO_TILE_PLAN_SAMPLES,
       })).filter((pose): pose is ReplayCameraPose => pose !== null);
+      // Plan only against route poses (not zoomed-out intro overview poses,
+      // which cover the whole island at z8 and would blow up the route budget).
       applyStudioMapSettings({
-        poses: [...poses, ...routePoses],
+        poses: routePoses,
         routeZooms: routePoses.map((pose) => pose.zoom),
       });
       if (isExportProfilingEnabled()) console.info('[export] studio tile zoom plan', studioTileZoomPlanRef.current);

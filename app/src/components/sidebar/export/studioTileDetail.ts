@@ -110,7 +110,17 @@ export function withStudioForegroundDetail(base: TileZoomCalculator, detail: Stu
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
     if (detail === 'smooth') return budgeted;
-    if (detail === 'high') return budgeted + 1;
+    if (detail === 'high') {
+      // Avoid wasting tile budget on ultra-high-res tiles *behind* the marker
+      // (closer to the camera than the target), which pop in after the marker passes.
+      const distance = Math.hypot(distance2d, distanceZ);
+      const ratio = centerDistance > 0 ? distance / centerDistance : 1;
+      if (ratio < 0.8 && centerDistance > 0) {
+        const atTarget = base(zoom, centerDistance, 0, centerDistance, fov);
+        return Math.min(budgeted + 1, atTarget + 1);
+      }
+      return budgeted + 1;
+    }
     return budgeted + standardDetailWeight(distance2d, distanceZ, centerDistance);
   };
 }
@@ -173,6 +183,9 @@ export const CLOUD_MAX_RAISED_LEVELS = 5;
 export function withStudioTileZoomPlan(base: TileZoomCalculator, plan: Pick<StudioTileZoomPlan, 'zoom' | 'fromZoom'>): TileZoomCalculator {
   return (zoom, distance2d, distanceZ, centerDistance, fov) => {
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
+    // Only lock to the uniform route zoom when the camera itself is near the
+    // route zoom, so zoomed-out intro/outro overviews never try to load route-level tiles.
+    if (zoom + 2.5 < plan.zoom) return budgeted;
     return Math.floor(budgeted) >= plan.fromZoom ? plan.zoom : budgeted;
   };
 }

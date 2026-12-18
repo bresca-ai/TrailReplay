@@ -10,6 +10,7 @@ import {
   STATIC_FALLBACK_LAYER_IDS,
 } from '@/components/map/mapStyle';
 import { applyConsistentBasemapTileLod } from '@/components/map/basemapTileLod';
+import { currentStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
 import {
   getOpeningPreloadProgresses,
   getPredictivePlaybackPoses,
@@ -384,7 +385,13 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           map.setLayoutProperty(layerId, 'visibility', activeLayers.has(layerId) ? 'visible' : 'none');
         }
       });
-      applyConsistentBasemapTileLod(map, latestParamsRef.current.mapStyle, useAppStore.getState().videoExportSettings.tileZoomConfig);
+      const exportSettings = useAppStore.getState().videoExportSettings;
+      applyConsistentBasemapTileLod(
+        map,
+        latestParamsRef.current.mapStyle,
+        exportSettings.tileZoomConfig,
+        exportSettings.studioTileDetail ?? currentStudioTileDetail(),
+      );
     };
 
     if (warmupInitializedRef.current || map.isStyleLoaded()) syncActiveBaseMap();
