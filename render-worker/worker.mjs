@@ -388,17 +388,23 @@ async function renderChunkOnPage({
   }
 }
 
-function viewportForAspectRatio(aspectRatio, gpuEnabled) {
+function viewportConfigForAspectRatio(aspectRatio, gpuEnabled) {
   switch (aspectRatio) {
     case '9:16':
-      return gpuEnabled ? { width: 1080, height: 1920 } : { width: 720, height: 1280 };
     case '4:5':
-      return gpuEnabled ? { width: 1080, height: 1350 } : { width: 720, height: 900 };
     case '1:1':
-      return gpuEnabled ? { width: 1080, height: 1080 } : { width: 720, height: 720 };
+      // Match a desktop Retina screen's CSS height (~960px, >=1024px wide so
+      // desktop ExportPanel stays mounted) with dpr=2 so MapLibre's zoom,
+      // pitch/horizon, and overlay framing match Mac 1-for-1 without the tall
+      // 1920px CSS frustum exposing a 40% sky band.
+      return gpuEnabled
+        ? { viewport: { width: 1024, height: 960 }, deviceScaleFactor: 2 }
+        : { viewport: { width: 1024, height: 720 }, deviceScaleFactor: 1 };
     case '16:9':
     default:
-      return gpuEnabled ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
+      return gpuEnabled
+        ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }
+        : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 };
   }
 }
 
@@ -548,12 +554,27 @@ async function renderReplay({
       { base64: replayBase64 },
     );
 
-    // Match the Chromium viewport to the project's aspect ratio (e.g. 9:16
-    // portrait for phone/Reels, 4:5, 1:1, or 16:9) so MapLibre renders native
-    // framing without wasting VRAM/tiles on cropped landscape wings.
-    const targetViewport = viewportForAspectRatio(loaded?.aspectRatio || '16:9', gpuEnabled);
-    await page0.setViewportSize(targetViewport);
-    await sleep(350);
+    const targetConfig = viewportConfigForAspectRatio(loaded?.aspectRatio || '16:9', gpuEnabled);
+    const targetViewport = targetConfig.viewport;
+    const targetDpr = targetConfig.deviceScaleFactor;
+    let chunk0Page = page0;
+    let chunk0Preloaded = true;
+    if (targetDpr !== 1) {
+      // Playwright cannot change deviceScaleFactor on an existing context, so
+      // spin up a fresh Retina context for chunk 0 matching chunks 1..N.
+      const ctx0Retina = await browser.newContext({
+        acceptDownloads: true,
+        viewport: targetViewport,
+        deviceScaleFactor: targetDpr,
+      });
+      contexts.push(ctx0Retina);
+      chunk0Page = await ctx0Retina.newPage();
+      chunk0Preloaded = false;
+      await context0.close().catch(() => {});
+    } else if (targetViewport.width !== (gpuEnabled ? 1920 : 1280) || targetViewport.height !== (gpuEnabled ? 1080 : 720)) {
+      await page0.setViewportSize(targetViewport);
+      await sleep(350);
+    }
 
     // Default to 3 parallel chunks on NVIDIA L4 GPU (each chunk snaps & runs
     // 60-frame camera convergence + full tile/terrain settle for seamless joins).
@@ -567,7 +588,7 @@ async function renderReplay({
         : 1;
 
     console.log(
-      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${effectiveDurationMs}ms, aspect=${loaded?.aspectRatio || '16:9'}, viewport=${targetViewport.width}x${targetViewport.height}, encoder=${encoderLabel})`,
+      `[worker] Rendering with ${chunkCount} parallel chunk(s) (duration=${effectiveDurationMs}ms, aspect=${loaded?.aspectRatio || '16:9'}, viewport=${targetViewport.width}x${targetViewport.height}@${targetDpr}x, encoder=${encoderLabel})`,
     );
     await onProgress(24, `Rendering ${chunkCount > 1 ? `${chunkCount} parallel chunks` : 'video'} on NVIDIA L4`);
 
@@ -587,7 +608,7 @@ async function renderReplay({
 
     chunkTasks.push(
       renderChunkOnPage({
-        page: page0,
+        page: chunk0Page,
         replayBase64,
         appUrl,
         quality,
@@ -600,7 +621,7 @@ async function renderReplay({
         chunkCount,
         outputPath: chunkPaths[0],
         timeoutMs,
-        preloaded: true,
+        preloaded: chunk0Preloaded,
         onChunkProgress: (pct) => {
           chunkProgress[0] = pct;
           reportCombined();
@@ -612,7 +633,7 @@ async function renderReplay({
       const ctx = await browser.newContext({
         acceptDownloads: true,
         viewport: targetViewport,
-        deviceScaleFactor: 1,
+        deviceScaleFactor: targetDpr,
       });
       contexts.push(ctx);
       const p = await ctx.newPage();

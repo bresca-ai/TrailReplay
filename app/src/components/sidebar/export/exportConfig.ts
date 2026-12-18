@@ -88,12 +88,29 @@ export function getQualityOptionLabel(quality: VideoQuality, aspectRatio: Aspect
   return `${label} · ${width}×${height}`;
 }
 
-/** Upgrade saved portrait presets from the old long-edge scheme; retain custom sizes. */
+const ASPECT_RATIO_VALUE: Record<AspectRatio, number> = {
+  '16:9': 16 / 9,
+  '9:16': 9 / 16,
+  '4:5': 4 / 5,
+  '1:1': 1,
+};
+
+/**
+ * Upgrade saved portrait presets from the old long-edge scheme, and fix
+ * mismatched resolution/aspectRatio pairs (e.g. aspectRatio '9:16' with stale
+ * 1920x1080 defaults), while retaining custom dimensions that match the ratio.
+ */
 export function normalizeVideoExportResolution(settings: VideoExportSettings): VideoExportSettings {
+  const targetRatio = ASPECT_RATIO_VALUE[settings.aspectRatio];
+  const width = settings.resolution?.width ?? 0;
+  const height = settings.resolution?.height ?? 0;
+  if (width <= 0 || height <= 0 || (targetRatio && Math.abs(width / height - targetRatio) / targetRatio > 0.05)) {
+    return { ...settings, resolution: getResolution(settings.quality, settings.aspectRatio) };
+  }
   const edge = QUALITY_LONG_EDGE[settings.quality];
   if (!edge || (settings.aspectRatio !== '4:5' && settings.aspectRatio !== '9:16')) return settings;
   const oldWidth = Math.round(edge * (settings.aspectRatio === '4:5' ? 4 / 5 : 9 / 16));
-  if (settings.resolution?.width !== oldWidth || settings.resolution?.height !== edge) return settings;
+  if (width !== oldWidth || height !== edge) return settings;
   return { ...settings, resolution: getResolution(settings.quality, settings.aspectRatio) };
 }
 

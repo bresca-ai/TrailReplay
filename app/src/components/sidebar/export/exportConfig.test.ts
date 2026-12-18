@@ -74,4 +74,6 @@ it('upgrades saved portrait presets without replacing custom dimensions', () => 
   expect(normalizeVideoExportResolution(old).resolution).toEqual({ width: 1728, height: 2160 });
   const custom = { ...old, resolution: { width: 2000, height: 2500 } };
   expect(normalizeVideoExportResolution(custom)).toBe(custom);
+  const mismatched = { ...createDefaultVideoExportSettings(), quality: 'high' as const, aspectRatio: '9:16' as const, resolution: { width: 1920, height: 1080 } };
+  expect(normalizeVideoExportResolution(mismatched).resolution).toEqual(getResolution('high', '9:16'));
 });

@@ -4,6 +4,10 @@ import type { VideoExportSettings, VideoQuality } from '@/types';
 import { mapGlobalRef } from '@/utils/mapRef';
 import { hydrateProject } from '@/utils/projectFile/hydrateProject';
 import { parseReplayArchive } from '@/utils/projectFile/parseReplayArchive';
+import { applyRecipe } from '@/utils/recipe/applyRecipe';
+import { resolveCoverPhotos } from '@/utils/recipe/resolveCoverPhotos';
+import { resolveRecipe } from '@/utils/recipe/resolveRecipe';
+import { parseRouteFiles } from '@/utils/routeFileParser';
 
 export const HEADLESS_RENDER_QUERY_FLAG = 'headlessRender';
 
@@ -111,11 +115,29 @@ export function installHeadlessRenderBridge(): void {
       const bytes = decodeBase64ToBytes(base64);
       const file = new File([bytes as BlobPart], fileName, { type: 'application/octet-stream' });
       const parsed = await parseReplayArchive(file);
-      if (!parsed.project) {
-        throw new Error('Replay archive does not contain a project.json file');
+      if (parsed.project) {
+        hydrateProject({ ...parsed, project: parsed.project }, useAppStore.getState());
+        useAppStore.getState().setSourceRecipe(parsed.recipe);
+      } else if (parsed.recipe) {
+        const parsedRoutes = await parseRouteFiles(parsed.routes.map((route) =>
+          new File([route.gpxText], route.fileName, { type: 'application/gpx+xml' }),
+        ));
+        if (parsedRoutes.length !== parsed.routes.length) {
+          throw new Error('One or more archived routes in recipe could not be parsed');
+        }
+        const resolved = resolveRecipe(
+          parsed.recipe,
+          parsedRoutes.map((route) => route.track),
+          parsedRoutes.map((route) => route.fileName),
+        );
+        const coverImageUrls = await resolveCoverPhotos(
+          parsed.recipe,
+          (parsed.coverPhotos ?? []).map(({ fileName, bytes }) => new File([bytes as BlobPart], fileName)),
+        );
+        applyRecipe(parsed.recipe, resolved, useAppStore.getState(), coverImageUrls);
+      } else {
+        throw new Error('Replay archive does not contain a project.json or recipe.json file');
       }
-
-      hydrateProject({ ...parsed, project: parsed.project }, useAppStore.getState());
       useAppStore.getState().setActivePanel('export');
 
       const state = useAppStore.getState();
