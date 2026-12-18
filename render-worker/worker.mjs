@@ -1090,7 +1090,10 @@ async function main() {
 
   if (args.input) {
     await runLocalCli(args);
-    return;
+    // A one-shot render is done once the file is written; leftover browser or
+    // ffmpeg handles must not keep the CLI (and any script looping over it)
+    // waiting forever.
+    process.exit(process.exitCode ?? 0);
   }
 
   if (process.env.API_BASE_URL && process.env.RENDER_WORKER_SECRET) {
