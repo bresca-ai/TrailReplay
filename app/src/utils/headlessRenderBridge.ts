@@ -117,7 +117,7 @@ export function installHeadlessRenderBridge(): void {
       const parsed = await parseReplayArchive(file);
       if (parsed.project) {
         hydrateProject({ ...parsed, project: parsed.project }, useAppStore.getState());
-        useAppStore.getState().setSourceRecipe(parsed.recipe);
+        useAppStore.getState().setSourceRecipe?.(parsed.recipe);
       } else if (parsed.recipe) {
         const parsedRoutes = await parseRouteFiles(parsed.routes.map((route) =>
           new File([route.gpxText], route.fileName, { type: 'application/gpx+xml' }),

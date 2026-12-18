@@ -154,7 +154,7 @@ describe('headlessRenderBridge', () => {
 
       await expect(
         window.__TRAILREPLAY_RENDER__!.loadReplayBase64(btoa('empty')),
-      ).rejects.toThrow('Replay archive does not contain a project.json file');
+      ).rejects.toThrow('Replay archive does not contain a project.json or recipe.json file');
     });
 
     it('reports export status and track count via getStatus', () => {
