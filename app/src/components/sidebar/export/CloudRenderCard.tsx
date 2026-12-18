@@ -288,33 +288,30 @@ export function CloudRenderCard({ disabled, t }: Props) {
 
       {expanded && (
         <div className="space-y-3 border-t border-[var(--evergreen)]/10 px-3.5 py-3.5">
-          <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
-            {t('export.cloudRenderHint')}
-          </p>
-
-          <div className="space-y-2.5 rounded-xl border border-[var(--evergreen)]/10 bg-[var(--evergreen)]/[0.03] p-3">
-            <p className="text-[11px] leading-relaxed text-[var(--evergreen)]">
+          <div className="space-y-1.5">
+            <p className="text-xs leading-relaxed text-[var(--evergreen)]">
+              {t('export.cloudRenderHint')}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
               {t('export.cloudRenderKofiSubtext')}
             </p>
-            <a
-              href="https://ko-fi.com/s/2792c46f28"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => sendCloudAnalytics('kofi_click')}
-              className="flex w-full items-center justify-between gap-2 rounded-lg bg-[var(--evergreen)] px-3 py-2 text-xs font-semibold text-[var(--canvas)] transition-opacity hover:opacity-90"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <Coffee className="h-3.5 w-3.5 shrink-0 text-[var(--trail-orange)]" aria-hidden="true" />
-                <span className="truncate">{t('export.cloudRenderKofiLink')}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">
-                <span>{t('export.cloudRenderKofiBadge')}</span>
-                <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
-              </span>
-            </a>
           </div>
 
-          <div className="flex items-center gap-2 pt-0.5">
+          <a
+            href="https://ko-fi.com/s/2792c46f28"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => sendCloudAnalytics('kofi_click')}
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#FF5E5B] px-3.5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#e94e4b]"
+          >
+            <Coffee className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t('export.cloudRenderKofiLink')} ({t('export.cloudRenderKofiBadge')})
+            </span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-90" aria-hidden="true" />
+          </a>
+
+          <div className="flex items-center gap-2 pt-1">
             <div className="h-px flex-1 bg-[var(--evergreen)]/10" />
             <span className="text-[10px] font-medium text-[var(--evergreen-60)]">
               {t('export.cloudRenderHaveCode')}
