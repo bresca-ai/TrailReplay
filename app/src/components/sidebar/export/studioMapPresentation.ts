@@ -1,8 +1,10 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { TileZoomConfig } from '@/types';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import { basemapTileLodParams } from '@/components/map/basemapTileLod';
 
 import {
+  withCustomTileZoom,
   withStudioForegroundDetail,
   withStudioTileZoomPlan,
   type StudioTileDetail,
@@ -17,6 +19,7 @@ export function applyStudioMapPresentation(
   options: {
     highDetail?: boolean;
     tileDetail?: StudioTileDetail;
+    tileZoomConfig?: TileZoomConfig | null;
     disableRasterFade?: boolean;
     mapStyle?: string;
     resolution?: { width: number; height: number };
@@ -43,22 +46,23 @@ export function applyStudioMapPresentation(
         const original = source.calculateTileZoom;
         // The public setter installs this source's own budget and schedules a
         // source update. Wrap its calculator before that update runs.
-        map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
+        map.setSourceTileLodParams(...basemapTileLodParams(sourceId, options.tileZoomConfig), sourceId);
         const budgeted = source.calculateTileZoom;
         if (budgeted) {
           let plan: StudioTileZoomPlan | null = null;
           try { plan = options.planTileZoom?.(budgeted) ?? null; } catch { plan = null; }
           options.onTileZoomPlan?.(plan);
-          source.calculateTileZoom = plan
+          const planned = plan
             ? withStudioTileZoomPlan(budgeted, plan)
             : withStudioForegroundDetail(budgeted, options.tileDetail);
+          source.calculateTileZoom = withCustomTileZoom(planned, options.tileZoomConfig);
         }
         restores.push(() => {
           if (map.getSource(sourceId) !== source) return;
           try {
             // Only the setter marks sources dirty for MapLibre; its scheduled
             // update runs after the original calculator is back in place.
-            map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
+            map.setSourceTileLodParams(...basemapTileLodParams(sourceId, options.tileZoomConfig), sourceId);
             source.calculateTileZoom = original;
           } catch { /* The style may have changed during export. */ }
         });

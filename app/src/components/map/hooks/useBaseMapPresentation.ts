@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { useAppStore } from '@/store/useAppStore';
 import type { AppSettings, TrailStyleSettings } from '@/types';
 import { DEFAULT_MAP_SKY, ENHANCED_TERRAIN_SKY } from '@/components/map/mapSky';
 import { satelliteRoofs } from '@/components/map/satelliteRoofs';
@@ -198,12 +199,14 @@ export function useBaseMapPresentation({
   // Keep one imagery zoom across pitched frames in preview, playback, and all
   // export modes. Declared after dynamic Wayback source creation so it covers
   // those sources as soon as their selected capture is installed.
+  const tileZoomConfig = useAppStore((state) => state.videoExportSettings.tileZoomConfig);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
 
-    applyConsistentBasemapTileLod(map, settings.mapStyle);
-  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
+    applyConsistentBasemapTileLod(map, settings.mapStyle, tileZoomConfig);
+    map.triggerRepaint();
+  }, [isMapLoaded, mapRef, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate, tileZoomConfig]);
 
   useEffect(() => {
     const map = mapRef.current;

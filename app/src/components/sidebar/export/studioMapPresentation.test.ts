@@ -5,6 +5,7 @@ import {
   STUDIO_DETAIL_FADE_END_RATIO,
   STUDIO_DETAIL_FULL_RATIO,
   planStudioTileZoom,
+  withCustomTileZoom,
   withStudioForegroundDetail,
   withStudioTileZoomPlan,
   type TileZoomCalculator,
@@ -170,6 +171,50 @@ describe('studio map presentation', () => {
       expect((source.calculateTileZoom as TileZoomCalculator)(15, 0, 0, 1, 45)).toBe(12);
       restore();
       expect(source.calculateTileZoom).toBe(original);
+    });
+
+    it('never picks a High plan that only raises tiles behind the marker', () => {
+      // Suppose z14 at fromZoom=14 (behind marker only) would fit in 300 tiles,
+      // while z14 covering the marker (fromZoom<=13) exceeds the 600-tile budget,
+      // and z13 covering the marker and ahead fits in 400 tiles.
+      const plan = planStudioTileZoom({
+        base,
+        routeZooms: [12.5],
+        detail: 'high',
+        budget: 600,
+        maxTilesFor: (calculate) => {
+          const atMarker = calculate(12, 0, 0, 1, 45);
+          const behindMarker = calculate(14, 0, 0, 1, 45);
+          if (atMarker === 14) return 1200;
+          if (behindMarker === 14) return 300;
+          return 400;
+        },
+      });
+      // Must step down to z13 rather than accepting z14 with fromZoom=14.
+      expect(plan?.zoom).toBe(13);
+    });
+
+    it('respects custom min/max zoom, locked zoom, and maxTilesPerZoom', () => {
+      const clamped = withCustomTileZoom(base, { minZoom: 11, maxZoom: 13 });
+      expect(clamped(12, 0, 0, 1, 45)).toBe(13);
+      expect(clamped(12, 500, 0, 1, 45)).toBe(11);
+
+      const locked = planStudioTileZoom({
+        base,
+        routeZooms: [12.5],
+        maxTilesFor: () => 42,
+        tileZoomConfig: { minZoom: 12, maxZoom: 12 },
+      });
+      expect(locked).toEqual({ zoom: 12, fromZoom: 0, maxTiles: 42 });
+
+      const capped = planStudioTileZoom({
+        base,
+        routeZooms: [12.5],
+        maxTilesFor: () => 200,
+        maxTilesPerZoomFor: (calc) => (calc(12, 0, 0, 1, 45) >= 13 ? 120 : 40),
+        tileZoomConfig: { maxTilesPerZoom: 64 },
+      });
+      expect(capped?.zoom).toBe(12);
     });
   });
 });

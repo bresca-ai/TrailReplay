@@ -1,4 +1,6 @@
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
+import { normalizeTileZoomConfig, withCustomTileZoom, type TileZoomCalculator } from '@/components/sidebar/export/studioTileDetail';
+import type { TileZoomConfig } from '@/types';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 
 // Retain detail near the camera while letting distant imagery become coarser.
@@ -14,24 +16,36 @@ export const WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS = 11;
 export const WINTER_BASEMAP_TILE_COUNT_RATIO = 2;
 
 /** The bounded tile LOD parameters MapLibre should use for a basemap source. */
-export function basemapTileLodParams(sourceId: string): [maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number] {
-  return sourceId === 'sentinel-winter'
+export function basemapTileLodParams(
+  sourceId: string,
+  tileZoomConfig?: TileZoomConfig | null,
+): [maxZoomLevelsOnScreen: number, tileCountMaxMinRatio: number] {
+  const custom = normalizeTileZoomConfig(tileZoomConfig);
+  const [defaultLevels, defaultRatio] = sourceId === 'sentinel-winter'
     ? [WINTER_BASEMAP_MAX_TILE_ZOOM_LEVELS, WINTER_BASEMAP_TILE_COUNT_RATIO]
     : [BASEMAP_MAX_TILE_ZOOM_LEVELS, BASEMAP_TILE_COUNT_RATIO];
+  const levels = custom?.maxZoomLevels ?? defaultLevels;
+  return [levels, defaultRatio];
 }
 
 /** Apply the same bounded imagery detail policy in preview and tile warmup. */
 export function applyConsistentBasemapTileLod(
   map: MapLibreMap,
   mapStyle: string,
+  tileZoomConfig?: TileZoomConfig | null,
 ): string[] {
   const presentation = BASEMAP_PRESENTATIONS[mapStyle] ?? BASEMAP_PRESENTATIONS.satellite;
   const appliedSourceIds: string[] = [];
+  const custom = normalizeTileZoomConfig(tileZoomConfig);
 
   for (const sourceId of [presentation.sourceId, presentation.fallbackSourceId]) {
-    if (!map.getSource(sourceId)) continue;
+    const source = map.getSource(sourceId) as { calculateTileZoom?: TileZoomCalculator } | undefined;
+    if (!source) continue;
     try {
-      map.setSourceTileLodParams(...basemapTileLodParams(sourceId), sourceId);
+      map.setSourceTileLodParams(...basemapTileLodParams(sourceId, custom), sourceId);
+      if (custom && sourceId === presentation.sourceId && source.calculateTileZoom) {
+        source.calculateTileZoom = withCustomTileZoom(source.calculateTileZoom, custom);
+      }
       appliedSourceIds.push(sourceId);
     } catch {
       // Custom sources may not support MapLibre's tile LOD controls.

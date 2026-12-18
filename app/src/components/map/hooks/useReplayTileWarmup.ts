@@ -1,6 +1,7 @@
 import { REPLAY_CAMERA_MAX_PITCH } from '@/utils/cameraLimits';
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { useAppStore } from '@/store/useAppStore';
 import {
   BASEMAP_FALLBACK_MAX_ZOOM,
   BASEMAP_PRESENTATIONS,
@@ -383,7 +384,7 @@ export function useReplayTileWarmup(params: UseReplayTileWarmupParams) {
           map.setLayoutProperty(layerId, 'visibility', activeLayers.has(layerId) ? 'visible' : 'none');
         }
       });
-      applyConsistentBasemapTileLod(map, latestParamsRef.current.mapStyle);
+      applyConsistentBasemapTileLod(map, latestParamsRef.current.mapStyle, useAppStore.getState().videoExportSettings.tileZoomConfig);
     };
 
     if (warmupInitializedRef.current || map.isStyleLoaded()) syncActiveBaseMap();

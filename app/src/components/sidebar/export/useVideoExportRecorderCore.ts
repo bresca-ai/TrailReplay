@@ -61,6 +61,8 @@ import { currentStudioTileDetail } from './studioTileDetailPreference';
 import { applyStudioMapPresentation } from './studioMapPresentation';
 import { BASEMAP_PRESENTATIONS } from '@/components/map/mapStyle';
 import {
+  CLOUD_MAX_RAISED_LEVELS,
+  CLOUD_STUDIO_TILE_BUDGET,
   isFastReplayFlyover,
   planStudioTileZoom,
   STUDIO_TILE_BUDGET,
@@ -651,9 +653,11 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     studioMapPresentationRestoreRef.current?.();
     const state = useAppStore.getState();
     const tileDetail = state.videoExportSettings.studioTileDetail ?? currentStudioTileDetail();
+    const tileZoomConfig = state.videoExportSettings.tileZoomConfig ?? null;
     studioMapPresentationRestoreRef.current = applyStudioMapPresentation(map, {
       highDetail: state.videoExportSettings.qualityMode === 'studio',
       tileDetail,
+      tileZoomConfig,
       // Count, without downloading anything, the tiles every planned pose
       // would cover at the export canvas size, and choose one level for all.
       planTileZoom: tileZoomPoses && tileZoomPoses.poses.length > 0 ? (budgeted: TileZoomCalculator) => {
@@ -665,6 +669,19 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           map.jumpTo(pose);
           const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
           return Math.max(most, map.coveringTiles(options).length);
+        }, 0);
+        const maxTilesPerZoomFor = (calculateTileZoom: TileZoomCalculator) => tileZoomPoses.poses.reduce((most, pose) => {
+          map.jumpTo(pose);
+          const options = { tileSize, minzoom: 0, maxzoom: source?.maxzoom ?? 22, calculateTileZoom, terrain } as CoveringTilesOptions;
+          const counts = new Map<number, number>();
+          let poseMax = 0;
+          for (const id of map.coveringTiles(options)) {
+            const z = (id as unknown as { canonical?: { z?: number } }).canonical?.z ?? 0;
+            const next = (counts.get(z) ?? 0) + 1;
+            counts.set(z, next);
+            if (next > poseMax) poseMax = next;
+          }
+          return Math.max(most, poseMax);
         }, 0);
         const isCloudGpu = isHeadlessRenderMode();
         const fastFlyover = isFastReplayFlyover(totalDistance, state.playback.totalDuration);
@@ -681,12 +698,14 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
           base: budgeted,
           routeZooms: tileZoomPoses.routeZooms,
           maxTilesFor,
+          maxTilesPerZoomFor,
           detail: tileDetail,
-          budget: STUDIO_TILE_BUDGET,
-          maxRaisedLevels: 3,
+          budget: isCloudGpu ? CLOUD_STUDIO_TILE_BUDGET : STUDIO_TILE_BUDGET,
+          maxRaisedLevels: isCloudGpu || tileDetail === 'smooth' ? CLOUD_MAX_RAISED_LEVELS : 3,
           preferHorizonUniformity,
           zoomOffset,
           tileSizeZoomOffset: Math.log2(512 / tileSize),
+          tileZoomConfig,
         });
       } : undefined,
       onTileZoomPlan: (plan) => { studioTileZoomPlanRef.current = plan; },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { STUDIO_TILE_DETAILS } from '@/components/sidebar/export/studioTileDetail';
 import { useStudioTileDetail } from '@/components/sidebar/export/studioTileDetailPreference';
+import { TileZoomAdvancedControls } from '@/components/sidebar/TileZoomAdvancedControls';
 import { WINTER_BASEMAP_ENABLED } from '@/components/map/mapStyle';
 import type { MapStyle, MapFilter, CameraMode, MapOverlays, CameraSettings } from '@/types';
 import { useI18n } from '@/i18n/useI18n';
@@ -638,6 +639,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
               </button>
             ))}
           </div>
+          <TileZoomAdvancedControls />
         </div>
       </details>
       </>}

@@ -325,6 +325,19 @@ export type AspectRatio = '16:9' | '4:5' | '1:1' | '9:16';
  */
 export type VideoQualityMode = 'standard' | 'studio';
 
+export interface TileZoomConfig {
+  /** Clamp the minimum imagery tile zoom level (6–19). Null/undefined = automatic. */
+  minZoom?: number | null;
+  /** Clamp the maximum imagery tile zoom level (6–19). Null/undefined = automatic. */
+  maxZoom?: number | null;
+  /** Maximum total imagery tiles allowed per frame (50–2400). Null/undefined = automatic. */
+  maxTiles?: number | null;
+  /** Maximum imagery tiles allowed for any single zoom level per frame (8–600). Null/undefined = automatic. */
+  maxTilesPerZoom?: number | null;
+  /** Maximum distinct tile zoom levels visible on screen at once (1–6). Null/undefined = automatic. */
+  maxZoomLevels?: number | null;
+}
+
 export interface VideoExportSettings {
   format: VideoFormat;
   quality: VideoQuality;
@@ -336,6 +349,8 @@ export interface VideoExportSettings {
   includeCover: boolean;
   /** Optional Studio map tile zoom detail override (saved in .replay). */
   studioTileDetail?: 'smooth' | 'standard' | 'high';
+  /** Optional advanced tile zoom & tile-budget overrides (saved in .replay, live-previewed). */
+  tileZoomConfig?: TileZoomConfig;
 }
 
 export type SocialShareTemplate = 'map-first' | 'photo-first' | 'split';
