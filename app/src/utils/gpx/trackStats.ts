@@ -30,12 +30,12 @@ export function calculateDistance(lat1: number, lon1: number, lat2: number, lon2
   return earthRadius * angularDistance;
 }
 
-export function createTrackId(prefix: 'track' | 'kml' | 'fit') {
+export function createTrackId(prefix: 'track' | 'kml' | 'fit' | 'igc') {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 }
 
 export function buildTrackFromRawPoints(params: {
-  idPrefix: 'track' | 'kml' | 'fit';
+  idPrefix: 'track' | 'kml' | 'fit' | 'igc';
   name: string;
   rawPoints: RawTrackPoint[];
   waypoints?: GPXWaypoint[];
