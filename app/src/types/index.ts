@@ -22,10 +22,14 @@ export interface GPXWaypoint {
   elevation?: number;
 }
 
+export type TrackElevationMode = 'terrain' | 'recorded';
+
 export interface GPXTrack {
   id: string;
   name: string;
   activityIcon: string;
+  /** Whether this track drapes on the 3D terrain or floats at its recorded GPS altitude. */
+  elevationMode?: TrackElevationMode;
   points: GPXPoint[];
   waypoints?: GPXWaypoint[];
   totalDistance: number;

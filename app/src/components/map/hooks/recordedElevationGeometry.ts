@@ -4,13 +4,26 @@ import { getHeartRateColor } from '@/utils/gpxParser';
 import type { ColoredSegmentTiming } from '@/utils/trailColorFeatures';
 
 export type ElevationPoint = { lat: number; lon: number; elevation: number; heartRate?: number | null };
-export type ElevationStyle = { colorMode: 'fixed' | 'heartRate' | 'zones'; trailColor: string; colorZones: readonly TrailColorZone[]; segmentTimings: readonly ColoredSegmentTiming[] };
+export type ElevationStyle = {
+  colorMode: 'fixed' | 'heartRate' | 'zones';
+  trailColor: string;
+  colorZones: readonly TrailColorZone[];
+  segmentTimings: readonly ColoredSegmentTiming[];
+  /** Fallback mode for segments without an explicit per-track `elevationMode`. */
+  defaultElevationMode?: 'terrain' | 'recorded';
+};
 export type ElevatedSegment = { start: ElevationPoint; end: ElevationPoint; fromIndex: number; toIndex: number; color: string };
 const CLEARANCE_METERS = 1;
 
 export function terrainSafeElevation(point: ElevationPoint, sample: (lon: number, lat: number) => number | null): number {
   const terrain = sample(point.lon, point.lat);
   return terrain !== null && Number.isFinite(terrain) ? Math.max(point.elevation, terrain + CLEARANCE_METERS) : point.elevation;
+}
+
+/** Drape ground tracks cleanly onto the 3D DEM instead of floating at noisy GPS altitude. */
+export function terrainDrapedElevation(point: ElevationPoint, sample: (lon: number, lat: number) => number | null): number {
+  const terrain = sample(point.lon, point.lat);
+  return terrain !== null && Number.isFinite(terrain) ? terrain + CLEARANCE_METERS : point.elevation;
 }
 
 export function completedRouteIndex(points: readonly ElevationPoint[], completed: readonly number[][], current: ElevationPoint | null): number {
@@ -43,16 +56,24 @@ export function buildElevatedSegments(points: readonly ElevationPoint[], style: 
     const segment = style.segmentTimings.find(s => index >= s.startCoordIndex && index < s.endCoordIndex);
     return segment?.type === 'transport' ? '#888888' : segment?.color || style.trailColor;
   };
+  const modeAt = (index: number): 'terrain' | 'recorded' => {
+    const segment = style.segmentTimings.find(s => index >= s.startCoordIndex && index < s.endCoordIndex);
+    if (segment?.elevationMode) return segment.elevationMode;
+    if (segment?.type === 'transport' && segment.transportMode !== 'plane') return 'terrain';
+    return style.defaultElevationMode ?? 'recorded';
+  };
   for (let i = 0; i < n; i++) {
     if (style.segmentTimings.length && !style.segmentTimings.some(s => s.transportMode !== 'camera' && i >= s.startCoordIndex && i + 1 <= s.endCoordIndex)) continue;
     const a = points[i]; const b = points[i + 1];
     // Sampling between fixes prevents a long straight segment cutting through a ridge.
     const count = Math.min(256, Math.max(1, Math.ceil(calculateDistance(a.lat, a.lon, b.lat, b.lon) / 20)));
     const cuts = [0, ...boundaries.filter(v => v > i && v < i + 1).map(v => v - i), ...Array.from({ length: count - 1 }, (_, k) => (k + 1) / count), 1].sort((x, y) => x - y);
+    const elevationMode = modeAt(i);
+    const resolveEle = elevationMode === 'terrain' ? terrainDrapedElevation : terrainSafeElevation;
     for (let j = 0; j < cuts.length - 1; j++) {
       const from = cuts[j], to = cuts[j + 1]; if (to - from < 1e-9) continue;
       const start = interpolate(a, b, from); const end = interpolate(a, b, to);
-      start.elevation = terrainSafeElevation(start, sample); end.elevation = terrainSafeElevation(end, sample);
+      start.elevation = resolveEle(start, sample); end.elevation = resolveEle(end, sample);
       output.push({ start, end, fromIndex: i + from, toIndex: i + to, color: colorAt(i + (from + to) / 2) });
     }
   }

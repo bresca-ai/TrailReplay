@@ -11,6 +11,7 @@ export type ColoredSegmentTiming = {
   endCoordIndex: number;
   color?: string;
   transportMode?: string;
+  elevationMode?: 'terrain' | 'recorded';
 };
 
 function pointsMatch(a: number[] | undefined, b: number[] | undefined) {

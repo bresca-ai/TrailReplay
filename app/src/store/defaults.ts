@@ -24,7 +24,7 @@ export function createDefaultPlayback(): PlaybackState {
 
 export const DEFAULT_LOCATION_CHAPTER_SETTINGS: LocationChapterSettings = {
   level: 'off',
-  color: '#ffbd66',
+  color: '#ffffff',
   width: 3,
   fill: false,
   showName: true,

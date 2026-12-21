@@ -966,7 +966,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     cloudRenderTitle: 'Render al núvol',
     alsoSaveProject: 'Descarrega també el projecte editable (.replay)',
     alsoSaveProjectHint: 'Guarda la ruta, fotos i ajustos juntament amb el vídeo per tornar-lo a editar quan vulguis.',
-    cloudRenderHint: 'Genera el teu vídeo als nostres servidors amb qualitat 2K Studio. Sense alentir el teu dispositiu i t’enviem el vídeo per correu quan estigui llest.',
+    cloudRenderHint: 'Genera el teu vídeo als nostres servidors amb qualitat 2K Studio (fins a 30 min de renderitzat, suficient per a vídeos de fins a ~2 min). Sense alentir el teu dispositiu i t’enviem el vídeo per correu quan estigui llest.',
     cloudRenderKofiSubtext: 'Paga 1 € o més a Ko-fi i t’enviarem una contrasenya per correu per generar un vídeo als nostres servidors.',
     cloudRenderKofiLink: 'Aconsegueix contrasenya a Ko-fi',
     cloudRenderKofiBadge: '1 €+',

@@ -43,6 +43,7 @@ export interface ReplayTrackMeta {
   id?: string;
   name?: string;
   activityIcon?: string;
+  elevationMode?: 'terrain' | 'recorded';
   color?: string;
   visible?: boolean;
   routeFile: string;

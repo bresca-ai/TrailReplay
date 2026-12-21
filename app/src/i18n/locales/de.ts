@@ -966,7 +966,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     cloudRenderTitle: 'Cloud-Render',
     alsoSaveProject: 'Bearbeitbares Projekt (.replay) mit herunterladen',
     alsoSaveProjectHint: 'Speichert Route, Fotos und Einstellungen zusammen mit dem Video zum späteren Bearbeiten.',
-    cloudRenderHint: 'Rendere dein Video auf unseren Servern in bis zu 2K Studio-Qualität. Dein Gerät bleibt frei und wir schicken dir das fertige MP4 per E-Mail.',
+    cloudRenderHint: 'Rendere dein Video auf unseren Servern in bis zu 2K Studio-Qualität (bis zu 30 Min. Renderzeit, ausreichend für Videos bis ~2 Min.). Dein Gerät bleibt frei und wir schicken dir das fertige MP4 per E-Mail.',
     cloudRenderKofiSubtext: 'Zahle 1 € oder mehr auf Ko-fi und wir senden dir per E-Mail ein Passwort, um ein Video auf unseren Servern zu erstellen.',
     cloudRenderKofiLink: 'Passwort auf Ko-fi holen',
     cloudRenderKofiBadge: '1 €+',

@@ -93,9 +93,9 @@ export function OpeningZoomControls() {
           <RangeSetting
             label={t(hasOpeningPlaces ? 'locationChapters.introDuration' : 'settings.cinematicCamera.introDuration')}
             value={activeDuration}
-            min={hasOpeningPlaces ? 5 : INTRO_DURATION_MIN_SECONDS}
+            min={hasOpeningPlaces ? 2 : INTRO_DURATION_MIN_SECONDS}
             max={hasOpeningPlaces ? 30 : INTRO_DURATION_MAX_SECONDS}
-            step={hasOpeningPlaces ? 1 : 0.5}
+            step={0.5}
             unit={unit}
             onChange={(value) => {
               if (hasOpeningPlaces) updateLocation({ introDurationSeconds: value });

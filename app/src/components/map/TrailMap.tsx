@@ -318,12 +318,20 @@ export function TrailMap(_props: TrailMapProps) {
     sharedTrackIds,
   });
 
+  const hasPerTrackRecordedElevation = useMemo(() => tracks.some((t) => t.visible && t.elevationMode === 'recorded'), [tracks]);
+  const baseMapSettings = useMemo(
+    () => (hasPerTrackRecordedElevation && !settings.recordedElevationPrototype
+      ? { ...settings, recordedElevationPrototype: true }
+      : settings),
+    [hasPerTrackRecordedElevation, settings],
+  );
+
   useBaseMapPresentation({
     animationPhase,
     currentTrackColor: currentTrackColor ?? null,
     isMapLoaded,
     mapRef: map,
-    settings,
+    settings: baseMapSettings,
     trailStyle,
   });
 
@@ -399,8 +407,14 @@ export function TrailMap(_props: TrailMapProps) {
   });
 
   const recordedPoints = useMemo(() => computedJourney?.coordinates ?? activeTrack?.points ?? [], [computedJourney, activeTrack]);
-  const recordedElevationEnabled = settings.recordedElevationPrototype && recordedPoints.length >= 2;
-  const recordedStyle = useMemo(() => ({ colorMode: trailStyle.colorMode, trailColor: trailStyle.trailColor, colorZones: trailStyle.colorZones, segmentTimings: computedJourney?.segmentTimings ?? [] }), [trailStyle.colorMode, trailStyle.trailColor, trailStyle.colorZones, computedJourney]);
+  const recordedElevationEnabled = (settings.recordedElevationPrototype || hasPerTrackRecordedElevation) && recordedPoints.length >= 2;
+  const recordedStyle = useMemo(() => ({
+    colorMode: trailStyle.colorMode,
+    trailColor: trailStyle.trailColor,
+    colorZones: trailStyle.colorZones,
+    segmentTimings: computedJourney?.segmentTimings ?? [],
+    defaultElevationMode: (settings.recordedElevationPrototype ? 'recorded' : 'terrain') as 'terrain' | 'recorded',
+  }), [trailStyle.colorMode, trailStyle.trailColor, trailStyle.colorZones, computedJourney, settings.recordedElevationPrototype]);
   const introTrackOpacity = animationPhase === 'intro' || animationPhase === 'preloading'
     ? Math.max(0.85, trailStyle.ghostTrailOpacity)
     : trailStyle.ghostTrailOpacity;

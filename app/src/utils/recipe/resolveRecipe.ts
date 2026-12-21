@@ -233,6 +233,7 @@ export function resolveRecipe(
     if (item.spec.color) track.color = item.spec.color;
     const icon = item.spec.activityIcon ?? recipe.activityIcon;
     if (icon) track.activityIcon = icon;
+    if (item.spec.elevationMode) track.elevationMode = item.spec.elevationMode;
     if (item.spec.visible === false) track.visible = false;
     return track;
   });
