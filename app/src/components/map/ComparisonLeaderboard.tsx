@@ -41,7 +41,7 @@ export function ComparisonLeaderboard({ primaryTrack, comparisonTracks, currentT
     const parent = element.parentElement!.getBoundingClientRect();
     gesture.current = { mode, x: event.clientX, y: event.clientY, left: rect.left - parent.left, top: rect.top - parent.top, width: rect.width, height: rect.height, parentWidth: parent.width, parentHeight: parent.height, scale };
     setSettings({ leaderboardPosition: { x: (rect.left - parent.left) / Math.max(1, parent.width - rect.width), y: (rect.top - parent.top) / Math.max(1, parent.height - rect.height) } });
-    element.setPointerCapture?.(event.pointerId);
+    try { element.setPointerCapture?.(event.pointerId); } catch { /* ignore inactive synthetic pointers */ }
   };
   const moveGesture = (event: PointerEvent<HTMLDivElement>) => {
     const start = gesture.current;
