@@ -158,7 +158,10 @@ export const MAP_STYLE = {
       tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
       tileSize: 256,
       encoding: 'terrarium',
-      maxzoom: 15,
+      // AWS Terrarium global DEM is complete through z13 (~19 m/px); z14/z15
+      // contain sparse (0,0,0) = -32,768 m NoData void tiles outside LiDAR
+      // areas that create vertical cliff seams along tile boundaries.
+      maxzoom: 13,
     },
   },
   layers: [
