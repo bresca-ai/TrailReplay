@@ -288,8 +288,8 @@ async function renderChunkOnPage({
         format: 'mp4',
         qualityMode: isGpu ? 'studio' : 'standard',
       };
-      if (renderQuality) overrides.quality = renderQuality;
-      if (renderFps) overrides.fps = renderFps;
+      if (renderQuality) overrides.quality = renderQuality === 'ultra' ? 'high' : renderQuality;
+      if (renderFps) overrides.fps = Math.min(30, renderFps);
       api.setExportSettings(overrides);
       api.clampMaxQuality?.('high');
       api.setChunkConfig?.(cCount > 1 ? { index: cIndex, total: cCount } : null);

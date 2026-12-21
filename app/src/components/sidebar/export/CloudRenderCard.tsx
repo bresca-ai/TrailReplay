@@ -40,6 +40,8 @@ type RenderJobState = {
 };
 
 const POLL_INTERVAL_MS = 3000;
+export const CLOUD_RENDER_MAX_DURATION_MS = 90_000;
+export const CLOUD_RENDER_MAX_FPS = 30;
 
 function sendCloudAnalytics(
   event: string,
@@ -111,9 +113,16 @@ export function CloudRenderCard({ disabled, t }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [savePromptArchive, setSavePromptArchive] = useState<Blob | null>(null);
 
+  const subscribedDuration = useAppStore((s) => s.playback?.totalDuration);
+  const totalDurationMs =
+    typeof subscribedDuration === 'number' && Number.isFinite(subscribedDuration)
+      ? Math.round(subscribedDuration)
+      : 0;
+  const exceedsDurationLimit = totalDurationMs > CLOUD_RENDER_MAX_DURATION_MS;
+
   const isJobActive = job !== null && (job.status === 'queued' || job.status === 'rendering');
   const isBusy = submitting || isJobActive;
-  const canSubmit = !disabled && !isBusy && email.trim().length > 0 && password.trim().length > 0;
+  const canSubmit = !disabled && !isBusy && !exceedsDurationLimit && email.trim().length > 0 && password.trim().length > 0;
 
   const activeJobId = job && (job.status === 'queued' || job.status === 'rendering') ? job.jobId : null;
 
@@ -220,9 +229,14 @@ export function CloudRenderCard({ disabled, t }: Props) {
       formData.append('password', password);
       formData.append('client', 'web');
       formData.append('locale', locale);
+      const cappedQuality = exportSettings?.quality === 'ultra' ? 'high' : exportSettings?.quality;
+      const cappedFps =
+        typeof exportSettings?.fps === 'number' && Number.isFinite(exportSettings.fps)
+          ? Math.min(CLOUD_RENDER_MAX_FPS, Math.round(exportSettings.fps))
+          : undefined;
       if (exportSettings?.aspectRatio) formData.append('aspectRatio', exportSettings.aspectRatio);
-      if (exportSettings?.quality) formData.append('quality', exportSettings.quality);
-      if (exportSettings?.fps) formData.append('fps', String(exportSettings.fps));
+      if (cappedQuality) formData.append('quality', cappedQuality);
+      if (cappedFps) formData.append('fps', String(cappedFps));
       if (videoDurationMs) formData.append('videoDurationMs', String(videoDurationMs));
       formData.append('archive', archive, 'project.trailreplay');
 
@@ -312,7 +326,19 @@ export function CloudRenderCard({ disabled, t }: Props) {
             <p className="text-[11px] leading-relaxed text-[var(--evergreen-60)]">
               {t('export.cloudRenderKofiSubtext')}
             </p>
+            <p className="text-[11px] font-medium text-[var(--evergreen-60)]">
+              {t('export.cloudRenderLimits')}
+            </p>
           </div>
+
+          {exceedsDurationLimit && (
+            <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] font-medium text-amber-900">
+              {t('export.cloudRenderDurationLimitExceeded', {
+                maxSeconds: Math.round(CLOUD_RENDER_MAX_DURATION_MS / 1000),
+                currentSeconds: Math.round(totalDurationMs / 1000),
+              })}
+            </p>
+          )}
 
           <a
             href="https://ko-fi.com/s/2792c46f28"

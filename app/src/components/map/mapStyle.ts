@@ -117,6 +117,7 @@ export const MAP_STYLE = {
     },
     'esri-clarity': {
       ...rasterSource(CLARITY_TILES, CLARITY_ATTRIBUTION),
+      maxzoom: 17,
     },
     slope: {
       type: 'raster',

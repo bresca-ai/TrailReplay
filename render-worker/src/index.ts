@@ -750,6 +750,29 @@ export default {
         return errJson(request, 'unauthorized', 'Invalid or already-used access code', 401);
       }
       const isMaster = matchesMasterPassword;
+      const MAX_CLOUD_DURATION_MS = 90_000;
+      const MAX_CLOUD_FPS = 30;
+      const locale = String(formData.get('locale') || 'en').slice(0, 10) || 'en';
+      const aspectRatio = formData.get('aspectRatio') ? String(formData.get('aspectRatio')).slice(0, 16) : null;
+      const rawQuality = formData.get('quality') ? String(formData.get('quality')).trim().toLowerCase().slice(0, 24) : null;
+      const quality = rawQuality === 'ultra' || rawQuality === '4k' ? 'high' : rawQuality;
+      const fpsRaw = Number(formData.get('fps'));
+      const fps = Number.isFinite(fpsRaw) && fpsRaw > 0
+        ? Math.min(MAX_CLOUD_FPS, Math.round(fpsRaw))
+        : null;
+      const videoDurationRaw = Number(formData.get('videoDurationMs'));
+      const videoDurationMs = Number.isFinite(videoDurationRaw) && videoDurationRaw > 0
+        ? Math.round(videoDurationRaw)
+        : null;
+
+      if (!isMaster && videoDurationMs !== null && videoDurationMs > MAX_CLOUD_DURATION_MS) {
+        return errJson(
+          request,
+          'duration_limit_exceeded',
+          `Cloud Render supports videos up to ${Math.round(MAX_CLOUD_DURATION_MS / 1000)} seconds (1080p High, 30 fps max). Shorten your video duration and try again.`,
+          400,
+        );
+      }
 
       let codeUsed: string | null = null;
       if (!isMaster) {
@@ -784,15 +807,6 @@ export default {
         }
         return errJson(request, 'invalid_email', 'Enter a valid email address', 400);
       }
-      const locale = String(formData.get('locale') || 'en').slice(0, 10) || 'en';
-      const aspectRatio = formData.get('aspectRatio') ? String(formData.get('aspectRatio')).slice(0, 16) : null;
-      const quality = formData.get('quality') ? String(formData.get('quality')).slice(0, 24) : null;
-      const fpsRaw = Number(formData.get('fps'));
-      const fps = Number.isFinite(fpsRaw) && fpsRaw > 0 && fpsRaw <= 120 ? Math.round(fpsRaw) : null;
-      const videoDurationRaw = Number(formData.get('videoDurationMs'));
-      const videoDurationMs = Number.isFinite(videoDurationRaw) && videoDurationRaw > 0
-        ? Math.round(videoDurationRaw)
-        : null;
       const archive = formData.get('archive');
       if (!archive || typeof archive === 'string') {
         if (codeUsed) {

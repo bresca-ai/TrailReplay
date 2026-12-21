@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudRenderCard } from './CloudRenderCard';
 
 const mockBuildReplayArchive = vi.fn();
-const mockAppState = { tracks: [] };
+const mockAppState: { tracks: unknown[]; playback?: { totalDuration?: number } } = { tracks: [] };
 
-vi.mock('@/store/useAppStore', () => ({
-  useAppStore: {
-    getState: () => mockAppState,
-  },
-}));
+vi.mock('@/store/useAppStore', () => {
+  const useAppStore = (selector?: (state: typeof mockAppState) => unknown) =>
+    selector ? selector(mockAppState) : mockAppState;
+  useAppStore.getState = () => mockAppState;
+  return { useAppStore };
+});
 
 vi.mock('@/utils/projectFile/buildReplayArchive', () => ({
   buildReplayArchive: (...args: unknown[]) => mockBuildReplayArchive(...args),
