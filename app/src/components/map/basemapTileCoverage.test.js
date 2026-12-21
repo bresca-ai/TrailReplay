@@ -1,22 +1,33 @@
 import { describe, expect, it } from 'vitest';
 // Exercise the installed renderer's tile cover, not a mock tile-count formula.
 // These engine internals are used only by this regression test.
-import { createMercatorTransform } from '../../../node_modules/maplibre-gl/src/geo/projection/mercator_transform.ts';
+import { createCameraContext } from '../../../node_modules/maplibre-gl/src/camera/camera_context.ts';
+import { projectCamera } from '../../../node_modules/maplibre-gl/src/camera/project_camera.ts';
+import { resize, setBearing, setCenter, setPitch, setZoom } from '../../../node_modules/maplibre-gl/src/camera/camera_updates.ts';
+import { createCameraViewState } from '../../../node_modules/maplibre-gl/src/store/camera_view_state.ts';
 import { LngLat } from '../../../node_modules/maplibre-gl/src/geo/lng_lat.ts';
 import { coveringTiles, createCalculateTileZoomFunction } from '../../../node_modules/maplibre-gl/src/geo/projection/covering_tiles.ts';
 import { applyConsistentBasemapTileLod } from './basemapTileLod';
 import { planStudioTileZoom, withStudioForegroundDetail, withStudioTileZoomPlan, STUDIO_TILE_BUDGET } from '../sidebar/export/studioTileDetail';
 
+function createProjectedMercatorCamera({ width, height, center, zoom, pitch, bearing }) {
+  const context = createCameraContext({ projection: 'mercator' });
+  let view = createCameraViewState({
+    minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
+  });
+  view = resize(view, context, width, height);
+  view = setCenter(view, context, center);
+  view = setZoom(view, context, zoom);
+  view = setPitch(view, pitch);
+  view = setBearing(view, bearing);
+  return { projectedCamera: projectCamera(view, context), worldCoordinateHelper: context.worldCoordinateHelper };
+}
+
 describe('cinematic imagery tile coverage', () => {
   it.each([75, 85])('bounds tile demand and retains foreground detail at %s degrees', (pitch) => {
-    const transform = createMercatorTransform({
-      minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
+    const { projectedCamera, worldCoordinateHelper } = createProjectedMercatorCamera({
+      width: 1920, height: 1080, center: new LngLat(1.83, 41.58), zoom: 15.3, pitch, bearing: 320.84,
     });
-    transform.resize(1920, 1080);
-    transform.setCenter(new LngLat(1.83, 41.58));
-    transform.setZoom(15.3);
-    transform.setPitch(pitch);
-    transform.setBearing(320.84);
     const source = {};
     const map = {
       getSource: (id) => id === 'satellite' ? source : undefined,
@@ -25,7 +36,7 @@ describe('cinematic imagery tile coverage', () => {
       },
     };
     applyConsistentBasemapTileLod(map, 'satellite');
-    const cover = (calculateTileZoom) => coveringTiles(transform, {
+    const cover = (calculateTileZoom) => coveringTiles(projectedCamera, worldCoordinateHelper, {
       tileSize: 256, minzoom: 0, maxzoom: 19, calculateTileZoom,
     });
     const unbounded = cover((zoom) => Math.floor(zoom));
@@ -48,16 +59,11 @@ describe('cinematic imagery tile coverage', () => {
     ['standard', 650],
     ['high', 1100],
   ])('keeps %s Studio detail within %i tiles on a steep 4K terrain shot', (detail, ceiling) => {
-    const transform = createMercatorTransform({
-      minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
+    const { projectedCamera, worldCoordinateHelper } = createProjectedMercatorCamera({
+      width: 1080, height: 1920, center: new LngLat(-16.6, 28.27), zoom: 14, pitch: 85, bearing: 320,
     });
-    transform.resize(1080, 1920);
-    transform.setCenter(new LngLat(-16.6, 28.27));
-    transform.setZoom(14);
-    transform.setPitch(85);
-    transform.setBearing(320);
     const terrain = { getMinMaxElevation: () => ({ minElevation: 0, maxElevation: 2500 }) };
-    const cover = (calculateTileZoom) => coveringTiles(transform, {
+    const cover = (calculateTileZoom) => coveringTiles(projectedCamera, worldCoordinateHelper, {
       tileSize: 256, minzoom: 0, maxzoom: 19, calculateTileZoom, terrain,
     }).length;
     const budgeted = createCalculateTileZoomFunction(4, 2);
@@ -71,16 +77,11 @@ describe('cinematic imagery tile coverage', () => {
   // The single-level Studio plan on a cinematic 1080×1920 coastal shot: one imagery
   // level across nearly the whole frame, within the tile budget.
   it('plans one imagery level for a steep vertical terrain shot within the budget', () => {
-    const transform = createMercatorTransform({
-      minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 85, renderWorldCopies: true,
+    const { projectedCamera, worldCoordinateHelper } = createProjectedMercatorCamera({
+      width: 1080, height: 1920, center: new LngLat(-13.5, 29.19), zoom: 12.6, pitch: 78, bearing: 20,
     });
-    transform.resize(1080, 1920);
-    transform.setCenter(new LngLat(-13.5, 29.19));
-    transform.setZoom(12.6);
-    transform.setPitch(78);
-    transform.setBearing(20);
     const terrain = { getMinMaxElevation: () => ({ minElevation: 0, maxElevation: 600 }) };
-    const cover = (calculateTileZoom) => coveringTiles(transform, {
+    const cover = (calculateTileZoom) => coveringTiles(projectedCamera, worldCoordinateHelper, {
       tileSize: 256, minzoom: 0, maxzoom: 19, calculateTileZoom, terrain,
     });
     const budgeted = createCalculateTileZoomFunction(4, 2);
