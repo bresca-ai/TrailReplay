@@ -113,6 +113,7 @@ export function hydrateProject(parsed: ResolvedParsedProject, store: AppState): 
     if (meta.name) track.name = meta.name;
     if (meta.color) track.color = meta.color;
     if (meta.activityIcon) track.activityIcon = meta.activityIcon;
+    if (meta.elevationMode) track.elevationMode = meta.elevationMode;
     track.visible = meta.visible ?? true;
     trackIds.push(track.id);
     store.addTrack(track);
@@ -124,6 +125,7 @@ export function hydrateProject(parsed: ResolvedParsedProject, store: AppState): 
     if (meta.name) track.name = meta.name;
     if (meta.color) track.color = meta.color;
     if (meta.activityIcon) track.activityIcon = meta.activityIcon;
+    if (meta.elevationMode) track.elevationMode = meta.elevationMode;
     track.visible = meta.visible ?? true;
 
     const comparisonTrack: ComparisonTrack = {

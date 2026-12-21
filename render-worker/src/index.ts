@@ -16,6 +16,8 @@ export interface Env {
   KOFI_VERIFICATION_TOKEN?: string;
   /** Admin email to notify immediately when any render fails (defaults to alex@bresca.ai). */
   ADMIN_ALERT_EMAIL?: string;
+  /** Comma-separated allowlist of emails permitted to use CLOUD_RENDER_PASSWORD (defaults to alex@bresca.ai, alexalmansa5@gmail.com, marc@bresca.ai). */
+  CLOUD_RENDER_MASTER_EMAILS?: string;
   RESEND_API_KEY?: string;
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_EMAIL_API_TOKEN?: string;
@@ -713,10 +715,41 @@ export default {
         return errJson(request, 'bad_request', 'Expected multipart/form-data', 400);
       }
 
+      const email = String(formData.get('email') ?? '').trim().toLowerCase();
+      const client = String(formData.get('client') || 'web').toLowerCase() === 'expo' ? 'expo' : 'web';
       const providedCode = String(formData.get('password') ?? '').trim();
-      const isMaster = Boolean(
+      const matchesMasterPassword = Boolean(
         env.CLOUD_RENDER_PASSWORD && timingSafeEqual(providedCode, env.CLOUD_RENDER_PASSWORD.trim()),
       );
+      const allowedMasterEmails = new Set(
+        (env.CLOUD_RENDER_MASTER_EMAILS || 'alex@bresca.ai,alexalmansa5@gmail.com,marc@bresca.ai')
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter(Boolean),
+      );
+      if (matchesMasterPassword && !allowedMasterEmails.has(email)) {
+        const now = new Date().toISOString();
+        const adminEmail = env.ADMIN_ALERT_EMAIL || 'alex@bresca.ai';
+        ctx.waitUntil(
+          Promise.all([
+            env.LEADS_DB.prepare(
+              `INSERT INTO render_analytics_events (event_name, client, meta_json, created_at)
+               VALUES ('master_password_blocked', ?, ?, ?)`,
+            )
+              .bind(client, JSON.stringify({ email: email || null }), now)
+              .run()
+              .catch(() => {}),
+            sendTransactionalEmail(env, {
+              to: adminEmail,
+              subject: '[TrailReplay Alert] Unauthorized master password attempt',
+              text: `Someone tried to use the Bresca master Cloud Render password with an unauthorized email.\n\nEmail: ${email || '(empty)'}\nClient: ${client}\nTime: ${now}\n\nThe request was blocked (401).`,
+              html: `<h3>Unauthorized Master Password Attempt</h3><p>Someone tried to use the Bresca master Cloud Render password with an unauthorized email and was <strong>blocked (401)</strong>.</p><ul><li><strong>Email:</strong> ${escapeHtml(email || '(empty)')}</li><li><strong>Client:</strong> ${escapeHtml(client)}</li><li><strong>Time:</strong> ${escapeHtml(now)}</li></ul>`,
+            }).catch(() => {}),
+          ]),
+        );
+        return errJson(request, 'unauthorized', 'Invalid or already-used access code', 401);
+      }
+      const isMaster = matchesMasterPassword;
 
       let codeUsed: string | null = null;
       if (!isMaster) {
@@ -729,17 +762,12 @@ export default {
           .bind(new Date().toISOString(), normalizedCode)
           .run();
         if (!consumed.meta?.changes) {
-          const emailAttempt = String(formData.get('email') ?? '').trim().toLowerCase() || null;
           ctx.waitUntil(
             env.LEADS_DB.prepare(
-              `INSERT INTO render_analytics_events (event_name, client, email, created_at)
-               VALUES ('auth_failed', ?, ?, ?)`,
+              `INSERT INTO render_analytics_events (event_name, client, meta_json, created_at)
+               VALUES ('auth_error', ?, ?, ?)`,
             )
-              .bind(
-                String(formData.get('client') || 'web').toLowerCase() === 'expo' ? 'expo' : 'web',
-                emailAttempt,
-                new Date().toISOString(),
-              )
+              .bind(client, JSON.stringify({ email: email || null }), new Date().toISOString())
               .run()
               .catch(() => {}),
           );
@@ -748,7 +776,6 @@ export default {
         codeUsed = normalizedCode;
       }
 
-      const email = String(formData.get('email') ?? '').trim().toLowerCase();
       if (!email || !email.includes('@')) {
         if (codeUsed) {
           await env.LEADS_DB.prepare(
@@ -757,8 +784,6 @@ export default {
         }
         return errJson(request, 'invalid_email', 'Enter a valid email address', 400);
       }
-
-      const client = String(formData.get('client') || 'web').toLowerCase() === 'expo' ? 'expo' : 'web';
       const locale = String(formData.get('locale') || 'en').slice(0, 10) || 'en';
       const aspectRatio = formData.get('aspectRatio') ? String(formData.get('aspectRatio')).slice(0, 16) : null;
       const quality = formData.get('quality') ? String(formData.get('quality')).slice(0, 24) : null;
@@ -1084,12 +1109,7 @@ export default {
         const contentType = request.headers.get('content-type') || '';
         const now = new Date().toISOString();
 
-        if (contentType.includes('video/mp4')) {
-          const outputKey = `exports/${jobId}.mp4`;
-          const putResult = await env.EXPORTS_BUCKET.put(outputKey, request.body, {
-            httpMetadata: { contentType: 'video/mp4' },
-          });
-          const outputBytes = putResult?.size ?? (Number(request.headers.get('content-length')) || null);
+        const finalizeCompletedJob = async (outputKey: string, outputBytes: number | null) => {
           const timingRow = await env.LEADS_DB.prepare(
             'SELECT email, client, created_at, claimed_at FROM render_jobs WHERE id = ?',
           )
@@ -1119,14 +1139,13 @@ export default {
           });
           ctx.waitUntil(
             env.LEADS_DB.prepare(
-              `INSERT INTO render_analytics_events (event_name, client, job_id, email, meta_json, created_at)
-               VALUES ('job_completed', ?, ?, ?, ?, ?)`,
+              `INSERT INTO render_analytics_events (event_name, client, job_id, meta_json, created_at)
+               VALUES ('job_completed', ?, ?, ?, ?)`,
             )
               .bind(
                 timingRow?.client || 'web',
                 jobId,
-                timingRow?.email || null,
-                JSON.stringify({ renderDurationMs, totalDurationMs, outputBytes }),
+                JSON.stringify({ email: timingRow?.email || null, renderDurationMs, totalDurationMs, outputBytes }),
                 now,
               )
               .run()
@@ -1156,6 +1175,51 @@ export default {
               .catch((err) => console.warn('Completion email failed:', err)),
           );
           return json(request, { ok: true, status: 'completed', outputKey, outputBytes, renderDurationMs });
+        };
+
+        const uploadAction = url.searchParams.get('upload');
+        if (uploadAction === 'start') {
+          const outputKey = `exports/${jobId}.mp4`;
+          const multipart = await env.EXPORTS_BUCKET.createMultipartUpload(outputKey, {
+            httpMetadata: { contentType: 'video/mp4' },
+          });
+          return json(request, { ok: true, uploadId: multipart.uploadId, outputKey });
+        }
+        if (uploadAction === 'part') {
+          const uploadId = url.searchParams.get('uploadId');
+          const partNumber = Number(url.searchParams.get('partNumber'));
+          if (!uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+            return errJson(request, 'bad_request', 'Missing uploadId or valid partNumber', 400);
+          }
+          const outputKey = `exports/${jobId}.mp4`;
+          const multipart = env.EXPORTS_BUCKET.resumeMultipartUpload(outputKey, uploadId);
+          const part = await multipart.uploadPart(partNumber, await request.arrayBuffer());
+          return json(request, { ok: true, partNumber: part.partNumber, etag: part.etag });
+        }
+        if (uploadAction === 'complete') {
+          const uploadId = url.searchParams.get('uploadId');
+          if (!uploadId) return errJson(request, 'bad_request', 'Missing uploadId', 400);
+          const payload = (await request.json().catch(() => ({}))) as {
+            parts?: Array<{ partNumber: number; etag: string }>;
+            outputBytes?: number;
+          };
+          if (!Array.isArray(payload.parts) || payload.parts.length === 0) {
+            return errJson(request, 'bad_request', 'Missing uploaded parts list', 400);
+          }
+          const outputKey = `exports/${jobId}.mp4`;
+          const multipart = env.EXPORTS_BUCKET.resumeMultipartUpload(outputKey, uploadId);
+          const object = await multipart.complete(payload.parts);
+          const outputBytes = object?.size ?? (Number(payload.outputBytes) || null);
+          return finalizeCompletedJob(outputKey, outputBytes);
+        }
+
+        if (contentType.includes('video/mp4')) {
+          const outputKey = `exports/${jobId}.mp4`;
+          const putResult = await env.EXPORTS_BUCKET.put(outputKey, request.body, {
+            httpMetadata: { contentType: 'video/mp4' },
+          });
+          const outputBytes = putResult?.size ?? (Number(request.headers.get('content-length')) || null);
+          return finalizeCompletedJob(outputKey, outputBytes);
         }
 
         let body: { status?: string; progress?: number; error?: string; message?: string };
@@ -1226,5 +1290,34 @@ export default {
     }
 
     return errJson(request, 'not_found', 'Not found', 404);
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const now = new Date().toISOString();
+    const staleBefore = new Date(Date.now() - LEASE_TIMEOUT_MS).toISOString();
+    const { results: staleJobs } = await env.LEADS_DB.prepare(
+      `SELECT id FROM render_jobs WHERE status = 'rendering' AND updated_at < ?`,
+    )
+      .bind(staleBefore)
+      .all<{ id: string }>();
+
+    for (const stale of staleJobs ?? []) {
+      const errMsg = 'Render timed out or worker stopped responding (no progress update for 10+ minutes)';
+      const updated = await env.LEADS_DB.prepare(
+        `UPDATE render_jobs
+         SET status = 'failed', error = ?, failed_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'rendering'`,
+      )
+        .bind(errMsg, now, now, stale.id)
+        .run();
+      if (updated.meta?.changes) {
+        await appendJobTrace(env.LEADS_DB, stale.id, { stage: 'timeout_reaped', detail: errMsg });
+        ctx.waitUntil(handleJobFailureSideEffects(env, stale.id, errMsg));
+      }
+    }
+
+    if ((staleJobs?.length ?? 0) > 0) {
+      ctx.waitUntil(wakeNextQueuedIfCapacity(env).catch(() => {}));
+    }
   },
 };

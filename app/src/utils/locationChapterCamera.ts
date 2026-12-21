@@ -59,8 +59,8 @@ export function getIntroDuration(
   cameraIntro?: { introEnabled?: boolean; introDurationSeconds?: number },
 ): number {
   if (settings && getIntroLevels(settings).length > 0) {
-    const seconds = settings.introDurationSeconds ?? Math.max(7, 7 + (getIntroLevels(settings).length - 1) * 3);
-    return Math.max(5, Math.min(30, seconds)) * 1000;
+    const seconds = settings.introDurationSeconds ?? Math.max(3.5, 3.5 + (getIntroLevels(settings).length - 1) * 2);
+    return Math.max(2, Math.min(30, seconds)) * 1000;
   }
   if (cameraIntro?.introEnabled === false) return 0;
   if (typeof cameraIntro?.introDurationSeconds === 'number' && Number.isFinite(cameraIntro.introDurationSeconds)) {
@@ -81,11 +81,11 @@ export const locationChapterIntroProgressRef = { current: 0 };
 /** Hold the opening view long enough to read, then pause again for the region. */
 export function locationIntroEasing(time: number, countryFirst: boolean): number {
   const smooth = (value: number) => { const x = Math.max(0, Math.min(1, value)); return x * x * (3 - 2 * x); };
-  if (!countryFirst) return smooth((time - 0.45) / 0.55);
-  if (time < 0.37) return 0;
-  if (time < 0.58) return 0.5 * smooth((time - 0.37) / 0.21);
-  if (time < 0.75) return 0.5;
-  return 0.5 + 0.5 * smooth((time - 0.75) / 0.25);
+  if (!countryFirst) return smooth((time - 0.25) / 0.75);
+  if (time < 0.28) return 0;
+  if (time < 0.52) return 0.5 * smooth((time - 0.28) / 0.24);
+  if (time < 0.68) return 0.5;
+  return 0.5 + 0.5 * smooth((time - 0.68) / 0.32);
 }
 
 /** Session-local opening pose shared by the live map and video tile warm-up. */

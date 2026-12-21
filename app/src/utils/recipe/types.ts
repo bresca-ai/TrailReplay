@@ -1,4 +1,4 @@
-import type { CameraSettings, AppSettings, LanguageCode, RouteTimingMode, TransportMode, SocialSharePhotoSlot, SocialShareSettings, VideoExportSettings } from '@/types';
+import type { CameraSettings, AppSettings, LanguageCode, RouteTimingMode, TrackElevationMode, TransportMode, SocialSharePhotoSlot, SocialShareSettings, VideoExportSettings } from '@/types';
 import type { LandmarkType } from '@/types/landmarks';
 
 /**
@@ -70,6 +70,8 @@ export interface RecipeTrackSpec {
   name?: string;
   color?: string;
   activityIcon?: string;
+  /** `terrain` drapes on the 3D DEM; `recorded` floats in 3D airspace (e.g. paragliding). */
+  elevationMode?: TrackElevationMode;
   visible?: boolean;
   /** This leg's screen time in ms; overrides `legDuration`. */
   duration?: number;

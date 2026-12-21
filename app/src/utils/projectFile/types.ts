@@ -43,6 +43,7 @@ export interface ReplayTrackMeta {
   id?: string;
   name?: string;
   activityIcon?: string;
+  elevationMode?: 'terrain' | 'recorded';
   color?: string;
   visible?: boolean;
   routeFile: string;
@@ -55,6 +56,7 @@ export interface ReplayComparisonTrackMeta {
   visible?: boolean;
   offset?: number;
   activityIcon?: string;
+  elevationMode?: 'terrain' | 'recorded';
   groupId?: string;
   sequenceRestore?: ComparisonTrack['sequenceRestore'];
   routeFile: string;

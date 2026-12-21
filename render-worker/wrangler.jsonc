@@ -41,6 +41,10 @@
   ],
   "vars": {
     "API_BASE_URL": "https://trailreplay-render-worker.reserbee.workers.dev",
-    "APP_URL": "https://feat-low-resource-export.trailreplay-web.pages.dev"
+    "APP_URL": "https://trailreplay.com",
+    "MAX_CONCURRENT_RENDERS": "1"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
   }
 }

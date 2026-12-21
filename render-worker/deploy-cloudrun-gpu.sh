@@ -30,7 +30,7 @@ gcloud run deploy "$SERVICE" \
   --min-instances 0 \
   --max-instances 3 \
   --concurrency 1 \
-  --timeout 900 \
+  --timeout 1920 \
   --no-cpu-throttling \
   --allow-unauthenticated \
   --set-env-vars "CONTAINER_MODE=1,GPU_ENABLED=1,USE_FFMPEG=1,REQUIRE_PROCESS_AUTH=1,API_BASE_URL=${API_BASE_URL},APP_URL=${APP_URL},RENDER_WORKER_SECRET=${RENDER_WORKER_SECRET}"

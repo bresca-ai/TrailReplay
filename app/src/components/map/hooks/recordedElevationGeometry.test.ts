@@ -32,4 +32,20 @@ describe('recorded-elevation geometry', () => {
     expect(segments.length).toBeGreaterThan(2);
     expect(segments.some(s => s.start.elevation === 501)).toBe(true);
   });
+
+  it('drapes terrain-mode segments on DEM while floating recorded-mode segments in 3D airspace', () => {
+    const mixedStyle: ElevationStyle = {
+      ...style,
+      defaultElevationMode: 'terrain',
+      segmentTimings: [
+        { segmentIndex: 0, type: 'track', startCoordIndex: 0, endCoordIndex: 1, color: '#ff6b35', elevationMode: 'terrain' },
+        { segmentIndex: 1, type: 'track', startCoordIndex: 1, endCoordIndex: 2, color: '#00e5ff', elevationMode: 'recorded' },
+      ],
+    };
+    const segments = buildElevatedSegments(points, mixedStyle, () => 50);
+    const groundSegs = segments.filter(s => s.fromIndex < 1);
+    const airSegs = segments.filter(s => s.fromIndex >= 1);
+    expect(groundSegs.every(s => s.start.elevation === 51 && s.end.elevation === 51)).toBe(true);
+    expect(airSegs.some(s => s.end.elevation > 200)).toBe(true);
+  });
 });

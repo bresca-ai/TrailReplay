@@ -145,6 +145,7 @@ export interface SegmentTiming {
   cameraTransitionZoom?: number;
   cameraTransitionPitch?: number;
   color?: string;
+  elevationMode?: 'terrain' | 'recorded';
 }
 
 /**
@@ -402,11 +403,13 @@ export function buildComputedJourney(
     const distanceStartRatio = totalJourneyDistance > 0 ? startDistance / totalJourneyDistance : 0;
     const distanceEndRatio = totalJourneyDistance > 0 ? endDistance / totalJourneyDistance : 1;
 
-    // Get track color if available
+    // Get track color and elevation mode if available
     let color: string | undefined;
+    let elevationMode: 'terrain' | 'recorded' | undefined;
     if (segment.type === 'track') {
       const track = tracks.find((t) => t.id === (segment as TrackSegment).trackId);
       color = track?.color;
+      elevationMode = track?.elevationMode;
     }
 
     segmentTimings.push({
@@ -430,6 +433,7 @@ export function buildComputedJourney(
       cameraTransitionZoom: segment.type === 'transport' ? segment.cameraTransitionZoom : undefined,
       cameraTransitionPitch: segment.type === 'transport' ? segment.cameraTransitionPitch : undefined,
       color,
+      elevationMode,
     });
   });
 

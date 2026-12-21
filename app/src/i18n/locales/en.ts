@@ -977,7 +977,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     cloudRenderTitle: 'Cloud Render',
     alsoSaveProject: 'Also download editable project (.replay)',
     alsoSaveProjectHint: 'Saves your route, photos, and settings alongside the video so you can re-edit anytime.',
-    cloudRenderHint: 'Render your video on our servers in up to 2K Studio quality. No lag on your device, and we email you the MP4 when it is ready.',
+    cloudRenderHint: 'Render your video on our servers in up to 2K Studio quality (up to 30 min render time, enough for videos up to ~2 min). No lag on your device, and we email you the MP4 when it is ready.',
     cloudRenderKofiSubtext: 'Pay €1 or more on Ko-fi and we will email you a password to generate a video on our servers.',
     cloudRenderKofiLink: 'Get password on Ko-fi',
     cloudRenderKofiBadge: '€1+',

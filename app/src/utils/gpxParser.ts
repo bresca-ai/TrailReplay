@@ -1,6 +1,7 @@
 import type { GPXTrack } from '@/types';
 import { interpolateTrackPoint } from '@/utils/gpx/interpolateTrackPoint';
 import { parseGpxDocument } from '@/utils/gpx/parseGpxDocument';
+import { parseIgcDocument } from '@/utils/gpx/parseIgcDocument';
 import { parseKmlDocument } from '@/utils/gpx/parseKmlDocument';
 import { buildTrackFromRawPoints } from '@/utils/gpx/trackStats';
 import { parseFitDocument } from '@/utils/fit/parseFitFile';
@@ -41,6 +42,21 @@ export function parseFIT(buffer: ArrayBuffer, fileName: string): GPXTrack {
     name,
     rawPoints,
   });
+}
+
+// Parse an FAI IGC paragliding/gliding flight log
+export function parseIGC(igcContent: string, fileName: string): GPXTrack {
+  const { name, rawPoints } = parseIgcDocument(igcContent, fileName);
+
+  return {
+    ...buildTrackFromRawPoints({
+      idPrefix: 'igc',
+      name,
+      rawPoints,
+    }),
+    activityIcon: '3d-paraglider',
+    elevationMode: 'recorded',
+  };
 }
 
 // Parse multiple GPX/KML/FIT files
@@ -88,6 +104,8 @@ async function parseRouteFilesOnMainThread(files: File[]): Promise<Array<{ track
         track = parseFIT(await file.arrayBuffer(), file.name);
       } else if (extension === 'gpx') {
         track = parseGPX(await file.text(), file.name);
+      } else if (extension === 'igc') {
+        track = parseIGC(await file.text(), file.name);
       } else {
         track = parseKML(await file.text(), file.name);
       }
@@ -104,7 +122,7 @@ export async function parseGPXFiles(files: File[]): Promise<GPXTrack[]> {
   return (await parseRouteFiles(files)).map((entry) => entry.track);
 }
 
-export const ROUTE_FILE_EXTENSIONS = ['gpx', 'kml', 'fit'] as const;
+export const ROUTE_FILE_EXTENSIONS = ['gpx', 'kml', 'fit', 'igc'] as const;
 
 export type RouteFileExtension = (typeof ROUTE_FILE_EXTENSIONS)[number];
 

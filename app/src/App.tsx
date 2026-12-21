@@ -823,7 +823,7 @@ function App() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".gpx,.kml,.fit,.replay,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/json"
+                accept=".gpx,.kml,.fit,.igc,.replay,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/json"
                 multiple
                 disabled={fileImportStatus !== null}
                 onChange={handleFileChange}

@@ -9,8 +9,9 @@ describe('location introduction timing', () => {
     expect(getIntroDuration(settings)).toBe(4500);
     expect(getIntroDuration(settings, { introEnabled: false })).toBe(0);
     expect(getIntroDuration(settings, { introEnabled: true, introDurationSeconds: 6 })).toBe(6000);
-    expect(getIntroDuration({ ...settings, level: 'country' })).toBe(7000);
-    expect(getIntroDuration({ ...settings, level: 'region', introCountryFirst: true })).toBe(10000);
+    expect(getIntroDuration({ ...settings, level: 'country' })).toBe(3500);
+    expect(getIntroDuration({ ...settings, level: 'region', introCountryFirst: true })).toBe(5500);
+    expect(getIntroDuration({ ...settings, level: 'country', introDurationSeconds: 2.5 })).toBe(2500);
     expect(getIntroDuration({ ...settings, level: 'country', introDurationSeconds: 12 })).toBe(12000);
     expect(defaultIntroEasing(0)).toBe(0);
     expect(defaultIntroEasing(0.24)).toBe(0);
@@ -19,10 +20,10 @@ describe('location introduction timing', () => {
   });
 
   it('holds the country and region views before moving into the route', () => {
-    expect(locationIntroEasing(.3, true)).toBe(0);
-    expect(locationIntroEasing(.65, true)).toBe(.5);
+    expect(locationIntroEasing(.2, true)).toBe(0);
+    expect(locationIntroEasing(.6, true)).toBe(.5);
     expect(locationIntroEasing(1, true)).toBe(1);
-    expect(locationIntroEasing(.4, false)).toBe(0);
+    expect(locationIntroEasing(.2, false)).toBe(0);
   });
 
   it('keeps legacy settings and orders an explicit selection from broad to local', () => {
@@ -40,7 +41,7 @@ describe('location introduction timing', () => {
     expect(getIntroLevels(saved)).toEqual([]);
     expect(getIntroDuration(saved)).toBe(4500);
     expect(getIntroLevels({ ...saved, introWhenPlaybackOff: true })).toEqual(['country', 'region']);
-    expect(getIntroDuration({ ...saved, introWhenPlaybackOff: true })).toBe(10000);
+    expect(getIntroDuration({ ...saved, introWhenPlaybackOff: true })).toBe(5500);
   });
 });
 

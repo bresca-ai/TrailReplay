@@ -39,6 +39,7 @@ function buildRouteFiles(
       id: track.id,
       name: track.name,
       activityIcon: track.activityIcon,
+      ...(track.elevationMode ? { elevationMode: track.elevationMode } : {}),
       color: track.color,
       visible: track.visible,
       routeFile,

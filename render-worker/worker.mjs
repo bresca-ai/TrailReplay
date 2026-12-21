@@ -15,7 +15,7 @@ process.on('unhandledRejection', (reason) => {
 
 const DEFAULT_APP_URL = 'http://localhost:5173';
 const DEFAULT_POLL_INTERVAL_MS = 5000;
-const DEFAULT_RENDER_TIMEOUT_MS = 14 * 60 * 1000;
+const DEFAULT_RENDER_TIMEOUT_MS = 30 * 60 * 1000;
 
 function parseArgs(argv) {
   const args = {
@@ -181,17 +181,17 @@ async function renderChunkOnPage({
             '-profile:v', 'high',
             '-preset', 'p4',
             '-rc', 'vbr',
-            '-cq', '19',
-            '-maxrate', '10M',
-            '-bufsize', '20M',
+            '-cq', '20',
+            '-maxrate', '8M',
+            '-bufsize', '16M',
           ]
         : [
             '-c:v', 'libx264',
             '-profile:v', 'high',
             '-preset', 'medium',
-            '-crf', gpuEnabled ? '19' : '20',
-            '-maxrate', '10M',
-            '-bufsize', '20M',
+            '-crf', gpuEnabled ? '20' : '21',
+            '-maxrate', '8M',
+            '-bufsize', '16M',
           ];
       ffmpegProc = spawn(
         'ffmpeg',
@@ -309,7 +309,20 @@ async function renderChunkOnPage({
   const downloadPromise = useFfmpegSink ? null : page.waitForEvent('download', { timeout: timeoutMs });
 
   await page.evaluate(async () => {
-    await window.__TRAILREPLAY_RENDER__.startExport();
+    const deadline = Date.now() + 15_000;
+    while (true) {
+      try {
+        await window.__TRAILREPLAY_RENDER__.startExport();
+        return;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('Export starter is not mounted') && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          continue;
+        }
+        throw err;
+      }
+    }
   });
 
   let idleChecks = 0;
@@ -693,18 +706,76 @@ async function reportJobUpdate(updateUrl, secret, payload) {
   }
 }
 
+const MULTIPART_THRESHOLD_BYTES = 50 * 1024 * 1024;
+const MULTIPART_CHUNK_BYTES = 20 * 1024 * 1024;
+
 async function uploadJobVideo(updateUrl, secret, mp4Buffer) {
-  const response = await fetch(updateUrl, {
+  if (mp4Buffer.length <= MULTIPART_THRESHOLD_BYTES) {
+    const response = await fetch(updateUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        'Content-Type': 'video/mp4',
+      },
+      body: mp4Buffer,
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      throw new Error(`Failed to upload MP4 (${response.status}): ${body}`);
+    }
+    return;
+  }
+
+  // Upload large MP4s (>50 MB) in 20 MB R2 multipart chunks to stay well under
+  // Cloudflare Workers' 100 MB per-request body limit.
+  const sep = updateUrl.includes('?') ? '&' : '?';
+  const startRes = await fetch(`${updateUrl}${sep}upload=start`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${secret}`,
-      'Content-Type': 'video/mp4',
-    },
-    body: mp4Buffer,
+    headers: { Authorization: `Bearer ${secret}` },
   });
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(`Failed to upload MP4 (${response.status}): ${body}`);
+  if (!startRes.ok) {
+    const body = await startRes.text().catch(() => '');
+    throw new Error(`Failed to start multipart MP4 upload (${startRes.status}): ${body}`);
+  }
+  const { uploadId } = await startRes.json();
+  const parts = [];
+  let partNumber = 1;
+  for (let offset = 0; offset < mp4Buffer.length; offset += MULTIPART_CHUNK_BYTES) {
+    const chunk = mp4Buffer.subarray(offset, Math.min(mp4Buffer.length, offset + MULTIPART_CHUNK_BYTES));
+    const partRes = await fetch(
+      `${updateUrl}${sep}upload=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          'Content-Type': 'application/octet-stream',
+        },
+        body: chunk,
+      },
+    );
+    if (!partRes.ok) {
+      const body = await partRes.text().catch(() => '');
+      throw new Error(`Failed to upload MP4 part ${partNumber} (${partRes.status}): ${body}`);
+    }
+    const uploaded = await partRes.json();
+    parts.push({ partNumber: uploaded.partNumber, etag: uploaded.etag });
+    partNumber += 1;
+  }
+
+  const completeRes = await fetch(
+    `${updateUrl}${sep}upload=complete&uploadId=${encodeURIComponent(uploadId)}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ parts, outputBytes: mp4Buffer.length }),
+    },
+  );
+  if (!completeRes.ok) {
+    const body = await completeRes.text().catch(() => '');
+    throw new Error(`Failed to complete multipart MP4 upload (${completeRes.status}): ${body}`);
   }
 }
 
