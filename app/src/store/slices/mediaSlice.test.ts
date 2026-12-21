@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppStore } from '@/store/createAppStore';
 import type { PictureAnnotation, VideoAnnotation } from '@/types';
 
@@ -29,6 +29,14 @@ function createPlaceholderVideo(overrides: Partial<VideoAnnotation> = {}): Video
 }
 
 describe('mediaSlice relink actions', () => {
+  beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:mock-object-url');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('relinkPictureFile attaches a file to a placeholder picture and clears isPlaceholder', () => {
     const store = createAppStore();
     store.setState((state) => {
