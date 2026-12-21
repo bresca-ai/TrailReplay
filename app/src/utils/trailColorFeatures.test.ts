@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildColorZoneLineFeatures, buildSegmentLineFeatures, TRANSPORT_SEGMENT_COLOR } from './trailColorFeatures';
+import {
+  buildColorZoneLineFeatures,
+  buildSegmentLineFeatures,
+  simplifyRenderCoordinates,
+  TRANSPORT_SEGMENT_COLOR,
+} from './trailColorFeatures';
 import type { ColoredSegmentTiming } from './trailColorFeatures';
 import type { TrailColorZone } from '@/types';
 
@@ -135,5 +140,33 @@ describe('camera transition geometry', () => {
     for (const features of [fixed, zones]) {
       expect(features.map((feature) => feature.geometry.coordinates)).toEqual([[[0, 0], [1, 0]], [[10, 0], [11, 0]]]);
     }
+  });
+});
+
+describe('simplifyRenderCoordinates', () => {
+  it('returns tracks within the vertex budget unchanged', () => {
+    const coords = [[0, 0], [0.1, 0.1], [0.2, 0]];
+    expect(simplifyRenderCoordinates(coords, 10)).toBe(coords);
+  });
+
+  it('reduces very long tracks while preserving start, end, and sharp corners', () => {
+    const coords: number[][] = [];
+    for (let i = 0; i < 6000; i++) {
+      const t = i / 5999;
+      // Straight leg up to midpoint, sharp 90-degree turn, straight leg to end
+      if (t <= 0.5) {
+        coords.push([t * 2, 0]);
+      } else {
+        coords.push([1, (t - 0.5) * 2]);
+      }
+    }
+
+    const simplified = simplifyRenderCoordinates(coords, 500);
+    expect(simplified.length).toBeLessThanOrEqual(500);
+    expect(simplified[0]).toEqual(coords[0]);
+    expect(simplified[simplified.length - 1]).toEqual(coords[coords.length - 1]);
+    // Sharp corner at [1, 0] must be preserved closely
+    const hasCorner = simplified.some(([x, y]) => Math.abs(x - 1) < 0.01 && Math.abs(y) < 0.01);
+    expect(hasCorner).toBe(true);
   });
 });

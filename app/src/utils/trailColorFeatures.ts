@@ -3,6 +3,111 @@ import type { TrailColorZone } from '@/types';
 
 export const TRANSPORT_SEGMENT_COLOR = '#888888';
 
+/**
+ * Maximum vertices emitted per rendered line segment. Tracks shorter than this
+ * pass through untouched; very long tracks (e.g. ultras, multi-day bikepacking)
+ * are simplified with Douglas-Peucker ONLY for map/video rendering so MapLibre
+ * stays fast without ever altering raw track points or stats calculations.
+ */
+export const MAX_RENDER_SEGMENT_POINTS = 2500;
+
+function perpendicularDistSq(point: number[], start: number[], end: number[]): number {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    const px = point[0] - start[0];
+    const py = point[1] - start[1];
+    return px * px + py * py;
+  }
+  const t = Math.max(0, Math.min(1, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / lenSq));
+  const projX = start[0] + t * dx;
+  const projY = start[1] + t * dy;
+  const px = point[0] - projX;
+  const py = point[1] - projY;
+  return px * px + py * py;
+}
+
+function douglasPeucker(coords: number[][], toleranceSq: number): number[][] {
+  const n = coords.length;
+  const keep = new Uint8Array(n);
+  keep[0] = 1;
+  keep[n - 1] = 1;
+  const stack: Array<[number, number]> = [[0, n - 1]];
+
+  while (stack.length > 0) {
+    const [first, last] = stack.pop()!;
+    let maxDistSq = 0;
+    let maxIdx = -1;
+    for (let i = first + 1; i < last; i++) {
+      const distSq = perpendicularDistSq(coords[i], coords[first], coords[last]);
+      if (distSq > maxDistSq) {
+        maxDistSq = distSq;
+        maxIdx = i;
+      }
+    }
+    if (maxIdx !== -1 && maxDistSq > toleranceSq) {
+      keep[maxIdx] = 1;
+      if (maxIdx - first > 1) stack.push([first, maxIdx]);
+      if (last - maxIdx > 1) stack.push([maxIdx, last]);
+    }
+  }
+
+  const result: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    if (keep[i]) result.push(coords[i]);
+  }
+  return result;
+}
+
+/**
+ * Render-only coordinate simplification for very long tracks.
+ * Preserves exact start, end, and sharpest bends while bounding vertex count.
+ */
+export function simplifyRenderCoordinates(
+  coordinates: number[][],
+  maxPoints = MAX_RENDER_SEGMENT_POINTS,
+): number[][] {
+  if (coordinates.length <= maxPoints || maxPoints < 2) {
+    return coordinates;
+  }
+
+  // Estimate bounding diagonal to seed an appropriate initial epsilon in degrees.
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < coordinates.length; i++) {
+    const [x, y] = coordinates[i];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const span = Math.hypot(maxX - minX, maxY - minY);
+  let tol = Math.max(1e-6, span * 0.00015);
+  let simplified = douglasPeucker(coordinates, tol * tol);
+
+  // Double tolerance until within budget (typically 1-3 passes).
+  for (let attempt = 0; attempt < 8 && simplified.length > maxPoints; attempt++) {
+    tol *= 2;
+    simplified = douglasPeucker(coordinates, tol * tol);
+  }
+
+  // Hard cap fallback if a dense spiral still exceeds maxPoints.
+  if (simplified.length > maxPoints) {
+    const stride = (simplified.length - 1) / (maxPoints - 1);
+    const capped: number[][] = [];
+    for (let i = 0; i < maxPoints - 1; i++) {
+      capped.push(simplified[Math.round(i * stride)]);
+    }
+    capped.push(simplified[simplified.length - 1]);
+    return capped;
+  }
+
+  return simplified;
+}
+
 type ColoredLineFeature = Feature<LineString, { color: string }>;
 export type ColoredSegmentTiming = {
   segmentIndex: number;
@@ -71,7 +176,7 @@ export function buildSegmentLineFeatures(params: {
       properties: { color: getSegmentColor(segment, fallbackColor) },
       geometry: {
         type: 'LineString',
-        coordinates: segmentCoordinates,
+        coordinates: simplifyRenderCoordinates(segmentCoordinates),
       },
     });
   });
@@ -164,7 +269,7 @@ export function buildColorZoneLineFeatures(params: {
     return end > start ? [{
       type: 'Feature' as const,
       properties: { color: interval.color },
-      geometry: { type: 'LineString' as const, coordinates: buildIntervalCoords(coordinates, start, end) },
+      geometry: { type: 'LineString' as const, coordinates: simplifyRenderCoordinates(buildIntervalCoords(coordinates, start, end)) },
     }] : [];
   }));
 
