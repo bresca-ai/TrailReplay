@@ -85,9 +85,17 @@ export function usePictureMarkers({
         setSelectedPictureId(picture.id);
       });
 
-      // subpixelPositioning avoids MapLibre's default integer pixel rounding,
-      // which makes picture pins shake by ±1px as the 3D terrain camera moves.
-      const marker = new maplibregl.Marker({ element, anchor: 'bottom', subpixelPositioning: true })
+      // Center-anchoring keeps the circular pin locked onto the GPS trail point
+      // instead of floating above the ground on pitched 3D terrain.
+      // subpixelPositioning avoids ±1px rounding jitter as the 3D camera moves,
+      // and opacityWhenCovered: '0' hides pins occluded behind 3D mountains.
+      const marker = new maplibregl.Marker({
+        element,
+        anchor: 'center',
+        subpixelPositioning: true,
+        opacity: picture.isPlaceholder ? '0.7' : '1',
+        opacityWhenCovered: '0',
+      })
         .setLngLat([picture.lon, picture.lat])
         .addTo(mapRef.current!);
       createdMarkers.push(marker);

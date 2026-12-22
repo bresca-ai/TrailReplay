@@ -290,6 +290,13 @@ describe('layer order', () => {
     pin.className = 'tr-picture-marker';
     pin.getBoundingClientRect = () => new DOMRect(500, 100, 40, 40);
     container.appendChild(pin);
+    // An occluded pin behind 3D terrain (opacity 0 from MapLibre's opacityWhenCovered)
+    // must be skipped so it never bleeds through mountains in exported video.
+    const occludedPin = document.createElement('div');
+    occludedPin.className = 'tr-picture-marker';
+    occludedPin.style.opacity = '0';
+    occludedPin.getBoundingClientRect = () => new DOMRect(600, 120, 40, 40);
+    container.appendChild(occludedPin);
     const overlay = document.createElement('canvas');
     const popupOverlay = document.createElement('canvas');
     options.cachedOverlayRef = { current: overlay };

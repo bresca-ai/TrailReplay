@@ -441,6 +441,15 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
         if (media.kind === 'picture') {
           const picture = media.picture;
           shownPictureIds.add(picture.id);
+          // Snap marker to the exact picture anchor so the popup opens right
+          // on top of the pin instead of visibly past it on coarse frames.
+          if (Math.abs(progress - picture.progress) > 1e-6) {
+            useAppStore.getState().setPlayback({
+              currentTime: picture.progress * routeDurationMs,
+              progress: picture.progress,
+            });
+            await waitForExportFrame();
+          }
           store.setSelectedPictureId(picture.id);
           const holdTimestampOffset = encodedDurationMs;
           const holdDurationMs = picture.displayDuration || 3000;

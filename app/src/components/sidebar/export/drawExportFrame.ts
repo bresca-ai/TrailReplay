@@ -242,6 +242,11 @@ export function drawExportFrame({
     // marker below — they need to be manually recreated here or they never
     // appear in the exported video at all.
     document.querySelectorAll('.tr-picture-marker').forEach((markerEl) => {
+      const computed = getComputedStyle(markerEl as HTMLElement);
+      if (computed.display === 'none' || computed.visibility === 'hidden') return;
+      const opacity = computed.opacity === '' ? 1 : parseFloat(computed.opacity);
+      if (!Number.isFinite(opacity) || opacity <= 0.05) return;
+
       const rect = (markerEl as HTMLElement).getBoundingClientRect();
       const centerX = (rect.left + rect.width / 2 - containerRect.left - cropX) * scaleX;
       const centerY = (rect.top + rect.height / 2 - containerRect.top - cropY) * scaleY;
@@ -249,7 +254,8 @@ export function drawExportFrame({
       if (radius <= 0) return;
       if (centerX < -radius || centerX > recordW + radius || centerY < -radius || centerY > recordH + radius) return;
 
-      const computed = getComputedStyle(markerEl as HTMLElement);
+      context.save();
+      context.globalAlpha *= opacity;
       context.save();
       context.beginPath();
       context.arc(centerX, centerY, radius, 0, Math.PI * 2);
@@ -269,6 +275,7 @@ export function drawExportFrame({
       context.lineWidth = (parseFloat(computed.borderWidth) || 3) * scaleX;
       context.strokeStyle = computed.borderColor || '#ffffff';
       context.stroke();
+      context.restore();
     });
 
     const markerElement = document.querySelector('.tr-marker') as HTMLElement | null;
