@@ -1,5 +1,6 @@
 import { localizedSitePath } from '@/seo/seoLocale';
-import { BookOpen, Upload } from 'lucide-react';
+import { BookOpen, Play, Upload } from 'lucide-react';
+import { UTMB_SHOWCASE_YOUTUBE_URL } from '@/components/showcase/UtmbShowcaseCard';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
 
@@ -53,6 +54,19 @@ export function WelcomeOverlay({
               className="inline-flex items-center gap-1 rounded-full border border-[var(--evergreen)]/15 bg-white px-3 py-1 font-semibold text-[var(--evergreen)] transition-colors hover:border-[var(--trail-orange)]/40 hover:text-[var(--trail-orange)]"
             >
               {t('info.gpxAnimator')}
+            </a>
+            <a
+              href={UTMB_SHOWCASE_YOUTUBE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent('help_cta_clicked', {
+                cta_location: 'welcome_overlay',
+                target_page: 'youtube_utmb_showcase',
+              })}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--trail-orange)]/30 bg-[var(--trail-orange-15)] px-3 py-1 font-semibold text-[var(--trail-orange)] transition-colors hover:bg-[var(--trail-orange)] hover:text-white"
+            >
+              <Play className="h-3 w-3 fill-current" />
+              UTMB 3D Demo
             </a>
           </div>
         </div>

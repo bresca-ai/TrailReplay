@@ -1,7 +1,8 @@
 import { HomeOverviewDisclosure } from '@/prerender/HomeStaticContent';
 import { releaseLabels } from '@/releases/releaseLabels';
 import { localizedSitePath } from '@/seo/seoLocale';
-import { Github, Instagram } from '@/components/icons/brandIcons';
+import { Github, Instagram, Youtube } from '@/components/icons/brandIcons';
+import { UtmbShowcaseCard, UTMB_SHOWCASE_YOUTUBE_URL } from '@/components/showcase/UtmbShowcaseCard';
 import { X, MessageSquare, Heart, ExternalLink, Shield, FileText, BookOpen, Download, Sparkles, Building2, History } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
@@ -41,6 +42,8 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
             {t('interface.openSource')}
           </p>
         </div>
+
+        <UtmbShowcaseCard variant="compact" location="info_panel" />
 
         <HomeOverviewDisclosure language={language} />
 
@@ -148,6 +151,12 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
               href="https://www.instagram.com/trailreplay/"
               icon={<Instagram className="w-4 h-4" />}
               label={t('info.instagram')}
+              external
+            />
+            <InfoLink
+              href={UTMB_SHOWCASE_YOUTUBE_URL}
+              icon={<Youtube className="w-4 h-4" />}
+              label="YouTube"
               external
             />
             <InfoLink
