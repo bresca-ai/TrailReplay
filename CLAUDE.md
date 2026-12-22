@@ -1,172 +1,66 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+TrailReplay is a browser app (React 19 + TypeScript + Vite in `app/`) that turns
+GPX/KML into animated route replays and video. Cloudflare Pages Functions are in
+`functions/api/` with shared code in `functions-lib/`; the cloud render worker is
+in `render-worker/`.
 
-## Commands
+## Done
 
-To run a single test file:
-```bash
-cd app && npx vitest run src/utils/units.test.ts
-```
+Do what was asked, choose how, and list other problems instead of fixing them.
+Run the tests for what you changed while working, then once at the end:
+`npm run lint`, `(cd app && npx tsc -b --noEmit)`, `npm test` (app and functions
+suites), and `npm run build` if build, assets or SEO output changed. Single file:
+`cd app && npx vitest run src/utils/units.test.ts`. A change to what the viewer
+sees needs the rendered replay or page checked, not only unit tests.
 
-The build also runs `scripts/check-pages-asset-sizes.mjs` against `app/dist/` to enforce Cloudflare Pages asset size limits.
+## Production and safety
 
-## Architecture
+- `main` is production: a merge deploys trailreplay.com. Work on a branch; push,
+  merge, release or deploy only when asked. Never move or delete a release tag
+  (`docs/operations/release-runbook.md`).
+- `trailreplay-leads` D1 (`migrations-leads/`) holds the mailing list and render
+  jobs: never wipe or drop it. `trailreplay-landmarks` (`migrations/`) is a
+  rebuildable cache. `--remote` D1 commands, secrets and the render worker deploy
+  need an explicit request.
+- The Expo app's API Worker (`bresca-ai/trailreplay-expo` `server/`) also reads
+  and writes the leads database, and owns `trailreplay.com` paths
+  `/.well-known/*`, `/a/*` (beta), `/c`, `/app/privacy*`, `/beta/android*` and
+  `/beta/decline*`. Do not add site content there.
+- The fork-preview workflow builds fork code without credentials; keep it so.
 
-### Project layout
+## Things that are not obvious from the code
 
-- `app/` — the entire frontend (React 19 + TypeScript + Vite). All active development happens here.
-- `functions/api/` — Cloudflare Pages API handlers.
-- `wrangler.toml` — Cloudflare Pages config.
+- **Camera:** read `app/src/components/map/CAMERA.md` before changing replay
+  camera movement (marker stays framed, preview and export identical, behaviour
+  independent of route length).
+- **Video export:** photos and clips pause the timeline and are encoded as a
+  hold. A photo advances `exportPictureHoldElapsedMs`; a clip advances
+  `exportVideoHoldTimeSeconds` and the popup *seeks*, because playing would run
+  ahead of the encoder. `html2canvas` cannot rasterize `<video>` or an
+  `object-fit: contain` `<img>`, so both are drawn by hand in
+  `useExportOverlayCapture.ts`.
+- **Distances:** `calculateDistance` returns metres in `utils/gpx/trackStats.ts`
+  and kilometres in `utils/journeyUtils.ts`. Recipe resolution stays in the app
+  (`utils/recipe/`) so there is one implementation of the maths.
+- **Recipe report:** an agent cannot see the render, so checks for problems that
+  only show in the video belong in `state.recipeReport`.
+- **Project files:** `.replay` holds a recipe, a resolved project or both
+  (`utils/projectFile/`). Only `formatVersion` and `tracks` are required; keep
+  new `ReplayProjectFile` fields optional and document author-facing ones in
+  `app/public/replay-file.md` (`docCoverage.test.ts` enforces coverage).
+- **Agent surface:** `app/public/` (`llms.txt`, `replay-file.md`,
+  `make-replay.mjs`, `example-recipe.json`) is served publicly;
+  `make-replay.mjs` uses Node built-ins only so it can be fetched and run.
+- **Measuring a replay:** `npm run probe` (`scripts/probe-replay.mjs`) plays it
+  in headless Chromium and reports framing, reversals, freezes, jitter, tiles
+  and errors. Under software WebGL the camera channels are not representative.
+  Use `?probe=1` (`window.__trailreplay`) rather than walking React fibers.
 
-### State management (`app/src/store/`)
+## Orientation
 
-Global state is a single Zustand store with Immer middleware, composed from slice creators in `store/slices/`:
-
-| Slice | Responsibility |
-|---|---|
-| `tracksSlice` | `GPXTrack[]`, active track, comparison tracks |
-| `playbackSlice` | playback state (`isPlaying`, `progress`, `currentTime`, `speed`, timing mode) |
-| `journeySlice` | `Journey` with ordered `JourneySegment[]` (track or transport segments) |
-| `mediaSlice` | `PictureAnnotation[]`, pending placements, text annotations, icon changes |
-| `settingsSlice` | `AppSettings` (map style, units, camera, trail style, video export, social share) |
-| `uiSlice` | sidebar open, active panel, loading/error state, explore mode |
-
-All slices share a single `AppState` type from `store/storeTypes.ts`. Each slice creator is typed as `AppSliceCreator<T>` (defined in `store/slices/types.ts`).
-
-### Data model
-
-The core data flow: GPX/KML files → `GPXTrack[]` → `Journey` (ordered segments) → `ComputedJourney` (flattened coordinates with timing).
-
-Key types in `app/src/types/index.ts`:
-- `GPXPoint` — lat/lon/elevation/time/HR/cadence/power/speed/distance
-- `GPXTrack` — parsed track with aggregate stats and bounds
-- `JourneySegment` — either a `TrackSegment` (references a `GPXTrack` by id) or a `TransportSegment` (interpolated connector)
-- `ComputedJourney` — flattened `JourneyPoint[]` with segment timings, computed by `useComputedJourney` hook via `journeyUtils.buildComputedJourney()`
-
-### Map rendering (`app/src/components/map/`)
-
-`TrailMap.tsx` is the main map component, built on MapLibre GL. It delegates logic to focused hooks in `map/hooks/`:
-- `useMapInitialization` — creates the MapLibre map instance
-- `useTrailLayerData` — manages GeoJSON sources and trail/marker layers
-- `useTrailPlaybackCamera` — drives camera position during playback (overview / follow / follow-behind modes)
-- `usePictureMarkers` — photo pin markers
-- `useTextAnnotationsLayer` — text annotation overlays
-- `useComparisonTrackLayers` — renders comparison track lines
-- `useManualPicturePlacement` — handles click-to-place photo flow
-- `useTilePreload` — prefetches map tiles ahead of playback
-
-The map ref is exposed via `app/src/utils/mapRef.ts` for access outside the component tree (used during video export).
-
-**Before changing how the replay camera moves, read `app/src/components/map/CAMERA.md`.** It covers the camera's invariants (the marker must stay framed, live preview and export must stay identical, behaviour must not depend on route length), how to measure the camera per frame instead of eyeballing it, and the traps that make browser measurements silently wrong.
-
-### Playback engine (`app/src/components/playback/`)
-
-`PlaybackProvider` drives the animation loop using `requestAnimationFrame`. It reads the current `playback` state from the store and calls `setPlayback` each frame. The stats overlay (`StatsOverlay`) computes live stats from the `useComputedJourney` hook at the current progress position.
-
-### Video export
-
-Video export is orchestrated from the Export panel in the sidebar (`components/sidebar/ExportPanel.tsx`). It captures the MapLibre canvas frame-by-frame and muxes video using `mp4-muxer` (MP4) or the MediaRecorder API (WebM). Social share image export uses `html2canvas` on a dedicated offscreen poster element in `components/sidebar/export/`.
-
-Photos and clips both pause the timeline and are encoded as a hold. A photo's hold advances `exportPictureHoldElapsedMs`; a clip's advances `exportVideoHoldTimeSeconds`, and the popup *seeks* to that point rather than playing, because a playing clip would run far ahead of an encoder that takes longer than real time per frame. `html2canvas` cannot rasterize a `<video>` (or an `object-fit: contain` `<img>`), so both are drawn onto the overlay canvas by hand in `useExportOverlayCapture.ts`.
-
-### GPX/KML parsing (`app/src/utils/gpx/`)
-
-Parsing is split across dedicated modules:
-- `parseGpxDocument.ts` — GPX XML → raw points
-- `parseKmlDocument.ts` — KML XML → raw points
-- `trackStats.ts` — builds a `GPXTrack` with computed stats from raw points
-- `interpolateTrackPoint.ts` — interpolates a track point at arbitrary progress
-
-Entry point: `app/src/utils/gpxParser.ts` (`parseGPX`, `parseKML`, `parseGPXFiles`). The `useGPX` hook wraps this for file input handling.
-
-### Recipes (`app/src/utils/recipe/`) — the agent path
-
-A **recipe** is a small JSON file describing a replay in the terms a source
-uses ("the aid station at km 6.5", "the places we slept"), dropped on the page
-*together with* the GPX files it names. `useGPX.parseFiles` routes any `.json`
-in a drop to `resolveRecipe`, which turns intent into positions using
-`track.points[].distance` — the distances the GPX parser already accumulated.
-
-Resolution lives here rather than in a build script on purpose: there are two
-`calculateDistance` functions in this repo with different units (metres in
-`gpx/trackStats.ts`, kilometres in `journeyUtils.ts`), and anything reimplementing
-the maths outside the app will eventually disagree with it.
-
-- `resolveRecipe.ts` — recipe + parsed tracks → landmarks, annotations, journey
-- `anchorOnRoute.ts` — km / lat-lon / progress → position, and the leg layout
-  that shares screen time by distance
-- `overnightStops.ts` — derives where consecutive legs meet
-- `matchTrackFiles.ts` — pairs specs with dropped files; globs and ordering
-- `applyRecipe.ts` — puts the result in the store, replacing what was there
-
-Every resolution is reported back through `state.recipeReport` and rendered by
-`RecipeReportCard`, including warnings for what would otherwise only show up in
-the finished video (pins inside the map's 80 m collapse radius, cards that
-overlap on screen, days that do not join up). **New checks belong there** —
-an agent cannot see the render, so the report is its only feedback.
-
-### Measuring a replay (`scripts/probe-replay.mjs`)
-
-Nothing in the unit tests can tell you what the *rendered* replay did — the
-smoothing chain, MapLibre and the terrain queries all sit in between, which is
-what `components/map/CAMERA.md` is about. The probe plays a replay in headless
-Chromium and reports CAMERA.md's metrics: marker framing, direction reversals,
-freeze runs, per-second change percentiles, jitter, tile coverage, plus the
-recipe's own warnings and any page error.
-
-- `scripts/replay-metrics.mjs` — the pure metrics, unit-tested from
-  `app/src/utils/replayMetrics.test.ts` (shapes in `types/replay-metrics.d.ts`)
-- `app/src/utils/probeBridge.ts` — `window.__trailreplay`, installed only when
-  the page is opened with `?probe=1`. Prefer it over CAMERA.md's React-fiber
-  walk, which breaks silently on a React upgrade.
-
-Software WebGL runs at a few frames per second, so the camera channels are not
-representative of a real viewer; the probe says so rather than letting the
-numbers look authoritative. Marker framing, tiles, warnings and errors are
-unaffected by frame rate.
-
-### Project files (`.replay`) and agent authoring
-
-`app/src/utils/projectFile/` reads and writes `.replay` archives. One archive
-holds a recipe, a resolved project, or both:
-
-- **recipe only** — what `make-replay.mjs` and agents produce. `useProjectFile`
-  routes it through `resolveRecipe`, the same path as a dropped folder, so there
-  is one resolver and it lives in the app.
-- **both** — what Save writes. `sourceRecipe` in the store carries the recipe
-  through, so a saved project still says where it came from and can be edited as
-  a recipe rather than as resolved coordinates.
-
-Only `formatVersion` and `tracks` are required to open a `project.json` —
-`hydrateProject` backfills everything else from `store/defaults.ts`.
-
-The agent-facing surface all lives in `app/public/`, so it is served from the
-site on the same origin rather than only existing in the repo:
-
-- `replay-file.md` — the format spec, at `https://trailreplay.com/replay-file.md`
-- `llms.txt` — the agent entry point for the site
-- `make-replay.mjs` — builds a `.replay` from a JSON recipe that anchors
-  landmarks and annotations by kilometre; Node built-ins only, so an agent can
-  `curl` and run it with no install
-- `example-recipe.json` — a worked recipe for a real race
-
-`docCoverage.test.ts` fails when a `ReplayProjectFile` field is missing from
-`replay-file.md`, so the spec cannot drift from the type.
-
-**Keep new `ReplayProjectFile` fields optional**, and update
-`app/public/replay-file.md` when the format gains something an author would set.
-
-### i18n
-
-Translations live in `app/src/i18n/locales/` (en, es, ca, fr). Access via the `useI18n()` hook, which returns a `t()` function. Language is stored in `AppSettings.language`.
-
-### Routing and aliases
-
-There is no client-side router. The app is a single-page app at `/`. Help pages (`tutorial.html`, `gpx-download-guide.html`) are separate Vite entry points. The `@/` alias maps to `app/src/`.
-
-### Testing
-
-Tests use Vitest + jsdom + Testing Library. Test files live alongside the source files they test (e.g., `units.test.ts` next to `units.ts`). Setup is in `app/src/test/setup.ts`. Most tested utilities are pure functions in `app/src/utils/`.
-
-`.github/workflows/ci.yml` runs lint, typecheck and `npm test` (the app suite plus the Pages Function suite) on every pull request, so a regression a reporter would have to find in the finished video is caught before merge instead.
+One Zustand + Immer store built from `app/src/store/slices/`; types in
+`app/src/types/`; map logic in `components/map/` (`TrailMap.tsx` plus `hooks/`);
+translations in `i18n/locales/` (en, es, ca, fr, de, zhTW) through `useI18n()`.
+No client-side router; marketing and help pages are separate HTML entry points
+in `app/`. `@/` maps to `app/src/`. Tests sit next to their source.
