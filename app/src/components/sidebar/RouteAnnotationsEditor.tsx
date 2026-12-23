@@ -152,7 +152,7 @@ export function RouteAnnotationsEditor() {
   return (
     <div className="space-y-4">
       <details className="group border-t border-[var(--evergreen)]/15" open={composerOpen} onToggle={(event) => setComposerOpen(event.currentTarget.open)}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 text-xs font-bold uppercase tracking-wide text-[var(--evergreen)] hover:text-[var(--trail-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]"><Plus className="h-4 w-4" aria-hidden="true" /><span className="flex-1">{t('annotations.addRouteAnnotation')}</span><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-3 text-xs font-bold text-[var(--evergreen)] hover:text-[var(--trail-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]"><Plus className="h-4 w-4" aria-hidden="true" /><span className="flex-1">{t('annotations.addRouteAnnotation')}</span><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
         <div className="pb-1">
       <div className="space-y-3">
         <div role="group" aria-label={t('annotations.presentationLabel')} className="grid grid-cols-2 gap-2">
@@ -244,7 +244,7 @@ export function RouteAnnotationsEditor() {
         </div>
 
         <div className="space-y-2">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--evergreen-60)]">
+          <p className="text-xs font-medium text-[var(--evergreen-60)]">
             {t('annotations.routeAnnotationColor')}
           </p>
           <div className="flex flex-wrap items-center gap-2">

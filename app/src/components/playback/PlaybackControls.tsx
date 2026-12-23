@@ -170,7 +170,7 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
       {/* Time Display */}
       <div className={`flex-shrink-0 flex items-center gap-1.5 text-sm font-mono text-[var(--evergreen)] ${isMobile ? 'hidden' : ''} ${compactMobile ? 'hidden lg:block' : ''}`}>
         {animationPhase === 'intro' && (
-          <span className="rounded bg-[var(--trail-orange-15)] px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-[var(--trail-orange)]">
+          <span className="rounded bg-[var(--trail-orange-15)] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--trail-orange)]">
             {t('settings.cinematicCamera.introBadge')}
           </span>
         )}

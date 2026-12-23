@@ -1,4 +1,4 @@
-import { AlertTriangle, Monitor, Sparkles } from 'lucide-react';
+import { AlertTriangle, Monitor } from 'lucide-react';
 import type { VideoExportSettings, VideoQuality } from '@/types';
 import {
   ASPECT_RATIO_OPTIONS,
@@ -178,7 +178,6 @@ export function ExportSettingsModal({
                   `}
                 >
                   <span className="flex items-center gap-1.5 text-sm font-bold">
-                    {isStudio && <Sparkles className="h-4 w-4" aria-hidden="true" />}
                     {isStudio ? t('export.qualityModeStudio') : t('export.qualityModeStandard')}
                   </span>
                   {isStudio && (

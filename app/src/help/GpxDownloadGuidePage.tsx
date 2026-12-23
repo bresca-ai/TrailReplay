@@ -54,19 +54,19 @@ export function GpxDownloadGuidePage() {
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.chooseGpxLabel')}</p>
+              <p className="text-xs text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.chooseGpxLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.gpxGuide.beforeCards.chooseGpxBody')}</p>
             </div>
             <div className="rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.keepTimestampsLabel')}</p>
+              <p className="text-xs text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.keepTimestampsLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.gpxGuide.beforeCards.keepTimestampsBody')}</p>
             </div>
             <div className="rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.fullActivityLabel')}</p>
+              <p className="text-xs text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.fullActivityLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.gpxGuide.beforeCards.fullActivityBody')}</p>
             </div>
             <div className="rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.checkPrivacyLabel')}</p>
+              <p className="text-xs text-[var(--trail-orange)]">{t('help.gpxGuide.beforeCards.checkPrivacyLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.gpxGuide.beforeCards.checkPrivacyBody')}</p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export function GpxDownloadGuidePage() {
       <section className="rounded-[1.5rem] border border-[var(--evergreen)]/15 bg-[var(--trail-orange-15)] p-6 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{t('help.gpxGuide.fastPathBadge')}</p>
+            <p className="text-xs font-semibold text-[var(--trail-orange)]">{t('help.gpxGuide.fastPathBadge')}</p>
             <h2 className="mt-2 text-xl font-bold">{t('help.gpxGuide.fastPathTitle')}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-7 text-[var(--evergreen-80)]">
               {t('help.gpxGuide.fastPathBody')}

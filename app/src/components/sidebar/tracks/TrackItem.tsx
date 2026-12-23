@@ -186,7 +186,7 @@ function TrackMetric({ icon, label, value, detail, className = '' }: {
 }) {
   return (
     <div className={`min-w-0 px-2.5 py-2 ${className}`}>
-      <dt className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--evergreen-60)]">
+      <dt className="flex items-center gap-1 text-[11px] font-medium text-[var(--evergreen-60)]">
         {icon}
         <span className="truncate">{label}</span>
       </dt>

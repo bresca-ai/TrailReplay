@@ -14,7 +14,7 @@ export function MapNavigationGuide() {
     <section className="rounded-xl border border-[var(--trail-orange)]/25 bg-[var(--trail-orange-15)] p-3">
       <div className="flex items-center gap-2">
         <MousePointer2 className="h-4 w-4 text-[var(--trail-orange)]" />
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--evergreen)]">
+        <h3 className="text-[11px] font-bold text-[var(--evergreen)]">
           {t('tracks.mapControlsTitle')}
         </h3>
       </div>

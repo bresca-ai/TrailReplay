@@ -144,7 +144,7 @@ function TrackStyleSection({
           style={{ backgroundColor: `${color}30` }}>{renderActivityIcon(icon, { size: 30, color: iconColor })}</button>
           : <span className="flex size-11 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${color}30` }}>{renderActivityIcon(icon, { size: 30, color: iconColor })}</span>}
         <div className="min-w-0 flex-1">
-          {showLabel && <span className="block text-[9px] font-bold uppercase tracking-wide text-[var(--evergreen-60)]">{label}</span>}
+          {showLabel && <span className="block text-[11px] font-bold text-[var(--evergreen-60)]">{label}</span>}
           <InlineName name={name} color="var(--evergreen)" onSave={onNameChange} renameTitle={renameTitle} />
           <div className="mt-1 flex flex-wrap gap-x-3 text-[10px] text-[var(--evergreen-60)]"><span>{formatDistance(distance, unitSystem)}</span><span>↑{formatDistance(elevation, unitSystem)}</span></div>
         </div>
@@ -348,8 +348,8 @@ export function AnnotationsPanel() {
         {settings.showHeartRate && (
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--evergreen)]">{t('settings.heartRateZones')}</h4>
-              <span className="text-[10px] uppercase text-[var(--evergreen-60)]">{t('stats.bpm')}</span>
+              <h4 className="text-xs font-bold text-[var(--evergreen)]">{t('settings.heartRateZones')}</h4>
+              <span className="text-[11px] text-[var(--evergreen-60)]">{t('stats.bpm')}</span>
             </div>
             <div className="divide-y divide-[var(--evergreen)]/10 rounded-lg border border-[var(--evergreen)]/15 bg-[var(--canvas)]">
               {trailStyle.heartRateZones.map((zone, idx) => {
@@ -395,7 +395,7 @@ export function AnnotationsPanel() {
           {distanceMode && <p className="text-[11px] text-[var(--evergreen-60)]">{t('annotations.colorZonesDistanceHint', { distance: routeLengthKm.toFixed(2) })}</p>}
           {trailStyle.colorZones.length === 0 && <p className="text-xs text-[var(--evergreen-60)]">{t('annotations.colorZonesEmpty')}</p>}
           {trailStyle.colorZones.length > 0 && <div className="space-y-2">
-            <div className="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_28px] items-center gap-1.5 px-1 text-[10px] uppercase tracking-wide text-[var(--evergreen-60)]">
+            <div className="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_28px] items-center gap-1.5 px-1 text-[11px] text-[var(--evergreen-60)]">
               <span /><span>{t('annotations.colorZonesFrom')} ({distanceMode ? 'km' : '%'})</span><span>{t('annotations.colorZonesTo')} ({distanceMode ? 'km' : '%'})</span><span />
             </div>
             {trailStyle.colorZones.map((zone, index) => {
@@ -449,7 +449,7 @@ export function AnnotationsPanel() {
                   {renderActivityIcon(displayedIcon, { size: 44, color: currentIconColor })}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--evergreen)]/55">{t('annotations.activityIcon')}{hasMultiple && markerTrack ? ` · ${markerTrack.name}` : ''}</span>
+                  <span className="block text-[11px] font-bold text-[var(--evergreen)]/55">{t('annotations.activityIcon')}{hasMultiple && markerTrack ? ` · ${markerTrack.name}` : ''}</span>
                   <span className="mt-1 block text-sm font-bold text-[var(--evergreen)]">{t('annotations.changeIcon')}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-[var(--trail-orange)] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
