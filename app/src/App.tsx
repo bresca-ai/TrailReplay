@@ -8,6 +8,7 @@ import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
 import { lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from 'react';
 import { useAppStore } from '@/store/useAppStore';
+import type { AppState } from '@/store/storeTypes';
 import { useGPX } from '@/hooks/useGPX';
 import { useEditHistory } from '@/hooks/useEditHistory';
 import { useUnsavedWorkGuard } from '@/hooks/useUnsavedWorkGuard';
@@ -97,6 +98,18 @@ interface StatsResizeGuide {
   height: number;
 }
 
+// Subscribe to changes in the annotation shown on screen. Most playback
+// ticks change the clock but leave the header and editor untouched.
+function selectActiveAnnotation(state: AppState) {
+  if (!state.textAnnotations.length) return null;
+  return getActivePlaybackAnnotationId({
+    annotations: resolveSharedRouteMoments(state.textAnnotations, state.journeySegments, state.tracks, state.playback.routeTimingMode),
+    currentTime: state.playback.currentTime,
+    totalDuration: state.playback.totalDuration,
+    phase: state.animationPhase,
+  });
+}
+
 function App() {
   const editHistory = useEditHistory();
   const menuDesign: MenuDesign = 'new';
@@ -141,13 +154,12 @@ function App() {
   const setShowSidebar = useAppStore((state) => state.setSidebarOpen);
   const exploreMode = useAppStore((state) => state.exploreMode);
   const setExploreMode = useAppStore((state) => state.setExploreMode);
-  const animationPhase = useAppStore((state) => state.animationPhase);
-  const exportPictureHoldElapsedMs = useAppStore((state) => state.exportPictureHoldElapsedMs);
+  const activeTextAnnotationId = useAppStore(selectActiveAnnotation);
+  const exportPictureTime = useAppStore((state) => state.isDeterministicExport
+    ? state.exportPictureHoldElapsedMs ?? state.playback.currentTime : undefined);
   const exportVideoHoldTimeSeconds = useAppStore((state) => state.exportVideoHoldTimeSeconds);
   const pendingPicturePlacements = useAppStore((state) => state.pendingPicturePlacements);
   const textAnnotations = useAppStore((state) => state.textAnnotations);
-  const journeySegments = useAppStore((state) => state.journeySegments);
-  const playback = useAppStore((state) => state.playback);
   const settings = useAppStore((state) => state.settings);
   const { visibleStats: availableStats } = useAvailableStats();
   const setSettings = useAppStore((state) => state.setSettings);
@@ -581,12 +593,6 @@ function App() {
   const onPictureElapsed = useCallback((elapsedMs: number | null) => { setMediaHoldClock(elapsedMs === null || !autoPictureId ? null : { kind: 'picture', id: autoPictureId, elapsedMs }); }, [autoPictureId]);
   const onVideoElapsed = useCallback((elapsedMs: number | null) => { setMediaHoldClock(elapsedMs === null || !autoVideoId ? null : { kind: 'video', id: autoVideoId, elapsedMs }); }, [autoVideoId]);
 
-  const activeTextAnnotationId = useMemo(() => getActivePlaybackAnnotationId({
-    annotations: resolveSharedRouteMoments(textAnnotations, journeySegments, tracks, playback.routeTimingMode),
-    currentTime: playback.currentTime,
-    totalDuration: playback.totalDuration,
-    phase: animationPhase,
-  }), [animationPhase, playback.currentTime, playback.totalDuration, playback.routeTimingMode, textAnnotations, journeySegments, tracks]);
   const screenAnnotation = textAnnotations.find(annotation => annotation.id === activeTextAnnotationId && (annotation.presentation !== 'side-panel' || isMovingNote(annotation)));
   const localizedScreenAnnotation = useMemo(() => screenAnnotation ? localizedAnnotation(screenAnnotation, settings.language) : null, [screenAnnotation, settings.language]);
   const annotationFrame = (activePanel === 'export' || isExporting) ? annotationCropMetrics : null;
@@ -803,7 +809,7 @@ function App() {
                   onClose={closeActivePicture}
                   onElapsedChange={autoPictureId ? onPictureElapsed : undefined}
                   exportFrame={activeExportCropMetrics}
-                  playbackCurrentTime={isDeterministicExport ? (exportPictureHoldElapsedMs ?? playback.currentTime) : undefined}
+                  playbackCurrentTime={exportPictureTime}
                 />
               )}
               

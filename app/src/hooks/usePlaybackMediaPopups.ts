@@ -13,7 +13,11 @@ export function usePlaybackMediaPopups() {
   const videos = useAppStore((state) => state.videos);
   const tracks = useAppStore((state) => state.tracks);
   const textAnnotations = useAppStore((state) => state.textAnnotations);
-  const playback = useAppStore((state) => state.playback);
+  // The host is the app shell. A route without photos or videos has no
+  // triggers to advance, so leave frame-by-frame updates to the map and clock.
+  const currentProgress = useAppStore((state) => state.pictures.length || state.videos.length
+    ? state.playback.progress : null);
+  const isPlaying = useAppStore((state) => state.playback.isPlaying);
   const animationPhase = useAppStore((state) => state.animationPhase);
   const isDeterministicExport = useAppStore((state) => state.isDeterministicExport);
   const selectedPictureId = useAppStore((state) => state.selectedPictureId);
@@ -77,7 +81,7 @@ export function usePlaybackMediaPopups() {
   }, [clearPendingQueuedPictureOpen]);
 
   useEffect(() => {
-    const currentProgress = playback.progress;
+    if (currentProgress === null) return;
     const previousProgress = lastPlaybackProgressRef.current;
 
     if (hasPlaybackProgressRewound(previousProgress, currentProgress)) {
@@ -95,7 +99,7 @@ export function usePlaybackMediaPopups() {
     // picture-hold logic (so the export can freeze the route position for
     // the full `displayDuration` instead of just showing the popup over an
     // already-advancing timeline) — this effect must stay out of the way.
-    if (isDeterministicExport || !playback.isPlaying || animationPhase !== 'playing' || selectedPictureId || autoPlaybackPictureId || selectedVideoId || pictures.length === 0) {
+    if (isDeterministicExport || !isPlaying || animationPhase !== 'playing' || selectedPictureId || autoPlaybackPictureId || selectedVideoId || pictures.length === 0) {
       lastPlaybackProgressRef.current = currentProgress;
     } else {
       const triggeredPictures = getTriggeredPlaybackPictures({
@@ -133,8 +137,8 @@ export function usePlaybackMediaPopups() {
     openNextQueuedPlaybackPicture,
     pause,
     pictures,
-    playback.isPlaying,
-    playback.progress,
+    isPlaying,
+    currentProgress,
     selectedPictureId,
     selectedVideoId,
   ]);
@@ -145,7 +149,7 @@ export function usePlaybackMediaPopups() {
   // store update, and a shared ref would leave whichever ran second looking at
   // a window that had already been consumed.
   useEffect(() => {
-    const currentProgress = playback.progress;
+    if (currentProgress === null) return;
     const previousProgress = lastVideoProgressRef.current;
 
     if (hasPlaybackProgressRewound(previousProgress, currentProgress)) {
@@ -155,7 +159,7 @@ export function usePlaybackMediaPopups() {
     }
 
     const blocked = isDeterministicExport
-      || !playback.isPlaying
+      || !isPlaying
       || animationPhase !== 'playing'
       || selectedVideoId
       || selectedPictureId
@@ -187,8 +191,8 @@ export function usePlaybackMediaPopups() {
     autoPlaybackPictureId,
     isDeterministicExport,
     pause,
-    playback.isPlaying,
-    playback.progress,
+    isPlaying,
+    currentProgress,
     selectedPictureId,
     selectedVideoId,
     setSelectedVideoId,
