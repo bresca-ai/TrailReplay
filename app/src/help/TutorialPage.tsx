@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { HelpLayout } from './HelpLayout';
+import { UtmbShowcaseCard } from '@/components/showcase/UtmbShowcaseCard';
 import { getQuickStartSteps, getSampleTracks, getTutorialFeatures, getTutorialVideos } from './helpContent';
 import { trackEvent } from '@/utils/analytics';
 import { RouteImportTutorial } from './RouteImportTutorial';
@@ -313,6 +314,7 @@ export function TutorialPage() {
             <p className="text-sm text-[var(--evergreen-60)]">{t('help.tutorial.watchExportsBody')}</p>
           </div>
         </div>
+        <UtmbShowcaseCard variant="hero" location="tutorial" />
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {tutorialVideos.map((video) => (
             <figure key={video.src} className="flex h-full flex-col rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-4">
