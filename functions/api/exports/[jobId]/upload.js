@@ -62,7 +62,9 @@ export async function onRequest({ request, env, params }) {
     return errorResponse('unsupported_media_type', 'Studio delivery only accepts MP4 video', 415);
   }
 
-  const objectKey = `exports/${job.id}.mp4`;
+  // Each attempt owns its stream. Only the winning pending -> uploaded
+  // transition publishes its object key to download and delivery readers.
+  const objectKey = `exports/${job.id}-${crypto.randomUUID()}.mp4`;
   await env.EXPORTS_BUCKET.put(objectKey, request.body, {
     httpMetadata: {
       contentType: 'video/mp4',
@@ -78,10 +80,15 @@ export async function onRequest({ request, env, params }) {
     return errorResponse('upload_incomplete', 'The uploaded video could not be verified', 502);
   }
 
-  await env.LEADS_DB
+  const result = await env.LEADS_DB
     .prepare("UPDATE export_jobs SET status = 'uploaded', object_key = ?, size_bytes = ? WHERE id = ? AND status = 'pending'")
     .bind(objectKey, stored.size, job.id)
     .run();
+
+  if (result.meta.changes !== 1) {
+    await env.EXPORTS_BUCKET.delete(objectKey);
+    return errorResponse('already_uploaded', 'This export was already uploaded', 409);
+  }
 
   return json({ jobId: job.id, sizeBytes: stored.size, status: 'uploaded' });
 }

@@ -114,14 +114,14 @@ export function CustomShotInspector({
           type="range"
           aria-label={t('settings.cinematicCamera.timeline.holdAria')}
           min={0}
-          max={Math.min(20, LOCAL_SHOT_MAX_HOLD_MS / 1000)}
-          step={0.5}
+          max={LOCAL_SHOT_MAX_HOLD_MS / 1000}
+          step={0.25}
           value={(keyframe.holdDurationMs ?? 0) / 1000}
           onChange={(e) => onUpdateHoldMs(Math.round(Number(e.target.value) * 1000))}
           className="w-20 accent-[var(--trail-orange)]"
         />
         <span className="w-8 tabular-nums font-semibold">
-          {((keyframe.holdDurationMs ?? 0) / 1000).toFixed(1)}{t('settings.cinematicCamera.secondsShort')}
+          {(keyframe.holdDurationMs ?? 0) / 1000}{t('settings.cinematicCamera.secondsShort')}
         </span>
       </label>
 

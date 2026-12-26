@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { Slider } from '@/components/ui/slider';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { 
   Play, 
   Pause, 
@@ -24,7 +23,6 @@ const SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4, 8];
 
 export function PlaybackControls({ compactMobile = false }: { compactMobile?: boolean }) {
   const { t } = useI18n();
-  const isMobile = useIsMobile();
   const playback = useAppStore((state) => state.playback);
   const animationPhase = useAppStore((state) => state.animationPhase);
   const cinematicPlayed = useAppStore((state) => state.cinematicPlayed);
@@ -160,59 +158,77 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
     trackSeek('restart', 0);
   };
 
+  const changeSpeed = (speed: number) => {
+    if (playback.speed === speed) return;
+    setSpeed(speed);
+    trackEvent('playback_speed_changed', { playback_speed: speed });
+  };
+  const elapsed = formatDuration(elapsedDisplayMs / 1000);
+  const duration = formatDuration(totalDisplayMs / 1000);
+  const timeLabel = `${elapsed} / ${duration}`;
   const togglePlayback = usePlaybackToggle();
 
   // Space does the same thing from anywhere on the page.
   usePlayPauseShortcut();
 
   return (
-    <div className="h-full flex items-center gap-2 sm:gap-4 px-2 sm:px-4 min-w-0">
-      {/* Time Display */}
-      <div className={`flex-shrink-0 flex items-center gap-1.5 text-sm font-mono text-[var(--evergreen)] ${isMobile ? 'hidden' : ''} ${compactMobile ? 'hidden lg:block' : ''}`}>
+    <div className="@container flex h-full min-w-0 items-center gap-1.5 px-1.5 sm:gap-3 sm:px-3">
+      <div className="hidden shrink-0 items-center gap-1.5 font-mono text-sm text-[var(--evergreen)] @3xl:flex">
         {animationPhase === 'intro' && (
           <span className="rounded bg-[var(--trail-orange-15)] px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-[var(--trail-orange)]">
             {t('settings.cinematicCamera.introBadge')}
           </span>
         )}
-        <span className="font-bold">{formatDuration(elapsedDisplayMs / 1000)}</span>
+        <span className="font-bold">{elapsed}</span>
         <span className="text-[var(--evergreen-60)] mx-0.5">/</span>
-        <span className="text-[var(--evergreen-60)]">{formatDuration(totalDisplayMs / 1000)}</span>
+        <span className="text-[var(--evergreen-60)]">{duration}</span>
       </div>
       
       {/* Progress Slider (includes opening zoom-in segment) */}
-      <div className="relative flex-1 min-w-[4rem]">
+      <div className="relative flex min-w-0 flex-1 flex-col items-center justify-center">
+        <span aria-hidden="true" className="w-full truncate text-center font-mono text-[10px] leading-3 tabular-nums text-[var(--evergreen)] @3xl:hidden">
+          {elapsed}<span className="hidden @xs:inline"> / {duration}</span>
+        </span>
         {introBoundaryPercent > 0 && introBoundaryPercent < 95 && (
           <span
             aria-hidden="true"
             title={t('settings.cinematicCamera.introTitle')}
             style={{ left: `${introBoundaryPercent}%` }}
-            className="pointer-events-none absolute top-1/2 z-10 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--evergreen)]/45"
+            className="pointer-events-none absolute top-[calc(50%+0.375rem)] z-10 h-3 @3xl:top-1/2 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--evergreen)]/45"
           />
         )}
         <Slider
           value={[timelinePercent]}
+          aria-label={t('playback.position')}
+          aria-valuetext={timeLabel}
           onValueChange={handleSliderChange}
           onValueCommit={(value) => trackSeek('slider', value[0] / 100)}
           max={100}
           step={0.1}
-          className="w-full"
+          className="h-7 w-full @3xl:h-11 [&_[data-slot=slider-thumb]]:size-5"
         />
       </div>
       
       {/* Controls */}
-      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-        {/* Speed Selector */}
-        <div className={`items-center gap-1 bg-[var(--evergreen)]/10 rounded-lg p-1 ${isMobile ? 'hidden' : 'flex'} ${compactMobile ? '!hidden lg:!flex' : ''}`}>
+      <div className="flex shrink-0 items-center gap-0 @sm:gap-1 @3xl:gap-2">
+        <select
+          aria-label={t('playback.speed')}
+          value={playback.speed}
+          onChange={(event) => changeSpeed(Number(event.currentTarget.value))}
+          className="h-11 w-[3.25rem] cursor-pointer rounded-lg bg-[var(--evergreen)]/5 px-0.5 text-[11px] font-semibold tabular-nums text-[var(--evergreen)] @sm:w-16 @3xl:hidden"
+        >
+          {!SPEED_OPTIONS.includes(playback.speed) && <option value={playback.speed}>{playback.speed}×</option>}
+          {SPEED_OPTIONS.map((speed) => <option key={speed} value={speed}>{speed}×</option>)}
+        </select>
+        <div role="group" aria-label={t('playback.speed')} className="hidden items-center gap-1 rounded-lg bg-[var(--evergreen)]/10 p-1 @3xl:flex">
           {SPEED_OPTIONS.map((speed) => (
             <button
+              type="button"
               key={speed}
-              onClick={() => {
-                if (playback.speed === speed) return;
-                setSpeed(speed);
-                trackEvent('playback_speed_changed', { playback_speed: speed });
-              }}
+              aria-pressed={playback.speed === speed}
+              onClick={() => changeSpeed(speed)}
               className={`
-                px-2 py-1 text-xs font-medium rounded transition-colors
+                min-h-8 px-2 py-1 text-xs font-medium rounded transition-colors motion-reduce:transition-none
                 ${playback.speed === speed
                   ? 'bg-[var(--trail-orange)] text-[var(--canvas)]'
                   : 'text-[var(--evergreen)] hover:bg-[var(--evergreen)]/20'
@@ -227,7 +243,7 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
         {/* Skip Backward */}
         <button
           onClick={skipBackward}
-          className="p-1.5 sm:p-2 hover:bg-[var(--evergreen)]/10 rounded-lg transition-colors"
+          className="grid size-11 place-items-center rounded-lg hover:bg-[var(--evergreen)]/10"
           aria-label={t('playback.skipBackward')}
           title={t('playback.skipBackward')}
         >
@@ -237,7 +253,7 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
         {/* Restart */}
         <button
           onClick={restart}
-          className={`p-1.5 sm:p-2 hover:bg-[var(--evergreen)]/10 rounded-lg transition-colors ${isMobile ? 'hidden' : 'inline-flex'} ${compactMobile ? '!hidden lg:!inline-flex' : ''}`}
+          className="grid size-11 place-items-center rounded-lg hover:bg-[var(--evergreen)]/10"
           aria-label={t('playback.restart')}
           title={t('playback.restart')}
         >
@@ -247,22 +263,21 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
         {/* Play/Pause */}
         <button
           onClick={() => togglePlayback('play_button')}
-          className={`tr-playback-btn shrink-0 ${compactMobile ? '!h-9 !w-9 lg:!h-14 lg:!w-14' : ''}`}
-          style={isMobile ? { width: '48px', height: '48px' } : undefined}
+          className={`tr-playback-btn shrink-0 ${compactMobile ? '!size-11 lg:!size-14' : '!size-11 @3xl:!size-14'}`}
           aria-label={playback.isPlaying ? t('playback.pause') : t('playback.play')}
           title={playback.isPlaying ? t('playback.pause') : t('playback.play')}
         >
           {playback.isPlaying ? (
-            <Pause className={`${isMobile ? 'w-5 h-5' : 'w-6 h-6'}`} />
+            <Pause className="size-5 @3xl:size-6" />
           ) : (
-            <Play className={`${isMobile ? 'w-5 h-5 ml-0.5' : 'w-6 h-6 ml-1'}`} />
+            <Play className="ml-0.5 size-5 @3xl:size-6" />
           )}
         </button>
         
         {/* Skip Forward */}
         <button
           onClick={skipForward}
-          className="p-1.5 sm:p-2 hover:bg-[var(--evergreen)]/10 rounded-lg transition-colors"
+          className="grid size-11 place-items-center rounded-lg hover:bg-[var(--evergreen)]/10"
           aria-label={t('playback.skipForward')}
           title={t('playback.skipForward')}
         >

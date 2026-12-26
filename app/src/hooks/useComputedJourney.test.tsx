@@ -94,6 +94,9 @@ describe('useComputedJourney', () => {
       state.playback.progress = 63.5 / 127;
     });
     const { result } = renderHook(() => useComputedJourney());
+    const overlay = renderHook(() => useComputedJourney());
+    expect(overlay.result.current.cameraPathCoordinates).toBe(result.current.cameraPathCoordinates);
+    expect(overlay.result.current.completedCoordinates).toBe(result.current.completedCoordinates);
     expect(result.current.currentSegment?.segment.segmentId).toBe('bus');
     expect(result.current.currentSegment?.localProgress).toBeCloseTo(0.5);
     expect(result.current.currentPosition?.segmentType).toBe('transport');
@@ -101,4 +104,34 @@ describe('useComputedJourney', () => {
     expect(result.current.currentPosition?.lat).toBeCloseTo(42.005, 3);
   });
 
+});
+
+describe('the completed line for each frame', () => {
+  beforeEach(() => useAppStore.getState().reset());
+
+  it.each(['recorded', 'uniform'] as const)('shares one immutable snapshot across %s consumers through reverse seeks', (routeTimingMode) => {
+    useAppStore.getState().addTrack(track());
+    useAppStore.getState().setPlayback({ routeTimingMode, progress: 0.75 });
+    const { result } = renderHook(() => [useComputedJourney(), useComputedJourney()]);
+    const original = result.current[0].completedCoordinates;
+    expect(result.current[1].completedCoordinates).toBe(original);
+    expect(original[0]).toBe(result.current[0].allCoordinates[0]);
+    expect(original.at(-1)).toEqual([1.0075, 42.0075]);
+    act(() => useAppStore.getState().setPlayback({ progress: 0.25 }));
+    expect(result.current[0].completedCoordinates).toBe(result.current[1].completedCoordinates);
+    expect(result.current[0].completedCoordinates.at(-1)).toEqual([1.0025, 42.0025]);
+    expect(original.at(-1)).toEqual([1.0075, 42.0075]);
+  });
+
+  it('updates the displayed line when timing mode changes at the same progress', () => {
+    const route = track();
+    const [start, end] = route.points;
+    route.points = [start, { ...start, distance: 100, lon: 1.001, lat: 42.001 }, end];
+    useAppStore.getState().addTrack(route);
+    useAppStore.getState().setPlayback({ routeTimingMode: 'recorded', progress: 0.5 });
+    const { result } = renderHook(() => useComputedJourney());
+    expect(result.current.completedCoordinates.at(-1)?.[0]).toBeCloseTo(1.001);
+    act(() => useAppStore.getState().setPlayback({ routeTimingMode: 'uniform' }));
+    expect(result.current.completedCoordinates.at(-1)?.[0]).toBeCloseTo(1.005);
+  });
 });

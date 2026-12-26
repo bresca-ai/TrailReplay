@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type PointerEvent } from 'react';
-import { Image as ImageIcon, Video } from 'lucide-react';
+import { ChevronDown, ChevronUp, Image as ImageIcon, Video } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import { mapGlobalRef } from '@/utils/mapRef';
 import { combineAnnotationAndMarkerHolds, computeMarkerTransitions, markerTransitionHolds } from '@/utils/markerTransitions';
@@ -32,7 +32,7 @@ export function MediaTimeline() {
   const clock = useSyncExternalStore(subscribeMediaHoldClock, getMediaHoldClock, getMediaHoldClock);
   const draggedPictureId = useSyncExternalStore(subscribeTimelineDraggedPicture, getTimelineDraggedPicture, getTimelineDraggedPicture);
   const [zoom, setZoom] = useState<number | null>(48);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1024);
   const [previewPosition, setPreviewPosition] = useState<{ lat: number; lon: number } | null>(null);
   const [viewport, setViewport] = useState({ left: 0, width: 800 });
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -206,19 +206,28 @@ export function MediaTimeline() {
   };
   const scrollByPage = (direction: number) => { followPlayhead.current = false; expectedScroll.current = null; scrollerRef.current?.scrollBy({ left: direction * viewport.width * 0.8, behavior: 'smooth' }); };
   return (
-    <section aria-label={t('media.timelineTitle')} className="shrink-0 min-w-0 max-w-full overflow-hidden border-t border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-2 sm:px-4">
-      <div className="flex items-center gap-2 text-xs">
+    <section aria-label={t('media.timelineTitle')} className="tr-player-timeline min-w-0 max-w-full shrink-0 overflow-x-hidden border-t border-[var(--evergreen)]/20 bg-[var(--canvas)] px-2 py-1 sm:px-4 sm:py-2">
+      <div className="flex flex-wrap items-center gap-1 text-xs sm:gap-2">
         <h2 className="font-semibold text-[var(--evergreen)]">{t('media.timelineTitle')}</h2>
         {!collapsed && <div className="flex items-center gap-1">
-          <button type="button" className="rounded border border-[var(--evergreen)]/20 px-2 py-1" disabled={zoom === null} onClick={() => setZoom((value) => { const next = (value ?? 0) / 1.5; return next <= viewport.width / (total / 1000) ? null : next; })} aria-label={t('media.timelineZoomOut')}>−</button>
-          <button type="button" className="rounded border border-[var(--evergreen)]/20 px-2 py-1" disabled={zoom !== null && zoom >= 128} onClick={() => setZoom((value) => Math.min(128, Math.max(viewport.width / (total / 1000) * 1.5, (value ?? 0) * 1.5)))} aria-label={t('media.timelineZoomIn')}>+</button>
+          <button type="button" className="size-8 rounded border border-[var(--evergreen)]/20 disabled:opacity-40" disabled={zoom === null} onClick={() => setZoom((value) => { const next = (value ?? 0) / 1.5; return next <= viewport.width / (total / 1000) ? null : next; })} aria-label={t('media.timelineZoomOut')}>−</button>
+          <button type="button" className="size-8 rounded border border-[var(--evergreen)]/20 disabled:opacity-40" disabled={zoom !== null && zoom >= 128} onClick={() => setZoom((value) => Math.min(128, Math.max(viewport.width / (total / 1000) * 1.5, (value ?? 0) * 1.5)))} aria-label={t('media.timelineZoomIn')}>+</button>
         </div>}
-        <span className="ml-auto text-[var(--evergreen-60)]">{formatDuration(playhead / 1000)} / {t('media.timelineDuration', { duration: formatDuration(total / 1000) })}</span>
-        <button type="button" className="rounded border border-[var(--evergreen)]/20 px-2 py-1" onClick={() => { setCollapsed((value) => !value); setPreviewPosition(null); }} aria-expanded={!collapsed}>{t(collapsed ? 'media.timelineExpand' : 'media.timelineCollapse')}</button>
+        <span className="ml-auto hidden text-[var(--evergreen-60)] sm:inline">{formatDuration(playhead / 1000)} / {t('media.timelineDuration', { duration: formatDuration(total / 1000) })}</span>
+        <button
+          type="button"
+          className="ml-auto inline-flex min-h-9 min-w-10 items-center justify-center gap-1 rounded border border-[var(--evergreen)]/20 px-2 text-[11px] text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10 sm:ml-0"
+          onClick={() => { setCollapsed((value) => !value); setPreviewPosition(null); }}
+          aria-label={t(collapsed ? 'media.timelineExpand' : 'media.timelineCollapse')}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          <span className="hidden sm:inline">{t(collapsed ? 'media.timelineExpand' : 'media.timelineCollapse')}</span>
+        </button>
       </div>
       {!collapsed && <>
       <div className="flex min-w-0 items-center gap-1">
-      <button type="button" className="shrink-0 rounded px-1 py-2 text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10" onClick={() => scrollByPage(-1)} aria-label={t('media.timelineScrollBack')}>‹</button>
+      <button type="button" className="h-11 w-7 shrink-0 rounded text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10" onClick={() => scrollByPage(-1)} aria-label={t('media.timelineScrollBack')}>‹</button>
       <div ref={scrollerRef} onScroll={(event) => { const node = event.currentTarget; if (expectedScroll.current === null || Math.abs(node.scrollLeft - expectedScroll.current) > 1) followPlayhead.current = false; expectedScroll.current = null; setViewport({ left: node.scrollLeft, width: node.clientWidth }); }} className="flex-1 min-w-0 overflow-x-auto pb-2">
         <div className="relative" style={{ width: `${laneWidth}px` }}>
           <div className="relative mt-1 h-5 text-[10px] text-[var(--evergreen-60)]" aria-hidden="true">{ticks.map((ms) => <span key={ms} className="absolute border-l border-[var(--evergreen)]/30 pl-1" style={{ left: `${ms / total * 100}%` }}>{formatDuration(ms / 1000)}</span>)}</div>
@@ -271,7 +280,7 @@ export function MediaTimeline() {
           </div>
         </div>
       </div>
-      <button type="button" className="shrink-0 rounded px-1 py-2 text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10" onClick={() => scrollByPage(1)} aria-label={t('media.timelineScrollForward')}>›</button>
+      <button type="button" className="h-11 w-7 shrink-0 rounded text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10" onClick={() => scrollByPage(1)} aria-label={t('media.timelineScrollForward')}>›</button>
       </div>
       </>}
     </section>

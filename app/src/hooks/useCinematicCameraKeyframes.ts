@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { getLocalShotHeading } from '@/utils/localShotHeading';
-import { getCachedComputedJourney } from '@/hooks/useComputedJourney';
+import { getTimedJourney, selectRouteTimingMode } from '@/utils/journeyCache';
 import {
   deriveCinematicKeyframeProgress,
   prepareCinematicKeyframeTrack,
@@ -22,14 +22,14 @@ export function usePreparedCinematicCameraKeyframes(
   const keyframes = useAppStore((state) => state.cinematicCameraKeyframes);
   const journeySegments = useAppStore((state) => state.journeySegments);
   const tracks = useAppStore((state) => state.tracks);
-  const routeTimingMode = useAppStore((state) => state.playback.routeTimingMode);
+  const mode = useAppStore(selectRouteTimingMode);
   const totalDurationMs = useAppStore((state) => state.playback.totalDuration);
   const cameraStability = useAppStore((state) => state.cameraSettings.cameraStability);
 
   return useMemo(() => {
     if (keyframes.length === 0 || cameraPathCoordinates.length === 0) return [];
 
-    const computedJourney = getCachedComputedJourney(journeySegments, tracks);
+    const { journey: computedJourney, routeTimingMode } = getTimedJourney(journeySegments, tracks, mode);
     if (!computedJourney) return [];
 
     const withProgress: Array<{ keyframe: CinematicCameraKeyframe; progress: number }> = [];
@@ -47,5 +47,5 @@ export function usePreparedCinematicCameraKeyframes(
 
     return prepareCinematicKeyframeTrack(withProgress, cameraPathCoordinates,
       (progress) => getLocalShotHeading(cameraPathCoordinates, progress, cameraStability, totalDurationMs));
-  }, [keyframes, journeySegments, tracks, routeTimingMode, cameraPathCoordinates, cameraStability, totalDurationMs]);
+  }, [keyframes, journeySegments, tracks, mode, cameraPathCoordinates, cameraStability, totalDurationMs]);
 }

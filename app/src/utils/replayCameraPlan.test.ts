@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   getAerialFollowBearing,
   getFlatTerrainBlend,
@@ -26,6 +26,20 @@ const options = {
 };
 
 describe('replay camera plan', () => {
+  it('reuses path length across poses without caching speed across duration or route changes', () => {
+    const path = [[0, 0], [0.25, 0], [0.5, 0]];
+    const measure = vi.spyOn(Math, 'hypot');
+    try {
+      const first = speedAdaptiveAerialDistanceMeters(path, 60);
+      const slower = speedAdaptiveAerialDistanceMeters(path, 120);
+      expect(measure).toHaveBeenCalledTimes(2);
+      expect(slower).toBeLessThan(first);
+      expect(speedAdaptiveAerialDistanceMeters([[0, 0], [0.8, 0]], 60)).toBeGreaterThan(first);
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
   it('defaults to an automatic cinematic flight with natural terrain and supports authored shots', () => {
     expect(createDefaultCameraSettings().mode).toBe('cinematic');
     expect(createDefaultSettings().cameraMode).toBe(createDefaultCameraSettings().mode);

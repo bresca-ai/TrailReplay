@@ -3,6 +3,7 @@ import { METERS_PER_PIXEL_AT_ZOOM_0 } from '@/utils/followBehindCamera';
 
 export type ElevationSamples = Array<{ elevation: number; progress?: number }>;
 
+const routeLengths = new WeakMap<number[][], number>();
 const flatTerrainPlans = new WeakMap<number[][], WeakMap<ElevationSamples, number[]>>();
 const signedClimbPlans = new WeakMap<number[][], WeakMap<ElevationSamples, number[]>>();
 const summitRevealPlans = new WeakMap<number[][], WeakMap<ElevationSamples, number[]>>();
@@ -33,12 +34,17 @@ function interpolateCoordAtProgress(coordinates: number[][], progress: number): 
 }
 
 function routeLengthMeters(coordinates: number[][]): number {
+  // The map and warmup sample the same immutable camera path. A duration
+  // edit changes speed but leaves the distance along that path unchanged.
+  const length = routeLengths.get(coordinates);
+  if (length !== undefined) return length;
   let total = 0;
   for (let i = 1; i < coordinates.length; i++) {
     const a = coordinates[i - 1], b = coordinates[i];
     const cosLat = Math.cos(((a[1] + b[1]) * 0.5) * Math.PI / 180);
     total += Math.hypot((b[0] - a[0]) * 111320 * cosLat, (b[1] - a[1]) * 111320);
   }
+  routeLengths.set(coordinates, total);
   return total;
 }
 

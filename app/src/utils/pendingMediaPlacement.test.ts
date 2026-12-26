@@ -40,3 +40,21 @@ it('places media at the transport position during its scheduled uniform-mode int
   expect(placement?.routeSegmentId).toBe('bus');
   expect(placement?.lat).toBeCloseTo(42.0105, 4);
 });
+
+it('refreshes placement after a segment duration edit and refuses to anchor inside a camera transition', () => {
+  const track = parseGPX('<gpx version="1.1"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>', 'synthetic.gpx');
+  useAppStore.setState(state => {
+    state.tracks = [track];
+    state.journeySegments = [
+      { id: 'one', type: 'track', trackId: track.id, duration: 60000 },
+      { id: 'jump', type: 'transport', mode: 'camera', from: { lat: 0, lon: 0.01 }, to: { lat: 0, lon: 0 }, duration: 10000, distance: 0 },
+      { id: 'two', type: 'track', trackId: track.id, duration: 60000 },
+    ];
+    state.playback.routeTimingMode = 'recorded';
+  });
+  expect(placementAtProgress(0.5)).toBeNull();
+  expect(placementAtProgress(0.25)?.routeSegmentId).toBe('one');
+  useAppStore.getState().updateJourneySegmentDuration('one', 5000);
+  expect(placementAtProgress(0.25)?.routeSegmentId).toBe('two');
+  expect(placementAtProgress(0.5)?.routeSegmentId).toBe('two');
+});

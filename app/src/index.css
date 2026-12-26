@@ -72,6 +72,20 @@ html, body {
   :root { --mobile-panel-height: min(55svh, 32rem); }
 }
 
+/* Leave room for the player above the mobile drawer on short screens.
+   Scroll the editor within that space so its toggle stays reachable. */
+@media (max-width: 1023px) {
+  .app-container[data-menu-design="new"] {
+    --mobile-panel-height: min(55svh, 32rem, max(32svh, 100svh - 17rem - env(safe-area-inset-bottom)));
+  }
+
+  .app-container[data-menu-design="new"] .tr-player-timeline {
+    max-height: calc(100svh - var(--mobile-panel-height) - 10.5rem - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Continue the mobile navigation color into the space revealed when browser
    controls retract, without changing the legacy menu or other pages. */
 @media (max-width: 1023px) {
@@ -420,13 +434,20 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: transform 0.2s, background-color 0.2s;
   box-shadow: 0 4px 12px rgba(193, 101, 47, 0.4);
 }
 
 .tr-playback-btn:hover {
   transform: scale(1.05);
   background: #a55325;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tr-playback-btn, .tr-playback-btn:hover {
+    transition: none;
+    transform: none;
+  }
 }
 
 .tr-speed-btn {

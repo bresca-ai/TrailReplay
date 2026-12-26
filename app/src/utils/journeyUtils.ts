@@ -829,11 +829,7 @@ export function getCompletedCoordinates(
   const exactIndex = exactCoordinateIndexAtProgress(coordinates, segment, localProgress);
   const endIndex = Math.floor(exactIndex);
 
-  // Return coordinates up to the current point
-  const completedCoords: number[][] = [];
-  for (let i = 0; i <= Math.min(endIndex, coordinates.length - 1); i++) {
-    completedCoords.push([coordinates[i].lon, coordinates[i].lat]);
-  }
+  const completedCoords = getAllJourneyCoordinates(coordinates).slice(0, endIndex + 1);
 
   // Add interpolated current point
   const currentPoint = getJourneyPointAtProgress(progress, coordinates, segmentTimings);
@@ -851,16 +847,10 @@ export function getCompletedCoordinatesAtDistance(
   if (profile.coordinates.length === 0) return [];
 
   const clampedDistance = clampDistance(distance, profile.totalDistance);
-  const completed: number[][] = [];
-
-  for (let i = 0; i < profile.coordinates.length; i += 1) {
-    if (profile.cumulativeDistances[i] > clampedDistance) {
-      break;
-    }
-
-    const point = profile.coordinates[i];
-    completed.push([point.lon, point.lat]);
-  }
+  // Include every stationary sample at the boundary, just as a linear scan does.
+  let end = findDistanceIndex(profile, clampedDistance);
+  while (end < profile.cumulativeDistances.length && profile.cumulativeDistances[end] <= clampedDistance) end++;
+  const completed = getAllJourneyCoordinates(profile.coordinates).slice(0, end);
 
   const currentPoint = getJourneyPointAtDistance(profile, clampedDistance);
   if (
@@ -875,11 +865,17 @@ export function getCompletedCoordinatesAtDistance(
   return completed;
 }
 
-/**
- * Get all coordinates for the full journey line
- */
+// Full and completed lines share the unchanging coordinate pairs. Never append
+// an interpolated tip to this cached array, only to the per-frame slice.
+const journeyCoordinatesCache = new WeakMap<JourneyPoint[], number[][]>();
+
 export function getAllJourneyCoordinates(coordinates: JourneyPoint[]): number[][] {
-  return coordinates.map((p) => [p.lon, p.lat]);
+  let line = journeyCoordinatesCache.get(coordinates);
+  if (!line) {
+    line = coordinates.map((point) => [point.lon, point.lat]);
+    journeyCoordinatesCache.set(coordinates, line);
+  }
+  return line;
 }
 
 /**

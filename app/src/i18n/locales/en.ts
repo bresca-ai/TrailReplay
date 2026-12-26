@@ -1051,6 +1051,8 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
   },
   help,
   playback: {
+    position: 'Playback position',
+    speed: 'Playback speed',
     loadingPanel: 'Loading panel…',
     play: 'Play',
     pause: 'Pause',

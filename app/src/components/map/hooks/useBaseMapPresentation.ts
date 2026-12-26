@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { useAppStore } from '@/store/useAppStore';
 import type { AppSettings, TrailStyleSettings } from '@/types';
@@ -34,6 +34,7 @@ export function useBaseMapPresentation({
   settings,
   trailStyle,
 }: UseBaseMapPresentationOptions) {
+  const showLabels = showCartoLabels(settings);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
@@ -60,7 +61,6 @@ export function useBaseMapPresentation({
       map.setLayoutProperty('aspect-overlay', 'visibility', settings.mapOverlays?.aspectOverlay ? 'visible' : 'none');
     }
 
-    const showLabels = showCartoLabels(settings);
     if (map.getLayer('carto-labels')) {
       map.setLayoutProperty('carto-labels', 'visibility', showLabels ? 'visible' : 'none');
     }
@@ -68,7 +68,7 @@ export function useBaseMapPresentation({
     isMapLoaded,
     mapRef,
     settings.mapOverlays?.aspectOverlay,
-    settings.mapOverlays?.placeLabels,
+    showLabels,
     settings.mapOverlays?.skiPistes,
     settings.mapOverlays?.slopeOverlay,
     settings.mapStyle,
@@ -77,20 +77,21 @@ export function useBaseMapPresentation({
     settings.enhancedTerrain,
   ]);
 
+  // The filter changes in place via applyBasemapFilter. Only new imagery needs a new layer.
+  const initialRoofFilter = useEffectEvent(() => settings.mapFilter ?? 'none');
+  const template = settings.mapStyle === 'satellite'
+    ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+    : settings.mapStyle === 'esri-clarity'
+      ? 'https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+      : settings.mapStyle === 'wayback' && settings.waybackItemURL
+        ? settings.waybackItemURL.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}')
+        : null;
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !isMapLoaded || !settings.show3DBuildings || settings.paint3DBuildings === false) return;
-    const template = settings.mapStyle === 'satellite'
-      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-      : settings.mapStyle === 'esri-clarity'
-        ? 'https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
-        : settings.mapStyle === 'wayback' && settings.waybackItemURL
-          ? settings.waybackItemURL.replace('{level}', '{z}').replace('{row}', '{y}').replace('{col}', '{x}')
-          : null;
-    if (!template) return;
-    map.addLayer(satelliteRoofs(map, template, settings.mapFilter ?? 'none'), 'carto-labels');
+    if (!map || !isMapLoaded || !settings.show3DBuildings || settings.paint3DBuildings === false || !template) return;
+    map.addLayer(satelliteRoofs(map, template, initialRoofFilter()), 'carto-labels');
     return () => { if (map.getLayer('satellite-building-roofs')) map.removeLayer('satellite-building-roofs'); };
-  }, [isMapLoaded, mapRef, settings.show3DBuildings, settings.paint3DBuildings, settings.mapStyle, settings.waybackItemURL, settings.winterImageryDate]);
+  }, [isMapLoaded, mapRef, settings.show3DBuildings, settings.paint3DBuildings, template]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -249,6 +250,7 @@ export function useBaseMapPresentation({
     }
   }, [isMapLoaded, mapRef]);
 
+  const exaggeration = effectiveTerrainExaggeration(settings);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapLoaded) return;
@@ -257,12 +259,12 @@ export function useBaseMapPresentation({
       if (map.getSource('terrain-dem')) {
         map.setTerrain({
           source: 'terrain-dem',
-          exaggeration: effectiveTerrainExaggeration(settings)
+          exaggeration
         });
       }
       return;
     }
 
     map.setTerrain(null);
-  }, [isMapLoaded, mapRef, settings.show3DTerrain, settings.recordedElevationPrototype, settings.terrainExaggeration]);
+  }, [isMapLoaded, mapRef, settings.show3DTerrain, exaggeration]);
 }

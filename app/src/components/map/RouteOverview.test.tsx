@@ -5,8 +5,8 @@ import type { ComparisonTrack, GPXTrack } from '@/types';
 import { RouteOverview } from './RouteOverview';
 import { buildRouteOverviewGeometry } from './routeOverviewGeometry';
 
-const journeyState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
-vi.mock('@/hooks/useComputedJourney', () => ({ useComputedJourney: () => journeyState.current }));
+const journeyState = vi.hoisted(() => ({ read: vi.fn(), current: {} as Record<string, unknown> }));
+vi.mock('@/hooks/useComputedJourney', () => ({ useComputedJourney: () => { journeyState.read(); return journeyState.current; } }));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -93,4 +93,21 @@ it('keeps the position visible during a connection between routes', () => {
   expect(x).toBeLessThanOrEqual(182);
   expect(y).toBeGreaterThanOrEqual(18);
   expect(y).toBeLessThanOrEqual(126);
+});
+
+it('only reads replay geometry while the inset can be seen', () => {
+  useAppStore.getState().reset();
+  journeyState.current = { computedJourney: null, allCoordinates: [], completedCoordinates: [] };
+  journeyState.read.mockClear();
+  render(<RouteOverview containerSize={{ width: 390, height: 740 }} frame={null} />);
+  act(() => useAppStore.getState().setPlayback({ progress: 0.8 }));
+  expect(journeyState.read).not.toHaveBeenCalled();
+  act(() => useAppStore.getState().setSettings({ showRouteOverview: true }));
+  expect(journeyState.read).toHaveBeenCalled();
+  act(() => useAppStore.getState().setAnimationPhase('intro'));
+  journeyState.read.mockClear();
+  act(() => useAppStore.getState().setPlayback({ progress: 0.9 }));
+  expect(journeyState.read).not.toHaveBeenCalled();
+  act(() => useAppStore.getState().setAnimationPhase('playing'));
+  expect(journeyState.read).toHaveBeenCalled();
 });

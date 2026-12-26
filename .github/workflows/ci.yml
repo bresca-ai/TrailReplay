@@ -7,6 +7,7 @@ name: CI
 
 on:
   pull_request:
+  # The release workflow checks the exact main commit after a merge.
   push:
     branches: [main]
 
@@ -20,14 +21,21 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: app/package-lock.json
+
+      # Uses Node built-ins only. Catch version drift before installing packages.
+      - name: Verify release metadata
+        run: npm run verify:release
 
       - name: Install
         run: npm --prefix app ci
@@ -43,6 +51,3 @@ jobs:
 
       - name: Test
         run: npm test
-
-      - name: Verify release metadata
-        run: npm run verify:release
