@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { reportBrowserFailure } from '@/utils/browserMonitoring';
 
@@ -26,6 +26,8 @@ type State = {
 export class PanelErrorBoundary extends Component<Props, State> {
   state: State = { failed: false, saving: false, saveFailed: false };
   private mounted = false;
+  private retryButton = createRef<HTMLButtonElement>();
+  private restoreRetryFocus = false;
 
   componentDidMount() {
     this.mounted = true;
@@ -42,9 +44,14 @@ export class PanelErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Sidebar panel failed to load:', error, info.componentStack);
     reportBrowserFailure('react_panel');
+    if (this.restoreRetryFocus && document.activeElement === document.body) {
+      this.retryButton.current?.focus();
+    }
+    this.restoreRetryFocus = false;
   }
 
   private handleRetry = () => {
+    this.restoreRetryFocus = document.activeElement === this.retryButton.current;
     this.setState({ failed: false, saveFailed: false });
     this.props.onRetry?.();
   };
@@ -75,7 +82,7 @@ export class PanelErrorBoundary extends Component<Props, State> {
         )}
         <div className="flex flex-wrap gap-2">
           {canRetry && (
-            <button type="button" onClick={this.handleRetry} className="tr-btn tr-btn-primary text-xs">
+            <button ref={this.retryButton} type="button" onClick={this.handleRetry} className="tr-btn tr-btn-primary text-xs">
               {this.props.retryLabel}
             </button>
           )}

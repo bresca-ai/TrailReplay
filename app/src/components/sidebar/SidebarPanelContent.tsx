@@ -1,4 +1,4 @@
-import { createElement, Suspense, useCallback, useContext, useState } from 'react';
+import { createElement, Suspense, useCallback, useContext, useReducer } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -49,12 +49,9 @@ export function SidebarPanelContent() {
   const activePanel = useAppStore((state) => state.activePanel);
   const canSave = useAppStore((state) => hasUnsavedProjectContent(state));
   const desktop = useContext(MenuDesignContext) === 'new';
-  const [retryCount, setRetryCount] = useState(0);
+  // Read the new lazy wrapper without remounting the boundary that owns keyboard focus.
+  const [, handleRetry] = useReducer((attempt: number) => attempt + 1, 0);
   const renderPanel = panelRegistry[activePanel];
-
-  const handleRetry = useCallback(() => {
-    setRetryCount((count) => count + 1);
-  }, []);
 
   const handleSave = useCallback(async () => {
     await downloadReplayArchive(useAppStore.getState(), 'panel_error');
@@ -64,7 +61,7 @@ export function SidebarPanelContent() {
     <>
       <WorkflowGuide />
       <PanelErrorBoundary
-        key={`${activePanel}:${retryCount}`}
+        key={activePanel}
         title={t('sidebar.panelLoadError')}
         message={t(canSave ? 'sidebar.panelLoadErrorHelp' : 'sidebar.panelLoadErrorHelpEmpty')}
         retryLabel={t('sidebar.retryPanel')}

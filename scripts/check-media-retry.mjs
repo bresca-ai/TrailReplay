@@ -46,7 +46,9 @@ try {
     await retry.waitFor();
     assert.equal(requests.length, expected, 'Each explicit retry must make a new request');
     const previous = await retry.elementHandle();
-    await retry.press('Enter');
+    if (expected === 1) await retry.focus();
+    assert.ok(await retry.evaluate(element => element === document.activeElement), 'Retry should keep keyboard focus after another failed request');
+    await page.keyboard.press('Enter');
     await previous.waitForElementState('hidden');
   }
   await page.getByText('Videos', { exact: true }).first().waitFor();
