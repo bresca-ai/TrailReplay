@@ -20,6 +20,7 @@ jobs:
   release:
     name: Tag and publish GitHub Release
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v7

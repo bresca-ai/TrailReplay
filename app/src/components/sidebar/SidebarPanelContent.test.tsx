@@ -97,3 +97,17 @@ it('omits Save Project when a panel fails before any work is open', async () => 
   expect(screen.queryByRole('button', { name: 'Save Project' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
 });
+
+it('keeps focus on Retry after another failure without reloading the project', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  settingsPanelBehavior.shouldThrow = true;
+  useAppStore.getState().setActivePanel('settings');
+  render(<SidebarPanelContent />);
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  retry.focus();
+  fireEvent.click(retry);
+  expect(await screen.findByRole('button', { name: 'Try again' })).toHaveFocus();
+  settingsPanelBehavior.shouldThrow = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('Settings section: map')).toBeInTheDocument();
+});

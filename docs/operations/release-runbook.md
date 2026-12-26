@@ -12,6 +12,16 @@ open beyond the retention period is not protected by this mechanism, so users
 should save their work before reloading. Preview and local builds do not fetch
 production assets unless `TRAILREPLAY_ASSET_SOURCE` is explicitly set.
 
+## Checking Media recovery
+
+After building the app, run `node scripts/check-media-retry.mjs` with the root
+Playwright dependency and Chromium installed. It serves only local files through
+request interception, drops two Media downloads, retries by keyboard and imports
+a synthetic image. In browsers that identify the failed module, retry requests
+the same fingerprint with a fresh query. If the file has expired, a shared
+dependency failed or the browser cannot identify the module, save the project
+before reloading.
+
 ## Before a release
 
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.

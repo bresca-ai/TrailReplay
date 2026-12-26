@@ -25,6 +25,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.actor == 'alexalmansa'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     permissions:
       pull-requests: read
     outputs:
@@ -62,6 +63,7 @@ jobs:
     name: Build fork PR without deployment credentials
     needs: resolve-manual-pr
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -94,6 +96,7 @@ jobs:
     name: Deploy fork PR to Cloudflare Pages
     needs: [resolve-manual-pr, build-manual-pr]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       deployments: write
@@ -146,6 +149,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.actor.login == 'alexalmansa'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: write
@@ -207,6 +211,7 @@ jobs:
       github.event_name == 'pull_request_target' &&
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     permissions:
       contents: write
     steps:
