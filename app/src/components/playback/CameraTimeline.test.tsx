@@ -174,6 +174,49 @@ describe('CameraTimeline', () => {
     }
   });
 
+  it('keeps collapsed mobile controls named and hides the reset action until expanded', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 320, writable: true });
+    render(<CameraTimeline />);
+    expect(screen.queryByRole('button', { name: /Start from scratch/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand', expanded: false }));
+    expect(screen.getByRole('button', { name: 'Collapse', expanded: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start' })).toBeInTheDocument();
+  });
+
+  it('makes shot duration and position editable without dragging', () => {
+    render(<CameraTimeline />);
+    const end = screen.getByRole('slider', { name: 'Resize shot end' });
+    expect(end).toHaveAttribute('tabindex', '0');
+    expect(end).toHaveAttribute('aria-valuenow', '2.5');
+    fireEvent.keyDown(end, { key: 'ArrowRight' });
+    expect(updateCinematicCameraKeyframe).toHaveBeenLastCalledWith('kf-1', { holdDurationMs: 2750 });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Resize shot start' }), { key: 'ArrowRight' });
+    expect(updateCinematicCameraKeyframe).toHaveBeenLastCalledWith('kf-1', { holdDurationMs: 2250 });
+    fireEvent.keyDown(end, { key: 'Home' });
+    expect(updateCinematicCameraKeyframe).toHaveBeenLastCalledWith('kf-1', { holdDurationMs: 0 });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Shot 1 · 72°/i }), { key: 'ArrowRight' });
+    expect(seekToProgress).toHaveBeenLastCalledWith(0.3 + 1 / 60);
+  });
+
+  it('commits the final pointer position even without a move, but never a cancelled drag', () => {
+    render(<CameraTimeline />);
+    const shot = screen.getByRole('button', { name: /Shot 1 · 72°/i });
+    const lane = shot.parentElement!.parentElement!;
+    vi.spyOn(lane, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 64));
+    Object.assign(shot, { setPointerCapture: vi.fn(), hasPointerCapture: () => false });
+    fireEvent.pointerDown(shot, { pointerId: 1, clientX: 300, button: 0 });
+    fireEvent.pointerMove(shot, { pointerId: 1, clientX: 400 });
+    fireEvent.pointerCancel(shot, { pointerId: 1 });
+    fireEvent.pointerUp(shot, { pointerId: 1, clientX: 450 });
+    expect(updateCinematicCameraKeyframe).not.toHaveBeenCalled();
+    fireEvent.pointerDown(shot, { pointerId: 2, clientX: 300, button: 0 });
+    fireEvent.pointerUp(shot, { pointerId: 2, clientX: 500 });
+    expect(updateCinematicCameraKeyframe).toHaveBeenCalledWith('kf-1', {
+      anchor: { routeSegmentId: 'seg-1', routeSegmentDistance: 5000 },
+    });
+    expect(seekToProgress).toHaveBeenLastCalledWith(0.5);
+  });
+
   it('auto-zooms long runs and disables zooming out past the readable floor', () => {
     useAppStore.setState({
       playback: {

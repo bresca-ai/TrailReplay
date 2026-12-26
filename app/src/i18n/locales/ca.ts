@@ -1040,6 +1040,8 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
   },
   help,
   playback: {
+    position: 'Posició de reproducció',
+    speed: 'Velocitat de reproducció',
     loadingPanel: 'Carregant panell…',
     play: 'Reproduir',
     pause: 'Pausar',

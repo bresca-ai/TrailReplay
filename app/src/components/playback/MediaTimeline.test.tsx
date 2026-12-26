@@ -198,3 +198,17 @@ it('resizes a map annotation slowdown by dragging its left handle', () => {
   expect(useAppStore.getState().textAnnotations[0].holdDuration).toBeGreaterThan(5000);
   expect(useAppStore.getState().textAnnotations[0].progress).toBeLessThan(0.5);
 });
+
+it('keeps the transport controls visible by starting folded on mobile', () => {
+  vi.stubGlobal('innerWidth', 320);
+  try {
+    render(<MediaTimeline />);
+    expect(screen.queryByLabelText('Media timeline drop area')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show timeline', expanded: false }));
+    expect(screen.getByLabelText('Media timeline drop area')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize timeline', expanded: true }));
+    expect(screen.queryByLabelText('Media timeline drop area')).not.toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

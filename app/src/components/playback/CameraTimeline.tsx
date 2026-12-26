@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent } from 'react';
 import { Camera, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
@@ -163,11 +163,11 @@ export const CameraTimeline = memo(function CameraTimeline() {
     totalMs,
   ), [effectiveCustomRows, totalMs]);
 
-  const maxAutomaticZoom = useMemo(() => coordinates.length < 2 ? undefined : compressionZoomLimit(
+  const maxAutomaticZoom = useMemo(() => collapsed || coordinates.length < 2 ? undefined : compressionZoomLimit(
     coordinates,
     cinematicAnchorSmoothingHalfWindow(cameraStability, totalSeconds),
-  ), [coordinates, cameraStability, totalSeconds]);
-  const autoPlanes = useMemo(() => showAutoPlanes ? extractAutoCameraPlanes({
+  ), [collapsed, coordinates, cameraStability, totalSeconds]);
+  const autoPlanes = useMemo(() => !collapsed && showAutoPlanes ? extractAutoCameraPlanes({
     coordinates,
     elevationData,
     aerialTerrainPlan: plan,
@@ -175,7 +175,7 @@ export const CameraTimeline = memo(function CameraTimeline() {
     durationSeconds: totalSeconds,
     cinematicZoomOffset,
     cinematicPitchOffset,
-  }) : [], [showAutoPlanes, coordinates, elevationData, plan, maxAutomaticZoom, cinematicZoomOffset, cinematicPitchOffset, totalSeconds]);
+  }) : [], [collapsed, showAutoPlanes, coordinates, elevationData, plan, maxAutomaticZoom, cinematicZoomOffset, cinematicPitchOffset, totalSeconds]);
   const cameraCurvePath = useMemo(() => collapsed ? '' : buildAutoCameraCurvePath(
     coordinates,
     elevationData,
@@ -266,57 +266,81 @@ export const CameraTimeline = memo(function CameraTimeline() {
     seekToProgress(Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width))));
   };
 
+  const moveShot = (keyframeId: string, progress: number) => {
+    const target = Math.max(0, Math.min(1, progress));
+    const anchor = shotAnchor(target);
+    if (!anchor) return;
+    updateCinematicCameraKeyframe(keyframeId, { anchor });
+    seekToProgress(target);
+  };
+
   const startDrag = (event: PointerEvent<HTMLElement>, keyframe: CinematicCameraKeyframe, progress: number, mode: DragMode) => {
     event.stopPropagation();
-    if (!laneRef.current) return;
+    if (gestureRef.current || event.button !== 0 || !laneRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const initialHoldMs = keyframe.holdDurationMs ?? 2000;
     gestureRef.current = {
-      keyframeId: keyframe.id, mode, clientX: event.clientX, initialProgress: progress, initialHoldMs,
-      laneWidth: Math.max(1, laneRef.current.getBoundingClientRect().width),
+      pointerId: event.pointerId, keyframeId: keyframe.id, mode, clientX: event.clientX,
+      initialProgress: progress, initialHoldMs, laneWidth: Math.max(1, laneRef.current.getBoundingClientRect().width),
     };
     setDragPreview({ keyframeId: keyframe.id, progress, holdDurationMs: initialHoldMs });
   };
 
-  const onDragMove = (event: PointerEvent<HTMLElement>) => {
-    const active = gestureRef.current;
-    if (!active) return;
-    event.stopPropagation();
-    const deltaProgress = (event.clientX - active.clientX) / active.laneWidth;
-    if (active.mode === 'move') {
-      setDragPreview({ keyframeId: active.keyframeId, progress: Math.max(0, Math.min(1, active.initialProgress + deltaProgress)), holdDurationMs: active.initialHoldMs });
-    } else {
-      const deltaMs = deltaProgress * totalMs * (active.mode === 'hold-end' ? 2 : -2);
-      const nextHold = Math.max(0, Math.min(LOCAL_SHOT_MAX_HOLD_MS, Math.round((active.initialHoldMs + deltaMs) / 250) * 250));
-      setDragPreview({ keyframeId: active.keyframeId, progress: active.initialProgress, holdDurationMs: nextHold });
+  const dragAt = (active: DragGesture, clientX: number) => {
+    const delta = (clientX - active.clientX) / active.laneWidth;
+    const { keyframeId, initialProgress, initialHoldMs, mode } = active;
+    if (mode === 'move') {
+      return { keyframeId, progress: Math.max(0, Math.min(1, initialProgress + delta)), holdDurationMs: initialHoldMs };
     }
+    const changeMs = delta * totalMs * (mode === 'hold-end' ? 2 : -2);
+    const holdDurationMs = Math.max(0, Math.min(LOCAL_SHOT_MAX_HOLD_MS, Math.round((initialHoldMs + changeMs) / 250) * 250));
+    return { keyframeId, progress: initialProgress, holdDurationMs };
   };
 
-  const onDragEnd = (event: PointerEvent<HTMLElement>) => {
-    const active = gestureRef.current;
-    if (!active) return;
-    event.stopPropagation();
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    const finalPreview = dragPreview;
+  const cancelDrag = (event: PointerEvent<HTMLElement>) => {
+    if (gestureRef.current?.pointerId !== event.pointerId) return;
     gestureRef.current = null;
     setDragPreview(null);
-    if (!finalPreview) return;
+  };
 
-    if (Math.abs(event.clientX - active.clientX) < 3) {
-      seekToProgress(active.initialProgress);
-      setInspectedItem((prev) => (prev?.kind === 'custom' && prev.keyframeId === active.keyframeId ? null : { kind: 'custom', keyframeId: active.keyframeId }));
-      return;
-    }
-
-    if (active.mode === 'move' && routeData.journey) {
-      const anchor = shotAnchor(finalPreview.progress);
-      if (anchor) {
-        updateCinematicCameraKeyframe(active.keyframeId, { anchor });
-        seekToProgress(finalPreview.progress);
+  const dragHandlers = {
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      const active = gestureRef.current;
+      if (!active || active.pointerId !== event.pointerId) return;
+      event.stopPropagation();
+      setDragPreview(dragAt(active, event.clientX));
+    },
+    onPointerCancel: cancelDrag,
+    onLostPointerCapture: cancelDrag,
+    onPointerUp(event: PointerEvent<HTMLElement>) {
+      const active = gestureRef.current;
+      if (!active || active.pointerId !== event.pointerId) return;
+      event.stopPropagation();
+      cancelDrag(event);
+      if (Math.abs(event.clientX - active.clientX) < 3) {
+        seekToProgress(active.initialProgress);
+        setInspectedItem((prev) => (prev?.kind === 'custom' && prev.keyframeId === active.keyframeId ? null : { kind: 'custom', keyframeId: active.keyframeId }));
+        return;
       }
-    } else if (active.mode !== 'move') {
-      updateCinematicCameraKeyframe(active.keyframeId, { holdDurationMs: finalPreview.holdDurationMs });
-    }
+      // A quick flick can end before React commits the last move preview.
+      const final = dragAt(active, event.clientX);
+      if (active.mode === 'move') moveShot(active.keyframeId, final.progress);
+      else updateCinematicCameraKeyframe(active.keyframeId, { holdDurationMs: final.holdDurationMs });
+    },
+  };
+
+  const resizeWithKey = (event: ReactKeyboardEvent, keyframe: CinematicCameraKeyframe, start: boolean) => {
+    const hold = keyframe.holdDurationMs ?? 0;
+    const adjustments: Record<string, number> = {
+      ArrowRight: start ? -250 : 250, ArrowLeft: start ? 250 : -250,
+      ArrowUp: 250, ArrowDown: -250, Home: -hold, End: LOCAL_SHOT_MAX_HOLD_MS - hold,
+    };
+    const delta = adjustments[event.key];
+    if (delta === undefined) return;
+    event.preventDefault();
+    updateCinematicCameraKeyframe(keyframe.id, {
+      holdDurationMs: Math.max(0, Math.min(LOCAL_SHOT_MAX_HOLD_MS, hold + delta)),
+    });
   };
 
   const handleStartFromScratch = () => {
@@ -335,9 +359,9 @@ export const CameraTimeline = memo(function CameraTimeline() {
   return (
     <section
       aria-label={t('settings.cinematicCamera.timeline.ariaLabel')}
-      className="shrink-0 min-w-0 max-w-full overflow-hidden border-t border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-2 sm:px-4"
+      className="tr-player-timeline min-w-0 max-w-full shrink-0 overflow-x-hidden border-t border-[var(--evergreen)]/20 bg-[var(--canvas)] px-2 py-1 sm:px-4 sm:py-2"
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-1 text-xs sm:gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--evergreen)]">
           <Camera className="h-3.5 w-3.5 text-[var(--trail-orange)]" />
           {t('settings.cinematicCamera.timeline.title')}
@@ -348,17 +372,19 @@ export const CameraTimeline = memo(function CameraTimeline() {
           {t('settings.cinematicCamera.timeline.customBadge', { count: customRows.length })}
         </span>
 
-        <button
-          type="button"
-          onClick={() => setShowAutoPlanes((prev) => !prev)}
-          aria-pressed={showAutoPlanes}
-          className={`inline-flex items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-[10px] font-semibold transition-colors ${
-            showAutoPlanes ? 'border-[var(--evergreen)]/50 bg-[var(--evergreen)]/8 text-[var(--evergreen)]' : 'border-[var(--evergreen)]/25 text-[var(--evergreen-60)]'
-          }`}
-        >
-          <Sparkles className="h-2.5 w-2.5" />
-          {t('settings.cinematicCamera.timeline.autoBadge', { count: showAutoPlanes ? autoPlanes.length : 0 })}
-        </button>
+        {!collapsed && (
+          <button
+            type="button"
+            onClick={() => setShowAutoPlanes((prev) => !prev)}
+            aria-pressed={showAutoPlanes}
+            className={`inline-flex items-center gap-1 rounded-full border border-dashed px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+              showAutoPlanes ? 'border-[var(--evergreen)]/50 bg-[var(--evergreen)]/8 text-[var(--evergreen)]' : 'border-[var(--evergreen)]/25 text-[var(--evergreen-60)]'
+            }`}
+          >
+            <Sparkles className="h-2.5 w-2.5" />
+            {t('settings.cinematicCamera.timeline.autoBadge', { count: showAutoPlanes ? autoPlanes.length : 0 })}
+          </button>
+        )}
 
         {!collapsed && (
           <div className="hidden items-center gap-1 sm:flex">
@@ -390,8 +416,8 @@ export const CameraTimeline = memo(function CameraTimeline() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          {(customRows.length > 0 || showAutoPlanes || (cinematicZoomOffset ?? 0) !== 0 || (cinematicPitchOffset ?? 0) !== 0) && (
-            <button type="button" onClick={handleStartFromScratch} className="text-[11px] underline text-[var(--evergreen-60)] hover:text-red-600">
+          {!collapsed && (customRows.length > 0 || showAutoPlanes || (cinematicZoomOffset ?? 0) !== 0 || (cinematicPitchOffset ?? 0) !== 0) && (
+            <button type="button" onClick={handleStartFromScratch} className="min-h-8 text-[11px] underline text-[var(--evergreen-60)] hover:text-red-600">
               {t('settings.cinematicCamera.timeline.startFromScratch')}
             </button>
           )}
@@ -401,8 +427,9 @@ export const CameraTimeline = memo(function CameraTimeline() {
           <button
             type="button"
             aria-expanded={!collapsed}
+            aria-label={t(collapsed ? 'settings.cinematicCamera.timeline.expand' : 'settings.cinematicCamera.timeline.collapse')}
             onClick={() => setCollapsed((c) => !c)}
-            className="inline-flex items-center gap-1 rounded border border-[var(--evergreen)]/20 px-1.5 py-0.5 text-[11px] text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10"
+            className="inline-flex min-h-9 min-w-10 items-center justify-center gap-1 rounded border border-[var(--evergreen)]/20 px-2 text-[11px] text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10"
           >
             {collapsed ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             <span className="hidden sm:inline">{collapsed ? t('settings.cinematicCamera.timeline.expand') : t('settings.cinematicCamera.timeline.collapse')}</span>
@@ -501,13 +528,23 @@ export const CameraTimeline = memo(function CameraTimeline() {
                 return (
                   <div key={keyframe.id}>
                     <div aria-hidden="true" style={{ left: `${blendStartPct}%`, width: `${Math.max(0.8, blendEndPct - blendStartPct)}%` }} className="pointer-events-none absolute top-1/2 -translate-y-1/2 h-3 rounded-full bg-[var(--trail-orange)]/25 z-10" />
-                    <div style={{ left: `${holdStartPct}%`, width: `${Math.max(0.8, holdEndPct - holdStartPct)}%` }} className="absolute top-1/2 -translate-y-1/2 h-3 rounded-full bg-[var(--trail-orange)]/80 z-10">
-                      {keyframe.scope === 'local' && (
-                        <>
-                          <span role="slider" aria-label={t('settings.cinematicCamera.timeline.resizeStart')} aria-valuenow={Math.round((keyframe.holdDurationMs ?? 0) / 1000)} onPointerDown={(e) => startDrag(e, keyframe, progress, 'hold-start')} onPointerMove={onDragMove} onPointerUp={onDragEnd} className="absolute -inset-y-1.5 -left-1 w-2.5 cursor-ew-resize rounded-full hover:bg-[var(--evergreen)]/30" />
-                          <span role="slider" aria-label={t('settings.cinematicCamera.timeline.resizeEnd')} aria-valuenow={Math.round((keyframe.holdDurationMs ?? 0) / 1000)} onPointerDown={(e) => startDrag(e, keyframe, progress, 'hold-end')} onPointerMove={onDragMove} onPointerUp={onDragEnd} className="absolute -inset-y-1.5 -right-1 w-2.5 cursor-ew-resize rounded-full hover:bg-[var(--evergreen)]/30" />
-                        </>
-                      )}
+                    <div style={{ left: `${holdStartPct}%`, width: `${Math.max(0.8, holdEndPct - holdStartPct)}%` }} className="absolute top-1/2 -translate-y-1/2 h-3 rounded-full bg-[var(--trail-orange)]/80 z-10 focus-within:z-30">
+                      {keyframe.scope === 'local' && (['hold-start', 'hold-end'] as const).map((edge) => (
+                        <span
+                          key={edge}
+                          role="slider"
+                          tabIndex={0}
+                          aria-label={t(edge === 'hold-start' ? 'settings.cinematicCamera.timeline.resizeStart' : 'settings.cinematicCamera.timeline.resizeEnd')}
+                          aria-valuemin={0}
+                          aria-valuemax={LOCAL_SHOT_MAX_HOLD_MS / 1000}
+                          aria-valuenow={(keyframe.holdDurationMs ?? 0) / 1000}
+                          aria-valuetext={`${(keyframe.holdDurationMs ?? 0) / 1000}${t('settings.cinematicCamera.secondsShort')}`}
+                          onKeyDown={(event) => resizeWithKey(event, keyframe, edge === 'hold-start')}
+                          onPointerDown={(event) => startDrag(event, keyframe, progress, edge)}
+                          {...dragHandlers}
+                          className={`absolute -inset-y-1.5 w-3 cursor-ew-resize touch-none rounded-full hover:bg-[var(--evergreen)]/30 focus-visible:bg-[var(--evergreen)]/50 ${edge === 'hold-start' ? '-left-1' : '-right-1'}`}
+                        />
+                      ))}
                     </div>
                     <div
                       role="button"
@@ -515,17 +552,19 @@ export const CameraTimeline = memo(function CameraTimeline() {
                       title={`${shotAtLabel} · z${keyframe.zoom.toFixed(1)}`}
                       aria-label={shotAtLabel}
                       onPointerDown={(e) => startDrag(e, keyframe, progress, 'move')}
-                      onPointerMove={onDragMove}
-                      onPointerUp={onDragEnd}
+                      {...dragHandlers}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
+                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                          e.preventDefault();
+                          moveShot(keyframe.id, progress + (e.key === 'ArrowLeft' ? -1 : 1) / totalSeconds);
+                        } else if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           seekToProgress(progress);
                           setInspectedItem({ kind: 'custom', keyframeId: keyframe.id });
                         }
                       }}
                       style={{ left: `${Math.max(5, Math.min(95, progress * 100))}%` }}
-                      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 inline-flex h-6 cursor-grab items-center justify-center gap-1 rounded-full border-2 px-2 text-[10px] font-semibold text-[var(--canvas)] shadow-sm whitespace-nowrap active:cursor-grabbing ${
+                      className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 inline-flex h-6 touch-none cursor-grab items-center justify-center gap-1 rounded-full border-2 px-2 text-[10px] font-semibold text-[var(--canvas)] shadow-sm whitespace-nowrap active:cursor-grabbing ${
                         isSelected ? 'border-[var(--evergreen)] bg-[var(--trail-orange)] ring-2 ring-[var(--trail-orange)]/40' : 'border-[var(--canvas)] bg-[var(--trail-orange)] hover:brightness-105'
                       }`}
                     >

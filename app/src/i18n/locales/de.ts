@@ -1040,6 +1040,8 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
   },
   help,
   playback: {
+    position: 'Wiedergabeposition',
+    speed: 'Wiedergabegeschwindigkeit',
     loadingPanel: 'Panel wird geladen…',
     play: 'Abspielen',
     pause: 'Pause',

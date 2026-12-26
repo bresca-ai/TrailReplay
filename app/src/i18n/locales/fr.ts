@@ -1040,6 +1040,8 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
   },
   help,
   playback: {
+    position: 'Position de lecture',
+    speed: 'Vitesse de lecture',
     loadingPanel: 'Chargement du panneau…',
     play: 'Lecture',
     pause: 'Pause',

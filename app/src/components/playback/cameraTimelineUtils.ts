@@ -9,6 +9,7 @@ export type InspectedItem =
   | { kind: 'custom'; keyframeId: string };
 
 export interface DragGesture {
+  pointerId: number;
   keyframeId: string;
   mode: DragMode;
   clientX: number;
