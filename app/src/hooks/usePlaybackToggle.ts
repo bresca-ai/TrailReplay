@@ -14,18 +14,10 @@ export type PlaybackSource = 'play_button' | 'keyboard_shortcut' | 'restart_butt
  * recorded as having triggered it.
  */
 export function usePlaybackToggle() {
-  const isPlaying = useAppStore((state) => state.playback.isPlaying);
-  const progress = useAppStore((state) => state.playback.progress);
-  const play = useAppStore((state) => state.play);
-  const pause = useAppStore((state) => state.pause);
-  const tracks = useAppStore((state) => state.tracks);
-  const pictures = useAppStore((state) => state.pictures);
-  const textAnnotations = useAppStore((state) => state.textAnnotations);
-  const cameraSettings = useAppStore((state) => state.cameraSettings);
-  const mapStyle = useAppStore((state) => state.settings.mapStyle);
-  const show3DTerrain = useAppStore((state) => state.settings.show3DTerrain);
-
   return useCallback((source: PlaybackSource) => {
+    const { playback, pause, play, tracks, pictures, textAnnotations, cameraSettings, settings } = useAppStore.getState();
+    const { isPlaying, progress } = playback;
+    const { mapStyle, show3DTerrain } = settings;
     if (isPlaying) {
       pause();
       trackEvent('playback_paused', {
@@ -47,16 +39,5 @@ export function usePlaybackToggle() {
       terrain_3d_enabled: show3DTerrain,
     });
     trackConfigurationUsage('playback', useAppStore.getState());
-  }, [
-    cameraSettings,
-    isPlaying,
-    mapStyle,
-    pause,
-    pictures.length,
-    play,
-    progress,
-    show3DTerrain,
-    textAnnotations.length,
-    tracks.length,
-  ]);
+  }, []);
 }

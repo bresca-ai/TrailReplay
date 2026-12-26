@@ -68,3 +68,27 @@ it('replays the intro when seeking back to 0 while paused or pressing Play after
   expect(useAppStore.getState()).toMatchObject({ animationPhase: 'idle', cinematicPlayed: false });
   expect(useAppStore.getState().playback).toMatchObject({ isPlaying: true, progress: 0, currentTime: 0 });
 });
+
+it('keeps one Space listener through playback and ignores held keys and handled shortcuts', () => {
+  const store = useAppStore.getState();
+  store.reset();
+  store.setSettings({ language: 'en' });
+  store.setPlayback({ isPlaying: true, progress: 0.1 });
+  const listen = vi.spyOn(window, 'addEventListener');
+  try {
+    render(<PlaybackControls />);
+    const initial = listen.mock.calls.filter(([name]) => name === 'keydown').length;
+    expect(initial).toBeGreaterThan(0);
+    act(() => store.setPlayback({ progress: 0.8 }));
+    expect(listen.mock.calls.filter(([name]) => name === 'keydown')).toHaveLength(initial);
+    fireEvent.keyDown(window, { key: ' ', repeat: true });
+    const handled = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    handled.preventDefault();
+    fireEvent(window, handled);
+    expect(useAppStore.getState().playback.isPlaying).toBe(true);
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(useAppStore.getState().playback.isPlaying).toBe(false);
+  } finally {
+    listen.mockRestore();
+  }
+});

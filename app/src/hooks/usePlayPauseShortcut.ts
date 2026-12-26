@@ -17,12 +17,12 @@ export function usePlayPauseShortcut() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!shouldHandleSpaceAsPlayPause(event, { focusedViaPointer: isFocusedViaPointer() })) return;
+      if (event.defaultPrevented || event.isComposing || !shouldHandleSpaceAsPlayPause(event, { focusedViaPointer: isFocusedViaPointer() })) return;
 
       // Space scrolls the page by default, which is never what someone
       // pressing it over a replay wants.
       event.preventDefault();
-      togglePlayback('keyboard_shortcut');
+      if (!event.repeat) togglePlayback('keyboard_shortcut');
     };
 
     window.addEventListener('keydown', handleKeyDown);
