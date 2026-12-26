@@ -35,7 +35,14 @@ const computedJourneyCache = new WeakMap<
 >();
 const journeyGeometryCache = new WeakMap<GPXTrack[], Map<string, ComputedJourney['coordinates']>>();
 const distanceProfileCache = new WeakMap<ComputedJourney['coordinates'], JourneyDistanceProfile | null>();
-const journeyCoordinatesCache = new WeakMap<ComputedJourney['coordinates'], number[][]>();
+const uniformJourneys = new WeakMap<ComputedJourney, ComputedJourney>();
+// One frame per route, shared by the map, playback controls and overlays.
+// Key by the timed journey, since a duration edit can reuse the same geometry.
+const lastFrame = new WeakMap<ComputedJourney | GPXTrack, {
+  progress: number;
+  mode: RouteTimingMode;
+  coordinates: number[][];
+}>();
 const trackCoordinatesCache = new WeakMap<GPXTrack, number[][]>();
 const journeyElevationCache = new WeakMap<ComputedJourney, Map<RouteTimingMode, ReturnType<typeof getJourneyElevationData>>>();
 const trackElevationCache = new WeakMap<GPXTrack, ReturnType<typeof buildTrackElevationData>>();
@@ -82,15 +89,6 @@ function getCachedDistanceProfile(computedJourney: ComputedJourney) {
     );
   }
   return distanceProfileCache.get(computedJourney.coordinates) ?? null;
-}
-
-function getCachedJourneyCoordinates(computedJourney: ComputedJourney) {
-  let coordinates = journeyCoordinatesCache.get(computedJourney.coordinates);
-  if (!coordinates) {
-    coordinates = getAllJourneyCoordinates(computedJourney.coordinates);
-    journeyCoordinatesCache.set(computedJourney.coordinates, coordinates);
-  }
-  return coordinates;
 }
 
 function getCachedTrackCoordinates(track: GPXTrack) {
@@ -214,8 +212,13 @@ export function useComputedJourney() {
   // Build the computed journey whenever segments or tracks change
   const computedJourney = useMemo<ComputedJourney | null>(() => {
     const journey = getCachedComputedJourney(journeySegments, tracks);
-    if (journey && hasTransport && selectedTimingMode === 'uniform') return uniformJourneyWithTransportDurations(journey);
-    return journey && hasCameraTransition && selectedTimingMode === 'uniform' ? uniformJourneyWithCameraTransitions(journey) : journey;
+    if (!journey || selectedTimingMode !== 'uniform' || !(hasTransport || hasCameraTransition)) return journey;
+    let timed = uniformJourneys.get(journey);
+    if (!timed) {
+      timed = hasTransport ? uniformJourneyWithTransportDurations(journey) : uniformJourneyWithCameraTransitions(journey);
+      uniformJourneys.set(journey, timed);
+    }
+    return timed;
   }, [journeySegments, tracks, hasCameraTransition, hasTransport, selectedTimingMode]);
 
   // Get active track for single-track mode
@@ -391,53 +394,38 @@ export function useComputedJourney() {
     return getSegmentAtProgress(playback.progress, computedJourney.segmentTimings);
   }, [computedJourney, journeyDistanceProfile, playback.progress, routeDistance, routeTimingMode]);
 
-  // Get completed coordinates for trail rendering
   const completedCoordinates = useMemo<number[][]>(() => {
-    if (!computedJourney) {
-      // Fall back to single track
-      if (!activeTrack) return [];
+    const route = computedJourney ?? activeTrack;
+    if (!route) return [];
+    const cached = lastFrame.get(route);
+    if (cached && cached.mode === routeTimingMode && cached.progress === playback.progress) return cached.coordinates;
 
-      const targetDistance = routeDistance;
-      const completed: number[][] = [];
-
-      for (const point of activeTrack.points) {
-        if (point.distance <= targetDistance) {
-          completed.push([point.lon, point.lat]);
-        } else {
-          break;
-        }
-      }
-
+    let coordinates: number[][];
+    if (computedJourney) {
+      coordinates = routeTimingMode === 'uniform' && journeyDistanceProfile
+        ? getCompletedCoordinatesAtDistance(journeyDistanceProfile, routeDistance)
+        : getCompletedCoordinates(playback.progress, computedJourney.coordinates, computedJourney.segmentTimings);
+    } else if (activeTrack) {
+      const end = activeTrack.points.findIndex(point => point.distance > routeDistance);
+      coordinates = getCachedTrackCoordinates(activeTrack).slice(0, end < 0 ? activeTrack.points.length : end);
       if (routeTimingMode === 'uniform') {
-        const currentPoint = interpolateTrackPoint(activeTrack, targetDistance);
-        if (
-          currentPoint &&
-          (completed.length === 0 ||
-            completed[completed.length - 1][0] !== currentPoint.lon ||
-            completed[completed.length - 1][1] !== currentPoint.lat)
-        ) {
-          completed.push([currentPoint.lon, currentPoint.lat]);
+        const point = interpolateTrackPoint(activeTrack, routeDistance);
+        const tip = coordinates.at(-1);
+        if (point && (!tip || tip[0] !== point.lon || tip[1] !== point.lat)) {
+          coordinates.push([point.lon, point.lat]);
         }
       }
-
-      return completed;
+    } else {
+      return [];
     }
-
-    if (routeTimingMode === 'uniform' && journeyDistanceProfile) {
-      return getCompletedCoordinatesAtDistance(journeyDistanceProfile, routeDistance);
-    }
-
-    return getCompletedCoordinates(
-      playback.progress,
-      computedJourney.coordinates,
-      computedJourney.segmentTimings
-    );
+    lastFrame.set(route, { mode: routeTimingMode, progress: playback.progress, coordinates });
+    return coordinates;
   }, [computedJourney, activeTrack, journeyDistanceProfile, playback.progress, routeDistance, routeTimingMode]);
 
   // Get all journey coordinates for the full trail line
   const allCoordinates = useMemo<number[][]>(() => {
     if (!computedJourney) return activeTrack ? getCachedTrackCoordinates(activeTrack) : [];
-    return getCachedJourneyCoordinates(computedJourney);
+    return getAllJourneyCoordinates(computedJourney.coordinates);
   }, [computedJourney, activeTrack]);
 
   // Camera prediction must follow replay time, not raw GPX point index. GPX

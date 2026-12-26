@@ -12,7 +12,13 @@ interface Props { containerSize: { width: number; height: number }; frame: CropP
 const WIDTH = 200, HEIGHT = 144;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export function RouteOverview({ containerSize, frame }: Props) {
+export function RouteOverview(props: Props) {
+  const visible = useAppStore(state => state.settings.showRouteOverview
+    && (state.animationPhase === 'idle' || state.animationPhase === 'playing'));
+  return visible ? <VisibleRouteOverview {...props} /> : null;
+}
+
+function VisibleRouteOverview({ containerSize, frame }: Props) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number; startX: number; startY: number } | null>(null);
@@ -20,7 +26,6 @@ export function RouteOverview({ containerSize, frame }: Props) {
   const setSettings = useAppStore(state => state.setSettings);
   const isExporting = useAppStore(state => state.isExporting);
   const exportResolution = useAppStore(state => state.videoExportSettings.resolution);
-  const phase = useAppStore(state => state.animationPhase);
   const comparisons = useAppStore(state => state.comparisonTracks);
   const comparisonMode = useAppStore(state => state.comparisonMode);
   const comparisonThreshold = useAppStore(state => state.comparisonThresholdMeters);
@@ -88,7 +93,7 @@ export function RouteOverview({ containerSize, frame }: Props) {
 
   useEffect(() => {
     const element = canvas.current;
-    if (!element || !geometry || !settings.showRouteOverview) return;
+    if (!element || !geometry) return;
     const ctx = element.getContext('2d');
     if (!ctx) return;
     const resolution = isExporting ? Math.max(2, width * exportResolution.width / Math.max(1, frameWidth) / WIDTH) : 2;
@@ -124,9 +129,9 @@ export function RouteOverview({ containerSize, frame }: Props) {
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
-  }, [geometry, routes, projectedPaths, currentPosition, settings.showRouteOverview, phase, isExporting, width, frameWidth, exportResolution.width]);
+  }, [geometry, routes, projectedPaths, currentPosition, isExporting, width, frameWidth, exportResolution.width]);
 
-  if (!settings.showRouteOverview || !geometry || (phase !== 'idle' && phase !== 'playing')) return null;
+  if (!geometry) return null;
   return <canvas ref={canvas} className="tr-route-overview absolute z-20" role="img" aria-label={t('annotations.routeOverview')} tabIndex={isExporting ? -1 : 0}
     style={{ left: (frame?.frameLeft ?? 0) + x * Math.max(0, frameWidth - width), top: (frame?.frameTop ?? 0) + y * Math.max(0, frameHeight - height), width, height, cursor: isExporting ? 'default' : 'grab', touchAction: 'none' }}
     onPointerDown={event => { if (isExporting) return; event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); drag.current = { x: event.clientX, y: event.clientY, startX: x, startY: y }; }}

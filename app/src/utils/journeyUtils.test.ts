@@ -6,6 +6,7 @@ import {
   buildComputedJourney,
   buildJourneyDistanceProfile,
   getCompletedCoordinates,
+  getCompletedCoordinatesAtDistance,
   getJourneyDistanceAtProgress,
   getJourneyElevationData,
   getJourneyPointAtProgress,
@@ -193,4 +194,16 @@ it('uses 3D plane, train and sailboat markers for transport segments', () => {
   expect(TRANSPORT_MARKERS.walk).toBe('3d-hiker');
   expect(TRANSPORT_MARKERS.bus).toBe('3d-bus');
   expect(TRANSPORT_ICONS.bus).toBe('🚌');
+});
+
+it('keeps every stationary sample at the distance boundary without modifying earlier frames', () => {
+  const coordinates = [0, 100, 100, 100, 200].map((distance, index) => ({
+    ...point(0, 100), distance, lon: index,
+  }));
+  const profile = buildJourneyDistanceProfile(coordinates)!;
+  const boundary = getCompletedCoordinatesAtDistance(profile, 100);
+  expect(boundary.map(p => p[0])).toEqual([0, 1, 2, 3, 1]);
+  expect(getCompletedCoordinatesAtDistance(profile, 150).map(p => p[0])).toEqual([0, 1, 2, 3, 3.5]);
+  expect(getCompletedCoordinatesAtDistance(profile, 50).map(p => p[0])).toEqual([0, 0.5]);
+  expect(boundary.at(-1)).toEqual([1, 45]);
 });
