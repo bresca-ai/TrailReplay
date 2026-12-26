@@ -35,17 +35,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Typecheck
-        working-directory: app
-        run: npx tsc -b --noEmit
+      - name: Typecheck and production build
+        # The app's build script starts with `tsc -b`.
+        env:
+          VITE_CARTO_BASEMAPS_KEY: ${{ vars.VITE_CARTO_BASEMAPS_KEY }}
+        run: npm --prefix app run build && npm run check:pages-assets
 
       - name: Test
         run: npm test
 
       - name: Verify release metadata
         run: npm run verify:release
-
-      - name: Production build
-        env:
-          VITE_CARTO_BASEMAPS_KEY: ${{ vars.VITE_CARTO_BASEMAPS_KEY }}
-        run: npm --prefix app run build && npm run check:pages-assets
