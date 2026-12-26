@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { Camera, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
@@ -18,12 +18,12 @@ import {
   type CinematicKeyframeFrame,
 } from '@/utils/cinematicCameraPlan';
 import { extractAutoCameraPlanes, type AutoCameraPlane } from '@/utils/autoCameraPlanes';
-import { getReadyAerialTerrainPlan } from '@/utils/aerialTerrainPlan';
+import { getReadyAerialTerrainPlan, subscribeToAerialTerrainPlan } from '@/utils/aerialTerrainPlan';
 import { getRouteBearingAtProgress } from '@/utils/replayCameraPlan';
 import { compressionZoomLimit } from '@/utils/cinematicCameraAnchor';
 import { cinematicAnchorSmoothingHalfWindow } from '@/components/map/cameraUtils';
-import { getCachedComputedJourney } from '@/hooks/useComputedJourney';
-import { getJourneyElevationData, segmentAnchorForRouteDistance } from '@/utils/journeyUtils';
+import { useCameraRoute } from '@/hooks/useComputedJourney';
+import { journeyPositionAtProgress } from '@/utils/journeyCache';
 import {
   buildAutoCameraCurvePath,
   buildElevationSvgPath,
@@ -37,13 +37,17 @@ import {
 } from './cameraTimelineUtils';
 import { AutoPlaneInspector, CustomShotInspector } from './CameraTimelineInspector';
 
-export function CameraTimeline() {
+export const CameraTimeline = memo(function CameraTimeline() {
   const { t } = useI18n();
   // Subscribe ONLY to non-60fps slices so playback never triggers React re-renders.
   const totalDuration = useAppStore((state) => state.playback.totalDuration);
-  const routeTimingMode = useAppStore((state) => state.playback.routeTimingMode);
-  const tracks = useAppStore((state) => state.tracks);
-  const journeySegments = useAppStore((state) => state.journeySegments);
+  const routeData = useCameraRoute();
+  const { coordinates, elevationData, routeTimingMode } = routeData;
+  const plan = useSyncExternalStore(
+    useCallback((notify) => subscribeToAerialTerrainPlan(coordinates, notify), [coordinates]),
+    () => getReadyAerialTerrainPlan(coordinates),
+    () => null,
+  );
   const keyframes = useAppStore((state) => state.cinematicCameraKeyframes);
   const cinematicZoomOffset = useAppStore((state) => state.cameraSettings.cinematicZoomOffset);
   const cinematicPitchOffset = useAppStore((state) => state.cameraSettings.cinematicPitchOffset);
@@ -75,18 +79,25 @@ export function CameraTimeline() {
   // Imperatively update playhead & time readout at 60fps with ZERO React re-renders.
   useEffect(() => {
     const syncDom = (progress: number, isPlaying: boolean) => {
-      if (playheadRef.current) playheadRef.current.style.left = `${progress * 100}%`;
-      if (timeTextRef.current) {
-        timeTextRef.current.textContent = `${formatDuration(progress * totalSeconds)} / ${formatDuration(totalSeconds)}`;
-      }
+      // Read layout before writing the playhead or the elapsed time.
       const scroller = scrollerRef.current;
       const lane = laneRef.current;
-      if (scroller && lane && lane.clientWidth > scroller.clientWidth + 4) {
-        const playheadX = progress * lane.clientWidth;
-        const margin = scroller.clientWidth * 0.15;
-        if (playheadX < scroller.scrollLeft + margin || playheadX > scroller.scrollLeft + scroller.clientWidth - margin) {
-          scroller.scrollLeft = Math.max(0, playheadX - scroller.clientWidth * 0.35);
+      if (scroller && lane) {
+        const width = scroller.clientWidth;
+        const laneWidth = lane.clientWidth;
+        if (laneWidth > width + 4) {
+          const playheadX = progress * laneWidth;
+          const margin = width * 0.15;
+          const left = scroller.scrollLeft;
+          if (playheadX < left + margin || playheadX > left + width - margin) {
+            scroller.scrollLeft = Math.max(0, playheadX - width * 0.35);
+          }
         }
+      }
+      if (playheadRef.current) playheadRef.current.style.left = `${progress * 100}%`;
+      if (timeTextRef.current) {
+        const text = `${formatDuration(progress * totalSeconds)} / ${formatDuration(totalSeconds)}`;
+        if (timeTextRef.current.textContent !== text) timeTextRef.current.textContent = text;
       }
       if (!isPlaying) {
         setSelectedProgress((prev) => (Math.abs(prev - progress) > 0.002 ? progress : prev));
@@ -124,32 +135,6 @@ export function CameraTimeline() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [inspectedItem]);
 
-  // Compute downsampled route geometry ONLY when tracks/segments change.
-  const routeData = useMemo(() => {
-    const journey = getCachedComputedJourney(journeySegments, tracks);
-    if (!journey || journey.coordinates.length < 2) {
-      return { journey: null, coordinates: [] as number[][], elevationData: [] as Array<{ elevation: number; progress?: number }> };
-    }
-    const sampleCount = Math.min(201, Math.max(61, journey.coordinates.length));
-    const coordinates: number[][] = [];
-    for (let i = 0; i < sampleCount; i++) {
-      const idx = Math.round((i / (sampleCount - 1)) * (journey.coordinates.length - 1));
-      const coord = journey.coordinates[idx];
-      if (coord) coordinates.push([coord.lon, coord.lat]);
-    }
-    const rawElevation = getJourneyElevationData(journey.coordinates, journey.segmentTimings, routeTimingMode);
-    const elevationData: Array<{ elevation: number; progress?: number }> = [];
-    if (rawElevation.length > 0) {
-      const elevSampleCount = Math.min(sampleCount, rawElevation.length);
-      for (let i = 0; i < elevSampleCount; i++) {
-        const idx = Math.round((i / Math.max(1, elevSampleCount - 1)) * (rawElevation.length - 1));
-        const sample = rawElevation[idx];
-        if (sample) elevationData.push({ elevation: sample.elevation, progress: sample.progress });
-      }
-    }
-    return { journey, coordinates, elevationData };
-  }, [tracks, journeySegments, routeTimingMode]);
-
   const customRows = useMemo(() => (routeData.journey
     ? keyframes
       .map((keyframe) => {
@@ -178,34 +163,28 @@ export function CameraTimeline() {
     totalMs,
   ), [effectiveCustomRows, totalMs]);
 
-  const { autoPlanes, cameraCurvePath } = useMemo(() => {
-    if (routeData.coordinates.length < 2) return { autoPlanes: [], cameraCurvePath: '' };
-    const maxAutomaticZoom = compressionZoomLimit(
-      routeData.coordinates,
-      cinematicAnchorSmoothingHalfWindow(cameraStability, totalSeconds),
-    );
-    const plan = getReadyAerialTerrainPlan(routeData.coordinates);
-    return {
-      autoPlanes: extractAutoCameraPlanes({
-        coordinates: routeData.coordinates,
-        elevationData: routeData.elevationData,
-        aerialTerrainPlan: plan,
-        maxAutomaticZoom,
-        durationSeconds: totalSeconds,
-        cinematicZoomOffset,
-        cinematicPitchOffset,
-      }),
-      cameraCurvePath: buildAutoCameraCurvePath(
-        routeData.coordinates,
-        routeData.elevationData,
-        plan,
-        maxAutomaticZoom,
-        totalSeconds,
-        cinematicZoomOffset,
-        cinematicPitchOffset,
-      ),
-    };
-  }, [routeData.coordinates, routeData.elevationData, cameraStability, cinematicZoomOffset, cinematicPitchOffset, totalSeconds]);
+  const maxAutomaticZoom = useMemo(() => coordinates.length < 2 ? undefined : compressionZoomLimit(
+    coordinates,
+    cinematicAnchorSmoothingHalfWindow(cameraStability, totalSeconds),
+  ), [coordinates, cameraStability, totalSeconds]);
+  const autoPlanes = useMemo(() => showAutoPlanes ? extractAutoCameraPlanes({
+    coordinates,
+    elevationData,
+    aerialTerrainPlan: plan,
+    maxAutomaticZoom,
+    durationSeconds: totalSeconds,
+    cinematicZoomOffset,
+    cinematicPitchOffset,
+  }) : [], [showAutoPlanes, coordinates, elevationData, plan, maxAutomaticZoom, cinematicZoomOffset, cinematicPitchOffset, totalSeconds]);
+  const cameraCurvePath = useMemo(() => collapsed ? '' : buildAutoCameraCurvePath(
+    coordinates,
+    elevationData,
+    plan,
+    maxAutomaticZoom,
+    totalSeconds,
+    cinematicZoomOffset,
+    cinematicPitchOffset,
+  ), [collapsed, coordinates, elevationData, plan, maxAutomaticZoom, totalSeconds, cinematicZoomOffset, cinematicPitchOffset]);
 
   const visiblePillCount = (showAutoPlanes ? autoPlanes.length : 0) + customRows.length;
   const minLaneWidth = Math.max(viewportWidth, totalSeconds > 90 ? Math.ceil(totalSeconds * 8) : 0, visiblePillCount * 76);
@@ -213,7 +192,7 @@ export function CameraTimeline() {
   const laneWidth = zoomPxPerSec === null ? minLaneWidth : Math.max(minLaneWidth, Math.ceil(totalSeconds * zoomPxPerSec));
   const isAtMinZoom = laneWidth <= minLaneWidth + 1;
 
-  const elevationPath = useMemo(() => buildElevationSvgPath(routeData.elevationData), [routeData.elevationData]);
+  const elevationPath = useMemo(() => collapsed ? '' : buildElevationSvgPath(elevationData), [collapsed, elevationData]);
   const tickStep = chooseTickStepSeconds(totalSeconds, laneWidth);
   const ticks = useMemo(() => {
     const list: number[] = [];
@@ -229,15 +208,20 @@ export function CameraTimeline() {
     : -1;
   const inspectedCustomRow = inspectedCustomIndex >= 0 ? customRows[inspectedCustomIndex] : null;
 
+  const shotAnchor = (progress: number) => {
+    const position = journeyPositionAtProgress(routeData, progress);
+    if (!position) return null;
+    return { routeSegmentId: position.routeSegmentId, routeSegmentDistance: position.routeSegmentDistance };
+  };
+
   const handleCustomizeAutoPlane = (plane: AutoCameraPlane) => {
-    if (!routeData.journey) return;
-    const anchor = segmentAnchorForRouteDistance(routeData.journey.segmentTimings, routeData.journey.totalDistance * plane.progress);
+    const anchor = shotAnchor(plane.progress);
     if (!anchor) return;
-    const headingHere = getRouteBearingAtProgress(routeData.coordinates, plane.progress);
+    const headingHere = getRouteBearingAtProgress(coordinates, plane.progress);
     const id = createId('keyframe');
     addCinematicCameraKeyframe({
       id,
-      anchor: { routeSegmentId: anchor.segmentId, routeSegmentDistance: anchor.segmentDistance },
+      anchor,
       bearingDeg: shortestAngleDelta(headingHere, plane.bearing),
       pitchDeg: plane.pitch,
       zoom: plane.zoom,
@@ -255,7 +239,7 @@ export function CameraTimeline() {
   const handleUseCurrentMapView = (keyframe: CinematicCameraKeyframe, progress: number) => {
     const map = mapGlobalRef.current;
     if (!map) return;
-    const headingHere = routeData.coordinates.length > 1 ? getRouteBearingAtProgress(routeData.coordinates, progress) : 0;
+    const headingHere = coordinates.length > 1 ? getRouteBearingAtProgress(coordinates, progress) : 0;
     const absoluteBearing = normalizeAngle(map.getBearing());
     updateCinematicCameraKeyframe(keyframe.id, {
       bearingDeg: keyframe.frame === 'route' ? shortestAngleDelta(headingHere, absoluteBearing) : absoluteBearing,
@@ -267,7 +251,7 @@ export function CameraTimeline() {
 
   const handleChangeFrame = (keyframe: CinematicCameraKeyframe, progress: number, nextFrame: CinematicKeyframeFrame) => {
     if (keyframe.frame === nextFrame) return;
-    const headingHere = routeData.coordinates.length > 1 ? getRouteBearingAtProgress(routeData.coordinates, progress) : 0;
+    const headingHere = coordinates.length > 1 ? getRouteBearingAtProgress(coordinates, progress) : 0;
     const absoluteBearingDeg = keyframe.frame === 'route' ? normalizeAngle(headingHere + keyframe.bearingDeg) : keyframe.bearingDeg;
     updateCinematicCameraKeyframe(keyframe.id, {
       frame: nextFrame,
@@ -325,9 +309,9 @@ export function CameraTimeline() {
     }
 
     if (active.mode === 'move' && routeData.journey) {
-      const anchor = segmentAnchorForRouteDistance(routeData.journey.segmentTimings, routeData.journey.totalDistance * finalPreview.progress);
+      const anchor = shotAnchor(finalPreview.progress);
       if (anchor) {
-        updateCinematicCameraKeyframe(active.keyframeId, { anchor: { routeSegmentId: anchor.segmentId, routeSegmentDistance: anchor.segmentDistance } });
+        updateCinematicCameraKeyframe(active.keyframeId, { anchor });
         seekToProgress(finalPreview.progress);
       }
     } else if (active.mode !== 'move') {
@@ -430,7 +414,7 @@ export function CameraTimeline() {
         <AutoPlaneInspector
           plane={inspectedAutoPlane}
           totalSeconds={totalSeconds}
-          canCustomize={Boolean(routeData.journey)}
+          canCustomize={Boolean(shotAnchor(inspectedAutoPlane.progress))}
           onCustomize={handleCustomizeAutoPlane}
           onClose={() => setInspectedItem(null)}
         />
@@ -559,4 +543,4 @@ export function CameraTimeline() {
       )}
     </section>
   );
-}
+});

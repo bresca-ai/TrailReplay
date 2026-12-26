@@ -30,19 +30,35 @@ const RADIUS = 1450;
 const pendingPlans = new WeakMap<number[][], Promise<number[] | null>>();
 const readyPlans = new WeakMap<number[][], number[]>();
 
+const planListeners = new WeakMap<number[][], Set<() => void>>();
+
+export function subscribeToAerialTerrainPlan(coordinates: number[][], listener: () => void) {
+  const listeners = planListeners.get(coordinates) ?? new Set<() => void>();
+  listeners.add(listener);
+  planListeners.set(coordinates, listeners);
+  return () => { listeners.delete(listener); };
+}
+
+function publishPlan(coordinates: number[][], plan: number[] | null) {
+  if (getReadyAerialTerrainPlan(coordinates) === plan) return;
+  if (plan) readyPlans.set(coordinates, plan);
+  else readyPlans.delete(coordinates);
+  planListeners.get(coordinates)?.forEach((notify) => notify());
+}
+
 /** Share preparation with export so a cold export cannot race the planner. */
 export function registerAerialTerrainPlan(coordinates: number[][], plan: Promise<number[] | null>): void {
   pendingPlans.set(coordinates, plan);
-  readyPlans.delete(coordinates);
+  publishPlan(coordinates, null);
   void plan.then(result => {
-    if (pendingPlans.get(coordinates) === plan && result) readyPlans.set(coordinates, result);
+    if (pendingPlans.get(coordinates) === plan && result) publishPlan(coordinates, result);
   }, () => {});
 }
 
 export function unregisterAerialTerrainPlan(coordinates: number[][], plan: Promise<number[] | null>): void {
   if (pendingPlans.get(coordinates) !== plan) return;
   pendingPlans.delete(coordinates);
-  readyPlans.delete(coordinates);
+  publishPlan(coordinates, null);
 }
 
 export function getReadyAerialTerrainPlan(coordinates: number[][]): number[] | null {

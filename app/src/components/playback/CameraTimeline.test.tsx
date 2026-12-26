@@ -1,5 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useComputedJourney } from '@/hooks/useComputedJourney';
+import { deriveCinematicKeyframeProgress, prepareCinematicKeyframeTrack } from '@/utils/cinematicCameraPlan';
+import { registerAerialTerrainPlan, unregisterAerialTerrainPlan } from '@/utils/aerialTerrainPlan';
 import { CameraTimeline } from './CameraTimeline';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -40,7 +43,7 @@ describe('CameraTimeline', () => {
           maxElevation: 500,
         } as never,
       ],
-      journeySegments: [{ id: 'seg-1', type: 'track', trackId: 'track-1', durationMs: 60_000 } as never],
+      journeySegments: [{ id: 'seg-1', type: 'track', trackId: 'track-1', duration: 60_000 } as never],
       playback: {
         ...useAppStore.getState().playback,
         progress: 0.25,
@@ -108,6 +111,67 @@ describe('CameraTimeline', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(removeCinematicCameraKeyframe).toHaveBeenCalledWith('kf-1');
+  });
+
+  it('promotes an automatic shot at the displayed time even after a long recording gap', () => {
+    const points = trackPoints.map((point, index) => ({
+      ...point, time: new Date(index === 0 ? 0 : (400 + index) * 1000),
+    }));
+    useAppStore.setState(state => {
+      state.tracks[0].points = points as never;
+      state.playback.routeTimingMode = 'recorded';
+    });
+    const { result } = renderHook(() => useComputedJourney());
+    const journey = result.current.computedJourney!;
+    render(<CameraTimeline />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    fireEvent.click(screen.getByRole('button', { name: /Customize this shot/i }));
+    const anchor = addCinematicCameraKeyframe.mock.calls[0][0].anchor;
+    expect(deriveCinematicKeyframeProgress(anchor, journey.segmentTimings, journey.coordinates, 'recorded'))
+      .toBeCloseTo(seekToProgress.mock.lastCall![0], 6);
+  });
+
+  it('uses the same late camera plan as the map and drops it when the plan expires', async () => {
+    const { result } = renderHook(() => useComputedJourney());
+    const path = result.current.cameraPathCoordinates;
+    const plan = Promise.resolve(Object.assign([125, 125], { pitchCaps: [47, 47] }));
+    render(<CameraTimeline />);
+    const start = () => screen.getByRole('button', { name: 'Start' });
+    const original = start().title;
+    try {
+      await act(async () => { registerAerialTerrainPlan(path, plan); await plan; });
+      expect(start().title).toContain('47°');
+      fireEvent.click(start());
+      fireEvent.click(screen.getByRole('button', { name: /Customize this shot/i }));
+      expect(addCinematicCameraKeyframe.mock.calls[0][0].bearingDeg).toBeCloseTo(35);
+    } finally {
+      act(() => unregisterAerialTerrainPlan(path, plan));
+    }
+    expect(start().title).toBe(original);
+  });
+
+  it('preserves the compass heading when an automatic shot sits on a bend', async () => {
+    useAppStore.setState(state => {
+      state.tracks[0].points = trackPoints.map((point, index) => ({
+        ...point, lat: index < 3 ? 0 : (index - 2) * 0.002,
+      })) as never;
+    });
+    const { result } = renderHook(() => useComputedJourney());
+    const path = result.current.cameraPathCoordinates;
+    const plan = Promise.resolve([125, 125]);
+    registerAerialTerrainPlan(path, plan);
+    await plan;
+    try {
+      render(<CameraTimeline />);
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      fireEvent.click(screen.getByRole('button', { name: /Customize this shot/i }));
+      const keyframe = addCinematicCameraKeyframe.mock.calls[0][0];
+      const progress = seekToProgress.mock.lastCall![0];
+      const [prepared] = prepareCinematicKeyframeTrack([{ keyframe, progress }], path);
+      expect(prepared.worldBearingDeg).toBeCloseTo(125);
+    } finally {
+      act(() => unregisterAerialTerrainPlan(path, plan));
+    }
   });
 
   it('auto-zooms long runs and disables zooming out past the readable floor', () => {
