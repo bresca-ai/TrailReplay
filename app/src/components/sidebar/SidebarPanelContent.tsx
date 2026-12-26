@@ -8,12 +8,13 @@ import { hasUnsavedProjectContent } from '@/utils/projectFile/hasUnsavedWork';
 import { WorkflowGuide } from './WorkflowGuide';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MenuDesignContext } from './menuDesign';
+import { createMediaPanelLoader } from './mediaPanelLoader';
 import { createRetryableLazy } from './retryableLazy';
 
 const getTracksPanel = createRetryableLazy(() => import('./TracksPanel').then((module) => ({ default: module.TracksPanel })));
 const getJourneyPanel = createRetryableLazy(() => import('./JourneyPanel').then((module) => ({ default: module.JourneyPanel })));
 const getAnnotationsPanel = createRetryableLazy(() => import('./AnnotationsPanel').then((module) => ({ default: module.AnnotationsPanel })));
-const getPicturesPanel = createRetryableLazy(() => import('./PicturesPanel').then((module) => ({ default: module.PicturesPanel })));
+const getPicturesPanel = createRetryableLazy(createMediaPanelLoader());
 const getExportPanel = createRetryableLazy(() => import('./ExportPanel').then((module) => ({ default: module.ExportPanel })));
 const getSettingsPanel = createRetryableLazy(() => import('./SettingsPanel').then((module) => ({ default: module.SettingsPanel })));
 
@@ -21,7 +22,7 @@ function PanelFallback() {
   const { t } = useI18n();
 
   return (
-    <div className="flex h-48 items-center justify-center rounded-xl border border-[var(--evergreen)]/10 bg-[var(--evergreen)]/3">
+    <div role="status" className="flex h-48 items-center justify-center rounded-xl border border-[var(--evergreen)]/10 bg-[var(--evergreen)]/3">
       <div className="flex items-center gap-3 text-sm text-[var(--evergreen-60)]">
         <div className="h-4 w-4 rounded-full border-2 border-[var(--trail-orange)] border-t-transparent animate-spin" />
         <span>{t('playback.loadingPanel')}</span>
