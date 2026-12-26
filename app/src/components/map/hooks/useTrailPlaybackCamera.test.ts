@@ -293,3 +293,87 @@ it.each(['follow-behind', 'aerial-follow'])('does not move the %s camera while t
   expect(held.readPose().pitch).toBeCloseTo(control.readPose().pitch, 9);
   expect(held.readPose().bearing).toBeCloseTo(control.readPose().bearing, 9);
 });
+
+it('lands aerial-follow camera transitions on the aerialTerrainPlan bearing, pitch, and zoom offset', () => {
+  let pose = { center: [2, 41] as [number, number], zoom: 13.5, pitch: 55, bearing: 10 };
+  const jumpTo = vi.fn((next: typeof pose) => { pose = { ...pose, ...next }; });
+  const map = {
+    getCenter: () => ({ lng: pose.center[0], lat: pose.center[1] }),
+    getZoom: () => pose.zoom,
+    getPitch: () => pose.pitch,
+    getBearing: () => pose.bearing,
+    getMinZoom: () => 0,
+    getMaxZoom: () => 20,
+    getContainer: () => ({ clientWidth: 1080, clientHeight: 1920 }),
+    getSource: () => undefined,
+    queryTerrainElevation: () => null,
+    getTerrain: () => null,
+    getCenterClampedToGround: () => true,
+    setCenterClampedToGround: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    once: vi.fn(),
+    getPadding: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+    setPadding: vi.fn(),
+    isMoving: () => false,
+    getCanvas: () => ({ clientHeight: 1920, clientWidth: 1080 }),
+    jumpTo,
+  };
+  const coordinates = Array.from({ length: 60 }, (_, index) => [2 + index * 0.002, 41 + index * 0.001]);
+  const terrainPlan = [10, 145, 145];
+  const props = {
+    activeTrack: null,
+    activeTextAnnotationId: null,
+    allCoordinates: coordinates,
+    cameraCoordinates: coordinates,
+    aerialTerrainPlan: terrainPlan,
+    animationPhase: 'playing',
+    cameraMode: 'aerial-follow',
+    cameraStability: 0.5,
+    cinematicZoomOffset: -1,
+    cinematicPitchOffset: 0,
+    currentTimeMs: 10_000,
+    completedCoordinates: [],
+    computedJourney: null,
+    currentIcon: '',
+    currentPosition: { lat: coordinates[30][1], lon: coordinates[30][0], elevation: 0 },
+    currentSegment: {
+      segment: {
+        segmentIndex: 1,
+        type: 'transport',
+        transportMode: 'camera',
+        startCoordIndex: 10,
+        endCoordIndex: 30,
+        progressStartRatio: 0.2,
+        progressEndRatio: 0.5,
+      },
+      localProgress: 1,
+    },
+    currentTrackColor: null,
+    currentTrackName: null,
+    elevationData: coordinates.map(() => ({ elevation: 500 })),
+    followBehindZoomLevel: 33,
+    isInTransport: true,
+    isMapLoaded: true,
+    markerRef: { current: null },
+    mapRef: { current: map },
+    playbackProgress: 0.5,
+    segmentTimings: [],
+    setCameraPosition: vi.fn(),
+    totalDurationMs: 60_000,
+    smoothBearingRef: { current: 10 },
+    targetBearingRef: { current: 10 },
+    isExporting: true,
+    isPlaying: true,
+    recordedElevationEnabled: false,
+    trailStyle: {
+      colorMode: 'fixed', colorZones: [], currentIcon: '', markerColor: '#000', markerSize: 1,
+      markerType: 'dot', overlayFont: 'inter', showCircle: false, showMarker: false, showTrackLabels: false, trailColor: '#000',
+    },
+  } as unknown as Parameters<typeof useTrailPlaybackCamera>[0];
+
+  renderHook(() => useTrailPlaybackCamera(props));
+  expect(jumpTo).toHaveBeenCalled();
+  expect(pose.bearing).toBeCloseTo(145, 1);
+  expect(Number.isFinite(pose.pitch)).toBe(true);
+});

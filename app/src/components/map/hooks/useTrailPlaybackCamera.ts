@@ -593,12 +593,30 @@ export function useTrailPlaybackCamera({
         const endProgress = segment.progressEndRatio ?? 1;
         const followMode = cameraMode === 'overview' ? 'follow' : cameraMode === 'cinematic' ? 'follow-behind' : cameraMode;
         const anchorWindow = cinematicAnchorSmoothingHalfWindow(cameraStability, totalDurationMs / 1000);
-        const fallback = getPlaybackCameraPose({ cameraMode: followMode, coordinates: cameraCoordinates, elevationData, followBehindZoomLevel, followBehindPitch, progress: endProgress, maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, anchorWindow) });
+        const fallback = getPlaybackCameraPose({
+          cameraMode: followMode,
+          coordinates: cameraCoordinates,
+          elevationData,
+          followBehindZoomLevel,
+          followBehindPitch,
+          progress: endProgress,
+          maxAutomaticZoom: compressionZoomLimit(cameraCoordinates, anchorWindow),
+          durationSeconds: totalDurationMs / 1000,
+          cinematicZoomOffset,
+          cinematicPitchOffset,
+        });
         const heading = cameraMode === 'cinematic' ? getSmoothedRouteHeadingDeg({ coordinates: cameraCoordinates, progress: endProgress, smoothingHalfWindow: anchorWindow, baselineHalfWidth: cinematicHeadingBaselineHalfWidth(anchorWindow) }) ?? getRouteBearingAtProgress(cameraCoordinates, endProgress) : 0;
         const cinematic = cameraMode === 'cinematic' ? getCinematicCameraPose({ keyframes: (cinematicKeyframes ?? []).filter((frame) => frame.scope !== 'local'), coordinates: cameraCoordinates, progress: endProgress, routeHeadingDeg: heading }) : null;
-        const target = cinematic ?? (fallback && cameraMode === 'cinematic' ? { ...fallback, bearing: heading } : fallback);
+        const baseTarget = cinematic ?? (fallback && cameraMode === 'cinematic' ? { ...fallback, bearing: heading } : fallback);
+        const target = baseTarget && cameraMode === 'aerial-follow' && aerialTerrainPlan?.length
+          ? {
+              ...baseTarget,
+              bearing: terrainPlanBearing(aerialTerrainPlan, endProgress),
+              pitch: terrainPlanPitch(aerialTerrainPlan, endProgress, baseTarget.pitch),
+            }
+          : baseTarget;
         const endZoom = target?.zoom ?? start.zoom;
-        const endCenter = cameraMode === 'cinematic' && target
+        const endCenter = (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') && target
           ? getSmoothedCameraAnchor({ coordinates: cameraCoordinates, progress: endProgress, smoothingHalfWindow: anchorWindow, markerPosition: to, zoom: target.zoom })
           : to;
         const endPose: TransitionCameraPose = { center: endCenter, zoom: endZoom, pitch: target?.pitch ?? start.pitch, bearing: target?.bearing ?? start.bearing };
