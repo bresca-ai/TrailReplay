@@ -78,7 +78,7 @@ export async function onRequest({ request, env, params }) {
   // Minted here, in the same request that embeds them in links: only hashes are
   // ever stored, so the plaintext cannot be recovered later.
   const confirmToken = needsConfirmation ? createToken() : null;
-  const unsubscribeToken = lead?.marketing_opted_in_at ? createToken() : null;
+  const unsubscribeToken = lead?.marketing_opted_in_at && !lead.marketing_unsubscribed_at ? createToken() : null;
 
   const message = renderExportReadyEmail({
     downloadUrl: `${origin}/api/download/${job.id}?t=${encodeURIComponent(token)}`,
@@ -97,26 +97,24 @@ export async function onRequest({ request, env, params }) {
     return errorResponse('delivery_in_progress', 'Email delivery is already in progress', 409);
   }
 
+  // Do not rotate links in previously delivered messages until the new
+  // message is accepted. A failed send must leave both old links intact.
+  let result;
+  const updates = [];
   try {
-    const tokenUpdates = [];
     if (confirmToken) {
-      tokenUpdates.push(env.LEADS_DB
-        .prepare('UPDATE leads SET confirm_token_hash = ? WHERE email = ?')
+      updates.push(env.LEADS_DB
+        .prepare(`UPDATE leads SET confirm_token_hash = ?
+          WHERE email = ? AND marketing_unsubscribed_at IS NULL
+            AND marketing_confirmed_at IS NULL AND marketing_opted_in_at IS NOT NULL`)
         .bind(await hashToken(confirmToken), job.email));
     }
     if (unsubscribeToken) {
-      tokenUpdates.push(env.LEADS_DB
-        .prepare('UPDATE leads SET unsubscribe_token_hash = ? WHERE email = ?')
+      updates.push(env.LEADS_DB
+        .prepare('UPDATE leads SET unsubscribe_token_hash = ? WHERE email = ? AND marketing_unsubscribed_at IS NULL')
         .bind(await hashToken(unsubscribeToken), job.email));
     }
-    if (tokenUpdates.length > 0) await env.LEADS_DB.batch(tokenUpdates);
-
-    const result = await sendEmail(env, { to: job.email, ...message });
-    await env.LEADS_DB
-      .prepare("UPDATE export_jobs SET status = 'emailed', completed_at = ?, error = NULL WHERE id = ?")
-      .bind(nowIso(), job.id)
-      .run();
-    return json({ jobId: job.id, status: 'emailed', provider: result.provider });
+    result = await sendEmail(env, { to: job.email, ...message });
   } catch (error) {
     // Restore `uploaded`: the video is intact and the caller can retry this
     // endpoint without re-uploading.
@@ -126,11 +124,18 @@ export async function onRequest({ request, env, params }) {
       .run();
     return errorResponse('email_failed', 'The video was saved but the email could not be sent', 502);
   }
+  // Publish hashes and delivery state atomically. If D1 loses the acknowledgement
+  // after provider acceptance, never reopen the claim and send a duplicate.
+  updates.push(env.LEADS_DB
+    .prepare("UPDATE export_jobs SET status = 'emailed', completed_at = ?, error = NULL WHERE id = ? AND status = 'emailing'")
+    .bind(nowIso(), job.id));
+  await env.LEADS_DB.batch(updates);
+  return json({ jobId: job.id, status: 'emailed', provider: result.provider });
 }
 
 async function markFailed(db, jobId, reason) {
   await db
-    .prepare("UPDATE export_jobs SET status = 'failed', error = ?, completed_at = ? WHERE id = ?")
+    .prepare("UPDATE export_jobs SET status = 'failed', error = ?, completed_at = ? WHERE id = ? AND status = 'uploaded'")
     .bind(reason, nowIso(), jobId)
     .run();
 }
