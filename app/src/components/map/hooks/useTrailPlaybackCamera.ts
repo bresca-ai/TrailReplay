@@ -302,7 +302,7 @@ export function useTrailPlaybackCamera({
   const smoothedZoomRef = useRef<number | null>(null);
   const smoothedPitchRef = useRef<number | null>(null);
   const trailRevisionRef = useRef(0);
-  const transitionStartRef = useRef<{ segmentIndex: number | undefined; pose: TransitionCameraPose } | null>(null);
+  const transitionStartRef = useRef<{ segmentIndex: number | undefined; pose: TransitionCameraPose; elevation: number | null } | null>(null);
   const chapterBasePoseRef = useRef<TransitionCameraPose | null>(null);
   const chapterRenderedPoseRef = useRef<TransitionCameraPose | null>(null);
   const chapterRenderedTimeRef = useRef<number | null>(null);
@@ -584,9 +584,12 @@ export function useTrailPlaybackCamera({
       if (to) {
         if (!transitionStartRef.current || transitionStartRef.current.segmentIndex !== segment.segmentIndex) {
           const center = mapRef.current.getCenter();
+          const startPose = chapterBasePoseRef.current ?? { center: [center.lng, center.lat], zoom: mapRef.current.getZoom(), pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() };
+          const queriedStartElev = mapRef.current.queryTerrainElevation?.(startPose.center);
           transitionStartRef.current = {
             segmentIndex: segment.segmentIndex,
-            pose: chapterBasePoseRef.current ?? { center: [center.lng, center.lat], zoom: mapRef.current.getZoom(), pitch: mapRef.current.getPitch(), bearing: mapRef.current.getBearing() },
+            pose: startPose,
+            elevation: smoothedElevationRef.current ?? (typeof queriedStartElev === 'number' && Number.isFinite(queriedStartElev) ? queriedStartElev : null),
           };
         }
         const start = transitionStartRef.current.pose;
@@ -625,13 +628,24 @@ export function useTrailPlaybackCamera({
         const peakZoom = zoom === undefined ? undefined : Math.max(mapRef.current.getMinZoom(), Math.min(mapRef.current.getMaxZoom(), zoom));
         const container = mapRef.current.getContainer?.();
         const viewportPx = Math.max(container?.clientWidth ?? 0, container?.clientHeight ?? 0) || 1000;
-        const pose = transitionCameraPose(start, endPose, currentSegment.localProgress ?? 0, { viewportPx, peakZoom, pitch });
+        const localP = Math.max(0, Math.min(1, currentSegment.localProgress ?? 0));
+        const pose = transitionCameraPose(start, endPose, localP, { viewportPx, peakZoom, pitch });
         const cue = animationPhase === 'playing' ? locationChapterCameraCue?.current ?? null : null;
         const shotPose = cameraMode === 'aerial-follow' || cameraMode === 'cinematic'
           ? applyLocalCinematicShots({ basePose: pose, keyframes: cinematicKeyframes ?? [], coordinates: cameraCoordinates,
               progress: playbackProgress, routeHeadingDeg: getLocalShotHeading(cameraCoordinates, playbackProgress, cameraStability, totalDurationMs), totalDurationMs })
           : pose;
-        mapRef.current.jumpTo(composeChapterPose(shotPose, cue));
+        const queriedEndElev = mapRef.current.queryTerrainElevation?.(to);
+        const startElev = transitionStartRef.current.elevation;
+        const endElev = typeof queriedEndElev === 'number' && Number.isFinite(queriedEndElev) ? queriedEndElev : null;
+        const smoothP = localP * localP * (3 - 2 * localP);
+        const transitionElev = startElev !== null && endElev !== null
+          ? startElev + (endElev - startElev) * smoothP
+          : endElev ?? startElev;
+        mapRef.current.jumpTo({
+          ...composeChapterPose(shotPose, cue),
+          ...(transitionElev !== null ? { elevation: transitionElev } : {}),
+        });
         chapterBasePoseRef.current = cue || chapterHandoffRef.current || shotPose !== pose ? pose : null;
         smoothedCenterRef.current = pose.center;
         smoothBearingRef.current = pose.bearing;
@@ -640,7 +654,7 @@ export function useTrailPlaybackCamera({
         smoothedZoomTargetRef.current = pose.zoom;
         smoothedZoomRef.current = pose.zoom;
         smoothedPitchRef.current = pose.pitch;
-        smoothedElevationRef.current = null;
+        smoothedElevationRef.current = transitionElev;
       }
     } else if (
       animationPhase === 'playing'

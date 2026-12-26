@@ -295,7 +295,7 @@ it.each(['follow-behind', 'aerial-follow'])('does not move the %s camera while t
 });
 
 it('lands aerial-follow camera transitions on the aerialTerrainPlan bearing, pitch, and zoom offset', () => {
-  let pose = { center: [2, 41] as [number, number], zoom: 13.5, pitch: 55, bearing: 10 };
+  let pose: { center: [number, number]; zoom: number; pitch: number; bearing: number; elevation?: number } = { center: [2, 41], zoom: 13.5, pitch: 55, bearing: 10 };
   const jumpTo = vi.fn((next: typeof pose) => { pose = { ...pose, ...next }; });
   const map = {
     getCenter: () => ({ lng: pose.center[0], lat: pose.center[1] }),
@@ -306,8 +306,8 @@ it('lands aerial-follow camera transitions on the aerialTerrainPlan bearing, pit
     getMaxZoom: () => 20,
     getContainer: () => ({ clientWidth: 1080, clientHeight: 1920 }),
     getSource: () => undefined,
-    queryTerrainElevation: () => null,
-    getTerrain: () => null,
+    queryTerrainElevation: (pos: [number, number]) => (pos[0] > 2.02 ? 450 : 1200),
+    getTerrain: () => ({ exaggeration: 1.35 }),
     getCenterClampedToGround: () => true,
     setCenterClampedToGround: vi.fn(),
     on: vi.fn(),
@@ -376,4 +376,5 @@ it('lands aerial-follow camera transitions on the aerialTerrainPlan bearing, pit
   expect(jumpTo).toHaveBeenCalled();
   expect(pose.bearing).toBeCloseTo(145, 1);
   expect(Number.isFinite(pose.pitch)).toBe(true);
+  expect(pose.elevation).toBeCloseTo(450, 1);
 });
