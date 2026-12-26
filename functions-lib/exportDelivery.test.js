@@ -87,3 +87,30 @@ it('publishes exactly one object for concurrent PUTs, including its matching len
   expect(job().size_bytes).toBe(winner.length);
   expect(env.EXPORTS_BUCKET.objects.size).toBe(1);
 });
+
+it('has working links if the job acknowledgement fails after the provider accepts the email', async () => {
+  await put('video');
+  const prepare = env.LEADS_DB.prepare;
+  env.LEADS_DB.prepare = sql => {
+    if (sql.includes("SET status = 'emailed'")) throw new Error('D1 unavailable after acceptance');
+    return prepare(sql);
+  };
+  await expect(deliver()).rejects.toThrow('D1 unavailable after acceptance');
+  const text = sendEmail.mock.calls[0][1].text;
+  const token = path => new URL(text.split(/\s+/).find(word => word.includes(path))).searchParams.get('t');
+  expect((await link(confirm, token('/subscribe/confirm'))).status).toBe(200);
+  expect((await link(unsubscribe, token('/unsubscribe'))).status).toBe(200);
+  expect((await deliver()).status).toBe(409);
+  expect(sendEmail).toHaveBeenCalledOnce();
+});
+
+it('does not undo a concurrent unsubscribe when a delivery fails', async () => {
+  await put('video');
+  sendEmail.mockImplementationOnce(async () => {
+    db.exec("UPDATE leads SET marketing_unsubscribed_at='later', confirm_token_hash=NULL");
+    throw new Error('simulated provider rejection');
+  });
+  expect((await deliver()).status).toBe(502);
+  expect(lead().marketing_unsubscribed_at).toBe('later');
+  expect(lead().confirm_token_hash).toBeNull();
+});

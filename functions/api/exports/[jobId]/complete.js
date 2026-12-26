@@ -64,7 +64,8 @@ export async function onRequest({ request, env, params }) {
   }
 
   const lead = await env.LEADS_DB
-    .prepare('SELECT marketing_opted_in_at, marketing_confirmed_at, marketing_unsubscribed_at FROM leads WHERE email = ?')
+    .prepare(`SELECT marketing_opted_in_at, marketing_confirmed_at, marketing_unsubscribed_at,
+                     confirm_token_hash, unsubscribe_token_hash FROM leads WHERE email = ?`)
     .bind(job.email)
     .first();
 
@@ -97,39 +98,49 @@ export async function onRequest({ request, env, params }) {
     return errorResponse('delivery_in_progress', 'Email delivery is already in progress', 409);
   }
 
-  // Do not rotate links in previously delivered messages until the new
-  // message is accepted. A failed send must leave both old links intact.
+  // The links must work as soon as the provider accepts the message, even
+  // if the subsequent job acknowledgement is lost. Do not overwrite a newer
+  // invitation or an unsubscribe that raced the original read.
   let result;
-  const updates = [];
+  const recovery = [];
   try {
-    if (confirmToken) {
-      updates.push(env.LEADS_DB
-        .prepare(`UPDATE leads SET confirm_token_hash = ?
-          WHERE email = ? AND marketing_unsubscribed_at IS NULL
-            AND marketing_confirmed_at IS NULL AND marketing_opted_in_at IS NOT NULL`)
-        .bind(await hashToken(confirmToken), job.email));
-    }
     if (unsubscribeToken) {
-      updates.push(env.LEADS_DB
-        .prepare('UPDATE leads SET unsubscribe_token_hash = ? WHERE email = ? AND marketing_unsubscribed_at IS NULL')
-        .bind(await hashToken(unsubscribeToken), job.email));
+      const confirmHash = confirmToken ? await hashToken(confirmToken) : lead.confirm_token_hash;
+      const unsubscribeHash = await hashToken(unsubscribeToken);
+      const issued = await env.LEADS_DB
+        .prepare(`UPDATE leads SET confirm_token_hash = ?, unsubscribe_token_hash = ?
+          WHERE email = ? AND marketing_unsubscribed_at IS NULL
+            AND marketing_confirmed_at IS ? AND marketing_opted_in_at IS ?
+            AND confirm_token_hash IS ? AND unsubscribe_token_hash IS ?`)
+        .bind(confirmHash, unsubscribeHash, job.email, lead.marketing_confirmed_at,
+          lead.marketing_opted_in_at, lead.confirm_token_hash, lead.unsubscribe_token_hash)
+        .run();
+      if (issued.meta.changes !== 1) throw new Error('Consent changed during delivery');
+
+      // Revert only our own unused hashes on rejection. A concurrent click,
+      // later delivery or unsubscribe takes precedence over this snapshot.
+      recovery.push(env.LEADS_DB
+        .prepare(`UPDATE leads SET confirm_token_hash = ?, unsubscribe_token_hash = ?
+          WHERE email = ? AND confirm_token_hash IS ? AND unsubscribe_token_hash = ?
+            AND marketing_unsubscribed_at IS NULL AND marketing_confirmed_at IS ?`)
+        .bind(lead.confirm_token_hash, lead.unsubscribe_token_hash, job.email,
+          confirmHash, unsubscribeHash, lead.marketing_confirmed_at));
     }
     result = await sendEmail(env, { to: job.email, ...message });
   } catch (error) {
-    // Restore `uploaded`: the video is intact and the caller can retry this
-    // endpoint without re-uploading.
-    await env.LEADS_DB
+    recovery.push(env.LEADS_DB
       .prepare("UPDATE export_jobs SET status = 'uploaded', error = ? WHERE id = ? AND status = 'emailing'")
-      .bind(String(error?.message ?? error).slice(0, 500), job.id)
-      .run();
+      .bind(String(error?.message ?? error).slice(0, 500), job.id));
+    await env.LEADS_DB.batch(recovery);
     return errorResponse('email_failed', 'The video was saved but the email could not be sent', 502);
   }
-  // Publish hashes and delivery state atomically. If D1 loses the acknowledgement
-  // after provider acceptance, never reopen the claim and send a duplicate.
-  updates.push(env.LEADS_DB
+
+  // A failure here is not a failed send. Never restore the old links or
+  // reopen an accepted delivery for another send.
+  await env.LEADS_DB
     .prepare("UPDATE export_jobs SET status = 'emailed', completed_at = ?, error = NULL WHERE id = ? AND status = 'emailing'")
-    .bind(nowIso(), job.id));
-  await env.LEADS_DB.batch(updates);
+    .bind(nowIso(), job.id)
+    .run();
   return json({ jobId: job.id, status: 'emailed', provider: result.provider });
 }
 
