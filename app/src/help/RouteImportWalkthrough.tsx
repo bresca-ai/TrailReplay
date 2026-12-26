@@ -67,7 +67,7 @@ export function RouteImportWalkthrough({ defaultMethod = 'automatic' }: { defaul
           <BookmarkPlus className="h-5 w-5" />
         </div>
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{t('help.tutorial.importRouteEyebrow')}</p>
+          <p className="text-xs font-semibold text-[var(--trail-orange)]">{t('help.tutorial.importRouteEyebrow')}</p>
           <h2 className="mt-1 text-xl font-bold">{t('help.tutorial.importRouteTitle')}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--evergreen-80)]">{t(`${content}.intro`)}</p>
         </div>

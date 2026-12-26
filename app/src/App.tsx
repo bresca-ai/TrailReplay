@@ -713,7 +713,7 @@ function App() {
                           return (
                             <div
                               key={columns}
-                              className={`whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition-colors ${
+                              className={`whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
                                 active ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-white/65'
                               }`}
                             >
@@ -773,7 +773,7 @@ function App() {
                   {resizeGuideTargets.map((target) => (
                     <div
                       key={`${target.columns}-${target.rows}`}
-                      className={`absolute flex items-center justify-center rounded-lg border-2 border-dashed text-[10px] font-semibold uppercase tracking-wide shadow-lg transition-colors ${
+                      className={`absolute flex items-center justify-center rounded-lg border-2 border-dashed text-[11px] font-semibold shadow-lg transition-colors ${
                         target.columns === previewColumns
                           ? 'border-[var(--evergreen)] bg-[var(--evergreen)]/20 text-white'
                           : 'border-white/30 bg-white/[0.03] text-white/65'

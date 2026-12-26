@@ -65,7 +65,7 @@ export function TutorialPage() {
     >
       <section className="grid items-start gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <article className="rounded-[1.5rem] border border-[var(--evergreen)]/12 bg-white/80 p-6 shadow-sm">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[var(--trail-orange-15)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--trail-orange)]">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[var(--trail-orange-15)] px-3 py-1 text-xs font-semibold text-[var(--trail-orange)]">
             <BookOpen className="h-4 w-4" />
             {t('help.tutorial.quickStart.badge')}
           </div>
@@ -82,7 +82,7 @@ export function TutorialPage() {
         </article>
 
         <aside id="sample-routes" className="scroll-mt-24 rounded-[1.5rem] border border-[var(--evergreen)]/15 bg-[linear-gradient(160deg,var(--evergreen),#223428)] p-6 text-[var(--canvas)] shadow-sm">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-white/80">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/80">
             <Download className="h-4 w-4" />
             {t('help.tutorial.sampleRoutesBadge')}
           </div>
@@ -96,7 +96,7 @@ export function TutorialPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+                    <div className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/70">
                       {track.badge}
                     </div>
                     <h3 className="mt-3 text-sm font-semibold leading-5 text-white">{track.title}</h3>
@@ -137,7 +137,7 @@ export function TutorialPage() {
           <div className="grid gap-4 md:grid-cols-2">
             {sampleTracks.map((track) => (
               <article key={track.title} className="rounded-[1.25rem] border border-[var(--evergreen)]/10 bg-[var(--canvas)] p-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{track.badge}</p>
+                <p className="text-[11px] font-semibold text-[var(--trail-orange)]">{track.badge}</p>
                 <h3 className="mt-2 text-base font-semibold">{track.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{track.highlight}</p>
               </article>
@@ -149,11 +149,11 @@ export function TutorialPage() {
           <h2 className="text-xl font-bold">{t('help.tutorial.bestFirstPassTitle')}</h2>
           <div className="mt-4 space-y-3">
             <div className="rounded-[1.15rem] border border-[var(--evergreen)]/10 bg-white/80 p-4">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.tutorial.caminsUseLabel')}</p>
+              <p className="text-[11px] text-[var(--trail-orange)]">{t('help.tutorial.caminsUseLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.tutorial.caminsUseBody')}</p>
             </div>
             <div className="rounded-[1.15rem] border border-[var(--evergreen)]/10 bg-white/80 p-4">
-              <p className="text-[11px] uppercase tracking-[0.12em] text-[var(--trail-orange)]">{t('help.tutorial.pedalsUseLabel')}</p>
+              <p className="text-[11px] text-[var(--trail-orange)]">{t('help.tutorial.pedalsUseLabel')}</p>
               <p className="mt-2 text-sm leading-6 text-[var(--evergreen-80)]">{t('help.tutorial.pedalsUseBody')}</p>
             </div>
           </div>
@@ -231,7 +231,7 @@ export function TutorialPage() {
           <article className="rounded-[1.25rem] border border-[var(--evergreen)]/12 bg-[var(--canvas)] p-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-base font-bold">{t('help.tutorial.elevation.default.title')}</h3>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--evergreen-60)]">
+              <span className="text-[11px] font-semibold text-[var(--evergreen-60)]">
                 {t('help.tutorial.elevation.default.badge')}
               </span>
             </div>
@@ -256,7 +256,7 @@ export function TutorialPage() {
           <article className="rounded-[1.25rem] border border-[var(--trail-orange)]/45 bg-[var(--trail-orange-15)] p-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-base font-bold">{t('help.tutorial.elevation.dynamic.title')}</h3>
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--trail-orange)]">
+              <span className="text-[11px] font-semibold text-[var(--trail-orange)]">
                 {t('help.tutorial.elevation.dynamic.badge')}
               </span>
             </div>
@@ -283,7 +283,7 @@ export function TutorialPage() {
         </div>
 
         <div className="mt-6">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--evergreen-60)]">
+          <p className="mb-3 text-xs font-semibold text-[var(--evergreen-60)]">
             {t('help.tutorial.elevation.howToTitle')}
           </p>
           <ol className="grid gap-3 lg:grid-cols-3">
@@ -355,15 +355,15 @@ export function TutorialPage() {
         <h2 className="text-xl font-bold">{t('help.tutorial.recommendedFirstRunTitle')}</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
           <div className="rounded-[1.25rem] border border-white/10 bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.12em] text-white/60">{t('help.tutorial.firstRun.importLabel')}</p>
+            <p className="text-xs text-white/60">{t('help.tutorial.firstRun.importLabel')}</p>
             <p className="mt-2 text-sm leading-6 text-white/85">{t('help.tutorial.firstRun.importBody')}</p>
           </div>
           <div className="rounded-[1.25rem] border border-white/10 bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.12em] text-white/60">{t('help.tutorial.firstRun.styleLabel')}</p>
+            <p className="text-xs text-white/60">{t('help.tutorial.firstRun.styleLabel')}</p>
             <p className="mt-2 text-sm leading-6 text-white/85">{t('help.tutorial.firstRun.styleBody')}</p>
           </div>
           <div className="rounded-[1.25rem] border border-white/10 bg-white/5 p-4">
-            <p className="text-xs uppercase tracking-[0.12em] text-white/60">{t('help.tutorial.firstRun.exportLabel')}</p>
+            <p className="text-xs text-white/60">{t('help.tutorial.firstRun.exportLabel')}</p>
             <p className="mt-2 text-sm leading-6 text-white/85">{t('help.tutorial.firstRun.exportBody')}</p>
           </div>
         </div>

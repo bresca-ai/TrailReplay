@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Camera, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { Camera, ChevronDown, ChevronUp } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { formatDuration } from '@/utils/units';
@@ -372,7 +372,6 @@ export function CameraTimeline() {
             showAutoPlanes ? 'border-[var(--evergreen)]/50 bg-[var(--evergreen)]/8 text-[var(--evergreen)]' : 'border-[var(--evergreen)]/25 text-[var(--evergreen-60)]'
           }`}
         >
-          <Sparkles className="h-2.5 w-2.5" />
           {t('settings.cinematicCamera.timeline.autoBadge', { count: showAutoPlanes ? autoPlanes.length : 0 })}
         </button>
 
@@ -497,7 +496,6 @@ export function CameraTimeline() {
                       isSelected ? 'border-[var(--trail-orange)] bg-[var(--canvas)] text-[var(--trail-orange)] ring-1 ring-[var(--trail-orange)]' : 'border-[var(--evergreen)]/50 bg-[var(--canvas)]/95 text-[var(--evergreen)] hover:border-[var(--trail-orange)]'
                     }`}
                   >
-                    <Sparkles className="h-2.5 w-2.5 shrink-0" />
                     <span>{kindLabel}</span>
                   </button>
                 );

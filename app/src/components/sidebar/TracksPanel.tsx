@@ -94,7 +94,7 @@ export function TracksPanel() {
       {tracks.length > 0 && (
         <section className="border-t border-[var(--evergreen)]/15 pt-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--evergreen)]">
+            <h3 className="text-[11px] font-bold text-[var(--evergreen)]">
               {t('tracks.loadedTracks', { count: tracks.length })}
             </h3>
           </div>

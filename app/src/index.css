@@ -264,7 +264,6 @@ html, body {
 .tr-stat-label {
   font-size: 0.75rem;
   color: var(--evergreen-60);
-  text-transform: uppercase;
 }
 
 /* Journey Builder Styles */
@@ -556,8 +555,6 @@ html, body {
   margin: 0;
   font-size: 0.72rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--evergreen);
 }
 
@@ -588,8 +585,6 @@ html, body {
   margin: 0.6rem 0 0.25rem;
   font-size: 0.66rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--evergreen-60);
 }
 

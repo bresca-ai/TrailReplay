@@ -661,7 +661,7 @@ export function SocialSharePreviewModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className={`flex items-center justify-between gap-3 px-4 py-3 shrink-0 ${inline ? 'border-b border-white/10 text-white' : 'border-b border-black/10'}`}>
-          <h2 className={`font-bold text-sm uppercase tracking-wide ${inline ? 'text-white' : 'text-[var(--evergreen)]'}`}>
+          <h2 className={`font-bold text-sm ${inline ? 'text-white' : 'text-[var(--evergreen)]'}`}>
             {inline ? t(coverMode ? 'imageExport.videoCover' : 'imageExport.posterPreview') : t('imageExport.posterPreview')}
             {!inline && hasAnyOverlay && (
               <span className="ml-2 text-xs font-normal opacity-60 normal-case tracking-normal">

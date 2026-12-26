@@ -144,7 +144,7 @@ export function SeoLandingPage({ page }: { page: SeoLandingPageConfig }) {
         <section className="bg-[var(--evergreen)] text-[var(--canvas)]">
           <div className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-7xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[1.08fr_0.72fr] lg:py-16">
             <div className="max-w-3xl border-l-2 border-[var(--trail-orange)] pl-5 sm:pl-8">
-              <p className="mb-5 text-xs font-semibold uppercase tracking-[0.16em] text-[var(--trail-orange)]">{localizedPage.eyebrow}</p>
+              <p className="mb-5 text-xs font-semibold text-[var(--trail-orange)]">{localizedPage.eyebrow}</p>
               <h1 className="text-4xl font-bold leading-[1.05] tracking-[-0.055em] sm:text-5xl lg:text-6xl">{localizedPage.title}</h1>
               <p className="mt-6 max-w-[62ch] text-base leading-7 text-white/80 sm:text-lg">{localizedPage.description}</p>
               <div className="mt-8 flex flex-wrap gap-3">

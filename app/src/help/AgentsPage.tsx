@@ -9,7 +9,6 @@ import {
   Radar,
   Download,
   SlidersHorizontal,
-  Sparkles,
   Wand2,
 } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
@@ -44,7 +43,7 @@ function CopyButton({ text, label, event }: { text: string; label: string; event
           // fallback, so there is nothing useful to report here.
         }
       }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--evergreen)]/15 bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--evergreen-80)] transition-colors hover:border-[var(--trail-orange)]/40 hover:text-[var(--trail-orange)]"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--evergreen)]/15 bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--evergreen-80)] transition-colors hover:border-[var(--trail-orange)]/40 hover:text-[var(--trail-orange)]"
     >
       {copied ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
       {copied ? t('help.agents.copied') : label}
@@ -57,7 +56,7 @@ function Recipe({ code }: { code: string }) {
   return (
     <div className="rounded-2xl border border-[var(--evergreen)]/12 bg-[var(--evergreen)] text-[13px] text-[var(--canvas)]">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2">
-        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/55">
+        <span className="font-mono text-[11px] text-white/55">
           recipe.json
         </span>
         <CopyButton text={code} label={t('help.agents.copy')} event="recipe" />
@@ -92,7 +91,7 @@ export function AgentsPage() {
       {/* Three steps, because the whole point is that there are only three. */}
       <section className="grid gap-4 md:grid-cols-3">
         {steps.map((step, index) => {
-          const Icon = stepIcons[index] ?? Sparkles;
+          const Icon = stepIcons[index] ?? Bot;
           return (
             <article
               key={step.title}
@@ -102,7 +101,7 @@ export function AgentsPage() {
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--evergreen)] text-[var(--canvas)]">
                   <Icon className="h-4 w-4" />
                 </div>
-                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--trail-orange)]">
+                <span className="text-xs font-semibold text-[var(--trail-orange)]">
                   {t('help.agents.stepLabel', { number: String(index + 1) })}
                 </span>
               </div>
@@ -115,8 +114,7 @@ export function AgentsPage() {
 
       {/* The single most useful thing on the page: words to paste. */}
       <section className="rounded-[1.5rem] border border-[var(--trail-orange)]/25 bg-[var(--trail-orange-15)] p-6 shadow-sm">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--trail-orange)]">
-          <Sparkles className="h-3.5 w-3.5" />
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-xs font-semibold text-[var(--trail-orange)]">
           {t('help.agents.prompt.badge')}
         </div>
         <h2 className="text-lg font-bold">{t('help.agents.prompt.title')}</h2>
@@ -125,7 +123,7 @@ export function AgentsPage() {
         </p>
         <div className="mt-4 rounded-2xl border border-[var(--evergreen)]/12 bg-white/85">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--evergreen)]/10 px-4 py-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--evergreen-60)]">
+            <span className="font-mono text-[11px] text-[var(--evergreen-60)]">
               {t('help.agents.prompt.label')}
             </span>
             <CopyButton text={prompt} label={t('help.agents.copy')} event="prompt" />
@@ -160,9 +158,9 @@ export function AgentsPage() {
             <table className="w-full border-collapse text-left">
               <thead className="bg-[var(--evergreen)] text-[var(--canvas)]">
                 <tr>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em]">{t('help.agents.camera.table.preset')}</th>
-                  <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em]">{t('help.agents.camera.table.value')}</th>
-                  <th className="hidden px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] sm:table-cell">{t('help.agents.camera.table.result')}</th>
+                  <th className="px-4 py-3 text-xs font-semibold">{t('help.agents.camera.table.preset')}</th>
+                  <th className="px-4 py-3 text-xs font-semibold">{t('help.agents.camera.table.value')}</th>
+                  <th className="hidden px-4 py-3 text-xs font-semibold sm:table-cell">{t('help.agents.camera.table.result')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -218,7 +216,7 @@ export function AgentsPage() {
             className="grid gap-6 rounded-[1.5rem] border border-[var(--evergreen)]/12 bg-white/80 p-6 shadow-sm lg:grid-cols-[0.9fr_1.1fr]"
           >
             <div>
-              <div className="mb-3 inline-flex items-center rounded-full bg-[var(--evergreen)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--canvas)]">
+              <div className="mb-3 inline-flex items-center rounded-full bg-[var(--evergreen)] px-3 py-1 text-[11px] font-semibold text-[var(--canvas)]">
                 {example.badge}
               </div>
               <h3 className="text-lg font-bold">{example.title}</h3>
@@ -234,7 +232,7 @@ export function AgentsPage() {
 
       {/* Before any of this works, someone has to have the files. */}
       <section>
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[var(--evergreen)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--canvas)]">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[var(--evergreen)] px-3 py-1 text-xs font-semibold text-[var(--canvas)]">
           <Download className="h-3.5 w-3.5" />
           {t('help.agents.sources.badge')}
         </div>
@@ -273,7 +271,7 @@ export function AgentsPage() {
 
       {/* Trust: the app checks the agent's work and shows you the result. */}
       <section className="rounded-[1.5rem] border border-[var(--evergreen)]/15 bg-[linear-gradient(160deg,var(--evergreen),#223428)] p-6 text-[var(--canvas)] shadow-sm">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-white/80">
+        <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/80">
           <Radar className="h-3.5 w-3.5" />
           {t('help.agents.check.badge')}
         </div>

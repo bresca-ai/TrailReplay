@@ -28,7 +28,7 @@ export function WorkflowGuide() {
   return (
     <section className="mb-4">
       <div className="flex min-h-9 items-center justify-between gap-2">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{t('workflow.step', { current: activeIndex + 1, total: visibleSteps.length })}</p>
+        <p className="text-[11px] font-semibold text-[var(--trail-orange)]">{t('workflow.step', { current: activeIndex + 1, total: visibleSteps.length })}</p>
         {nextStep && <button type="button" onClick={() => setActivePanel(nextStep.id)}
           className="group inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[var(--evergreen)] underline decoration-[var(--trail-orange)]/50 underline-offset-4 transition-colors hover:text-[var(--trail-orange)] hover:decoration-[var(--trail-orange)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]">
           <span>{t('workflow.next', { step: t(nextStep.labelKey) })}</span><ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />

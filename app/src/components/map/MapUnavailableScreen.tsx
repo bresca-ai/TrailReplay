@@ -48,7 +48,7 @@ export function MapUnavailableScreen() {
         <h1 className="mt-4 text-xl font-bold leading-snug">{t('map.unavailable.title')}</h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--evergreen-80)]">{t('map.unavailable.body')}</p>
 
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--evergreen-60)]">{t('map.unavailable.stepsTitle')}</p>
+        <p className="mt-6 text-[11px] font-semibold text-[var(--evergreen-60)]">{t('map.unavailable.stepsTitle')}</p>
         <ol className="mt-3 space-y-3">
           {steps.map((step, index) => (
             <li key={step} className="flex gap-3 text-sm leading-snug">
