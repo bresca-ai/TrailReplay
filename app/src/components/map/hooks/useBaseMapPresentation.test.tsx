@@ -2,10 +2,31 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Map } from 'maplibre-gl';
 import { createDefaultSettings } from '@/store/defaults';
+import { setBuildingFrameController } from '@/components/map/buildingFrameReadiness';
 import { DEFAULT_MAP_SKY } from '@/components/map/mapSky';
 import { useBaseMapPresentation } from './useBaseMapPresentation';
 
 describe('terrain presentation', () => {
+  it('keeps roof textures when only the filter or an unrelated winter date changes', () => {
+    const addLayer = vi.fn(), removeLayer = vi.fn(), setFilter = vi.fn();
+    const map = {
+      getLayer: (id: string) => id === 'satellite-building-roofs' && addLayer.mock.calls.length ? {} : null,
+      getSource: () => null, setTerrain: vi.fn(), addLayer, removeLayer,
+    } as unknown as Map;
+    const mapRef = { current: map };
+    const settings = { ...createDefaultSettings(), mapStyle: 'satellite' as const, show3DBuildings: true, paint3DBuildings: true };
+    setBuildingFrameController(map, { prepare: vi.fn(), isReady: () => true, setFilter });
+    const { rerender, unmount } = renderHook(({ value }) => useBaseMapPresentation({
+      currentTrackColor: null, isMapLoaded: true, mapRef, settings: value, trailStyle: value.trailStyle,
+    }), { initialProps: { value: settings } });
+    rerender({ value: { ...settings, mapFilter: 'noir', winterImageryDate: '2026-03-08' } });
+    expect(setFilter).toHaveBeenLastCalledWith('noir');
+    expect(addLayer).toHaveBeenCalledTimes(1);
+    expect(removeLayer).not.toHaveBeenCalled();
+    unmount();
+    expect(removeLayer).toHaveBeenCalledWith('satellite-building-roofs');
+  });
+
   it('updates exaggeration and restores it after recorded elevation or terrain is disabled', () => {
     const setTerrain = vi.fn();
     const map = { getLayer: () => null, getSource: (id: string) => id === 'terrain-dem' ? {} : null, setTerrain } as unknown as Map;

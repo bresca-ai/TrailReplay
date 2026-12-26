@@ -148,7 +148,7 @@ export function CameraTimeline() {
       }
     }
     return { journey, coordinates, elevationData };
-  }, [tracks, journeySegments, totalDuration, routeTimingMode]);
+  }, [tracks, journeySegments, routeTimingMode]);
 
   const customRows = useMemo(() => (routeData.journey
     ? keyframes
