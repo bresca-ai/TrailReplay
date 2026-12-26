@@ -942,11 +942,13 @@ export default {
         .all<{ id: string }>();
 
       for (const stale of staleJobs ?? []) {
-        await env.LEADS_DB.prepare(
-          `UPDATE render_jobs SET status = 'failed', error = 'Render lease expired', failed_at = ?, updated_at = ? WHERE id = ?`,
+        const updated = await env.LEADS_DB.prepare(
+          `UPDATE render_jobs SET status = 'failed', error = 'Render lease expired', failed_at = ?, updated_at = ?
+           WHERE id = ? AND status = 'rendering' AND updated_at < ?`,
         )
-          .bind(now, now, stale.id)
+          .bind(now, now, stale.id, staleBefore)
           .run();
+        if (updated.meta?.changes !== 1) continue;
         await appendJobTrace(env.LEADS_DB, stale.id, { stage: 'failed', detail: 'Render lease expired' });
         ctx.waitUntil(handleJobFailureSideEffects(env, stale.id, 'Render lease expired'));
       }
@@ -1137,15 +1139,18 @@ export default {
             ? Math.max(0, nowMs - Date.parse(timingRow.created_at))
             : null;
 
-          await env.LEADS_DB.prepare(
+          const updated = await env.LEADS_DB.prepare(
             `UPDATE render_jobs
              SET status = 'completed', progress = 100, output_key = ?, output_bytes = ?,
                  completed_at = ?, render_duration_ms = ?, total_duration_ms = ?,
                  error = NULL, updated_at = ?
-             WHERE id = ?`,
+             WHERE id = ? AND status = 'rendering'`,
           )
             .bind(outputKey, outputBytes, now, renderDurationMs, totalDurationMs, now, jobId)
             .run();
+          if (updated.meta?.changes !== 1) {
+            return errJson(request, 'not_rendering', 'Render is no longer active', 409);
+          }
           await appendJobTrace(env.LEADS_DB, jobId, {
             stage: 'completed',
             progress: 100,
@@ -1192,6 +1197,19 @@ export default {
         };
 
         const uploadAction = url.searchParams.get('upload');
+        if (uploadAction || contentType.includes('video/mp4')) {
+          // A lost completion response can cause a second upload. Never overwrite
+          // an already published object or repeat completion side effects.
+          const current = await env.LEADS_DB.prepare(
+            'SELECT status, output_key, output_bytes FROM render_jobs WHERE id = ?',
+          ).bind(jobId).first<{ status: string; output_key: string | null; output_bytes: number | null }>();
+          if (current?.status === 'completed') {
+            return json(request, { ok: true, status: 'completed', outputKey: current.output_key, outputBytes: current.output_bytes });
+          }
+          if (current?.status !== 'rendering') {
+            return errJson(request, 'not_rendering', 'Render is no longer active', 409);
+          }
+        }
         if (uploadAction === 'start') {
           const outputKey = `exports/${jobId}.mp4`;
           const multipart = await env.EXPORTS_BUCKET.createMultipartUpload(outputKey, {
@@ -1257,14 +1275,17 @@ export default {
           const totalDurationMs = timingRow?.created_at
             ? Math.max(0, nowMs - Date.parse(timingRow.created_at))
             : null;
-          await env.LEADS_DB.prepare(
+          const updated = await env.LEADS_DB.prepare(
             `UPDATE render_jobs
              SET status = 'failed', error = ?, failed_at = ?,
                  render_duration_ms = ?, total_duration_ms = ?, updated_at = ?
-             WHERE id = ?`,
+             WHERE id = ? AND status = 'rendering'`,
           )
             .bind(errMsg, now, renderDurationMs, totalDurationMs, now, jobId)
             .run();
+          if (updated.meta?.changes !== 1) {
+            return errJson(request, 'not_rendering', 'Render is no longer active', 409);
+          }
           await appendJobTrace(env.LEADS_DB, jobId, { stage: 'failed', detail: errMsg });
           ctx.waitUntil(
             env.LEADS_DB.prepare(
@@ -1287,11 +1308,14 @@ export default {
         }
 
         const progress = Math.max(0, Math.min(99, Math.round(Number(body.progress) || 0)));
-        await env.LEADS_DB.prepare(
-          `UPDATE render_jobs SET progress = ?, updated_at = ? WHERE id = ?`,
+        const updated = await env.LEADS_DB.prepare(
+          `UPDATE render_jobs SET progress = ?, updated_at = ? WHERE id = ? AND status = 'rendering'`,
         )
           .bind(progress, now, jobId)
           .run();
+        if (updated.meta?.changes !== 1) {
+          return errJson(request, 'not_rendering', 'Render is no longer active', 409);
+        }
         if (body.message) {
           await appendJobTrace(env.LEADS_DB, jobId, {
             stage: 'progress',
@@ -1320,9 +1344,9 @@ export default {
       const updated = await env.LEADS_DB.prepare(
         `UPDATE render_jobs
          SET status = 'failed', error = ?, failed_at = ?, updated_at = ?
-         WHERE id = ? AND status = 'rendering'`,
+         WHERE id = ? AND status = 'rendering' AND updated_at < ?`,
       )
-        .bind(errMsg, now, now, stale.id)
+        .bind(errMsg, now, now, stale.id, staleBefore)
         .run();
       if (updated.meta?.changes) {
         await appendJobTrace(env.LEADS_DB, stale.id, { stage: 'timeout_reaped', detail: errMsg });

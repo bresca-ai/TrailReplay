@@ -2,15 +2,21 @@
 
 Headless Playwright + Chromium (+ optional FFmpeg) render worker for generating `.mp4` videos from TrailReplay `.replay` files. Supports both local CLI rendering and Cloudflare API polling for cloud renders.
 
-## 1. Apply D1 Migration
+## 1. Check schema compatibility before deployment
 
-Apply the `render_jobs` table migration to your Cloudflare D1 database:
+**Fresh worker deployment is blocked.** The checked-in leads migrations through
+0004 omit 13 columns from `render_jobs`, three from `render_codes` and the
+`render_analytics_events` table used by the worker. A worker built against this
+schema can fail while accepting, claiming or finishing a job.
 
-```bash
-npx wrangler d1 migrations apply trailreplay-leads --remote
-# Or directly apply the migration file:
-npx wrangler d1 execute trailreplay-leads --remote --file=migrations-leads/0003_render_jobs.sql
-```
+From the repository root, run `node scripts/check-render-schema.mjs` with
+Node 22.13 or newer. It builds an in-memory SQLite database and exits nonzero
+for missing tables or columns. This check says nothing about a live database.
+
+Before deploying the worker, have the database owner reconcile the schema
+with the shared web and mobile clients, review the additive migration and
+verify the preflight plus a synthetic render lifecycle. Publishing the Pages
+site does not deploy this worker.
 
 ## 2. Configure Cloudflare Pages Secrets
 
