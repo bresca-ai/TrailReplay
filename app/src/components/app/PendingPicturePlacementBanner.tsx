@@ -40,7 +40,7 @@ export function PendingPicturePlacementBanner() {
   };
   const button = 'rounded-lg border border-[var(--evergreen)]/20 px-2 py-1.5 text-xs font-medium text-[var(--evergreen)] hover:bg-[var(--evergreen)]/5 disabled:opacity-40';
   return (
-    <section aria-label={t('media.bulkTitle')} className="absolute right-4 top-4 z-40 w-[min(25rem,calc(100%-2rem))] rounded-2xl border border-[var(--evergreen)]/15 bg-[var(--canvas)]/95 p-3 shadow-xl backdrop-blur">
+    <section aria-label={t('media.bulkTitle')} className="absolute right-4 top-4 z-[41] max-h-[calc(100%-2rem)] w-[min(25rem,calc(100%-2rem))] overflow-y-auto lg:z-40 rounded-2xl border border-[var(--evergreen)]/15 bg-[var(--canvas)]/95 p-3 shadow-xl backdrop-blur">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-[var(--evergreen)]">{t('media.bulkTitle')} ({pending.length})</h2>
         <button className={button} onClick={() => setCollapsed(!collapsed)}>{t(collapsed ? 'media.bulkShow' : 'media.bulkHide')}</button>
