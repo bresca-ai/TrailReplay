@@ -13,6 +13,15 @@ From the repository root, run `node scripts/check-render-schema.mjs` with
 Node 22.13 or newer. It builds an in-memory SQLite database and exits nonzero
 for missing tables or columns. This check says nothing about a live database.
 
+For offline review only, `node scripts/check-render-schema.mjs --proposal`
+also applies [the additive draft](schema/proposed-0005.sql) in memory. It is
+deliberately outside the D1 migrations directory. A successful simulation
+does not pass the deployment gate above. The draft assumes exactly 0004 and
+must run once. Existing issue amounts, initial code uses and timings are
+unknown. Download counts start at zero when tracking begins.
+Run `node --test render-worker/test/schema.test.mjs` to check populated
+databases, including a partial schema that must fail without leaving changes.
+
 Before deploying the worker, have the database owner reconcile the schema
 with the shared web and mobile clients, review the additive migration and
 verify the preflight plus a synthetic render lifecycle. Publishing the Pages

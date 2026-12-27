@@ -13,10 +13,20 @@ const required = {
   render_analytics_events: ['event_name', 'client', 'locale', 'job_id', 'email', 'meta_json', 'created_at'],
 };
 
+const args = process.argv.slice(2);
+if (args.length > 1 || (args.length === 1 && args[0] !== '--proposal')) {
+  console.error('Usage: node scripts/check-render-schema.mjs [--proposal]');
+  process.exit(2);
+}
+const proposal = args[0] === '--proposal';
 const db = new DatabaseSync(':memory:');
 const migrations = new URL('../migrations-leads/', import.meta.url);
 for (const name of readdirSync(migrations).filter(file => file.endsWith('.sql')).sort()) {
   db.exec(readFileSync(new URL(name, migrations), 'utf8'));
+}
+if (proposal) {
+  console.log('Offline proposal only. The deployment gate uses the default command without this flag.');
+  db.exec(readFileSync(new URL('../render-worker/schema/proposed-0005.sql', import.meta.url), 'utf8'));
 }
 for (const [table, columns] of Object.entries(required)) {
   const present = new Set(db.prepare('SELECT name FROM pragma_table_info(?)').all(table).map(row => row.name));
@@ -26,4 +36,6 @@ for (const [table, columns] of Object.entries(required)) {
   process.exitCode = 1;
 }
 db.close();
-if (!process.exitCode) console.log('The fresh schema contains the required render columns.');
+if (!process.exitCode) console.log(proposal
+  ? 'The proposed schema contains the required render columns. Deployment remains blocked.'
+  : 'The fresh schema contains the required render columns.');
