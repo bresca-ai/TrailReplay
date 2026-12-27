@@ -19,13 +19,33 @@ deliberately outside the D1 migrations directory. A successful simulation
 does not pass the deployment gate above. The draft assumes exactly 0004 and
 must run once. Existing issue amounts, initial code uses and timings are
 unknown. Download counts start at zero when tracking begins.
-Run `node --test render-worker/test/schema.test.mjs` to check populated
-databases, including a partial schema that must fail without leaving changes.
+Run `node --test render-worker/test/*.test.mjs` to check populated databases
+and upload recovery offline. The schema conflict test rolls back a local
+transaction explicitly. The SQL file itself does not provide atomicity.
 
 Before deploying the worker, have the database owner reconcile the schema
 with the shared web and mobile clients, review the additive migration and
 verify the preflight plus a synthetic render lifecycle. Publishing the Pages
 site does not deploy this worker.
+
+### Upload compatibility
+
+The container sends files up to 50 MiB directly. For larger files it treats
+the upload ID as opaque. If the connection drops during a part, it can send
+the same bytes once more under the same ID and part number. It stops on an
+explicit rejection or invalid part receipt. It never automatically restarts
+a session or repeats the final POST. On a lost final response it checks the
+claimed job's public status once without following redirects or downloading
+the output. A matching completed job confirms publication, not which producer
+won. This recovery requires the worker's canonical job URL.
+
+Before rollout, verify the receiver and container together. An old container
+still reports failure on a lost response. An old receiver cannot resume an
+in-flight `tr1:` multipart ID created by a newer receiver. Drain such sessions
+or retain a compatible reader through rollback. A lost session-start response,
+a persistent part failure or an inconclusive status check still needs
+reconciliation. Check incomplete-upload retention separately. No live cleanup
+is part of these checks.
 
 ## 2. Configure Cloudflare Pages Secrets
 
