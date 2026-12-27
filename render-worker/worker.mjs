@@ -218,6 +218,8 @@ async function renderChunkOnPage({
           else reject(new Error(`ffmpeg exited with code ${code}: ${Buffer.concat(stderrChunks).toString().slice(-400)}`));
         });
       });
+      // Prevent unhandledRejection if ffmpegProc is SIGKILLed during abort/cleanup.
+      ffmpegDone.catch(() => {});
     });
 
     await page.exposeFunction('__trSinkPushFrame', async (jpegBase64) => {
@@ -349,11 +351,19 @@ async function renderChunkOnPage({
       const status = await page.evaluate(() => window.__TRAILREPLAY_RENDER__?.getStatus());
       if (status && typeof status.exportProgress === 'number') {
         if (!status.isExporting && status.exportProgress === 0) {
+          const stage = String(status.exportStage || '');
+          if (/failed|fehlgeschlagen|error|fall[oó]|échec/i.test(stage)) {
+            clearInterval(progressTimer);
+            const err = new Error(`Chunk ${chunkIndex} export did not start (stage: ${stage})`);
+            sinkCompletedReject(err);
+            abortReject(err);
+            return;
+          }
           idleChecks += 1;
           // Allow up to 60s (40 * 1.5s) for heavy 3-tab GPU + tile warm-up before aborting.
           if (idleChecks >= 40) {
             clearInterval(progressTimer);
-            const err = new Error(`Chunk ${chunkIndex} export did not start (stage: ${status.exportStage || 'idle'})`);
+            const err = new Error(`Chunk ${chunkIndex} export did not start (stage: ${stage || 'idle'})`);
             sinkCompletedReject(err);
             abortReject(err);
             return;
@@ -660,6 +670,7 @@ async function renderReplay({
           fps,
           gpuEnabled,
           ffmpegReady,
+          nvencReady,
           useWebCodecs,
           chunkIndex: i,
           chunkCount,
@@ -948,20 +959,30 @@ async function runContainerHttpServer(args) {
   const timeoutMs = Number(process.env.RENDER_TIMEOUT_MS || args.timeout || DEFAULT_RENDER_TIMEOUT_MS);
   const port = Number(process.env.PORT || 8080);
 
+  const awaitProcess = /^(1|true|yes)$/i.test(process.env.AWAIT_PROCESS || '');
   let draining = false;
-  const drainQueue = async () => {
-    if (draining) return;
+  let drainingPromise = null;
+  const drainQueue = () => {
+    if (drainingPromise) return drainingPromise;
     draining = true;
-    try {
-      while (await claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, timeoutMs })) {
-        // Keep draining until no queued jobs remain.
+    drainingPromise = (async () => {
+      try {
+        while (await claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, timeoutMs })) {
+          // Keep draining until no queued jobs remain.
+        }
+      } catch (err) {
+        console.error('Container drain error:', err);
+      } finally {
+        draining = false;
+        drainingPromise = null;
       }
-    } catch (err) {
-      console.error('Container drain error:', err);
-    } finally {
-      draining = false;
-    }
+    })();
+    return drainingPromise;
   };
+
+  process.on('SIGTERM', () => {
+    console.warn(`[worker] Received SIGTERM (draining=${draining})`);
+  });
 
   const server = createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
@@ -1050,11 +1071,19 @@ async function runContainerHttpServer(args) {
         res.end(JSON.stringify({ error: 'unauthorized' }));
         return;
       }
-      if (/^(1|true|yes)$/i.test(process.env.AWAIT_PROCESS || '')) {
-        void drainQueue().then(() => {
-          res.writeHead(200, { 'content-type': 'application/json' });
-          res.end(JSON.stringify({ ok: true, status: 'drained' }));
-        });
+      if (awaitProcess) {
+        void drainQueue()
+          .then(() => {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            res.end(JSON.stringify({ ok: true, status: 'drained' }));
+          })
+          .catch((err) => {
+            console.error('Failed to drain render queue:', err);
+            if (!res.headersSent) {
+              res.writeHead(500, { 'content-type': 'application/json' });
+              res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+            }
+          });
         return;
       }
       const status = draining ? 'already_running' : 'started';
@@ -1068,8 +1097,12 @@ async function runContainerHttpServer(args) {
   });
 
   server.listen(port, '0.0.0.0', () => {
-    console.log(`TrailReplay render container listening on :${port} (api=${apiBaseUrl})`);
-    void drainQueue();
+    console.log(`TrailReplay render container listening on :${port} (api=${apiBaseUrl}, awaitProcess=${awaitProcess})`);
+    // When AWAIT_PROCESS=1 (Cloud Run), let incoming POST /process own drainQueue()
+    // so an active HTTP request keeps the instance alive for the entire render.
+    if (!awaitProcess) {
+      void drainQueue();
+    }
   });
 }
 
