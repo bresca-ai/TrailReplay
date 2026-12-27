@@ -65,6 +65,8 @@ try {
 
   // Routes mounts at startup, even when the mobile drawer starts closed.
   await page.waitForFunction(() => window.__trailreplay?.getState());
+  await page.waitForFunction(() => document.querySelector('[data-sidebar-scroll] [role=alert]'));
+  assert.equal(downloads.get('TracksPanel').length, 1, 'No automatic retry while the drawer is closed');
   if (!await page.evaluate(() => window.__trailreplay.getState().isSidebarOpen)) {
     await tab('Routes').dispatchEvent('click');
   }

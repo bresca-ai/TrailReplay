@@ -1,4 +1,4 @@
-import { createElement, lazy, Suspense, useState } from 'react';
+import { act, lazy, StrictMode, Suspense } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
@@ -70,29 +70,59 @@ it('retries a rejected lazy panel import without reloading the page', async () =
   const load = vi.fn<() => Promise<{ default: React.ComponentType }>>()
     .mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'))
     .mockResolvedValueOnce({ default: () => <div>Recovered panel</div> });
-  const getPanel = createRetryableLazy(load);
-
-  function Harness() {
-    const [attempt, setAttempt] = useState(0);
-    return (
-      <PanelErrorBoundary
-        key={attempt}
-        title="Panel unavailable"
-        message="Try again"
-        retryLabel="Try again"
-        reloadLabel="Reload"
-        onRetry={() => setAttempt((count) => count + 1)}
-      >
-        <Suspense fallback={<div>Loading</div>}>{createElement(getPanel())}</Suspense>
-      </PanelErrorBoundary>
-    );
-  }
-
-  render(<Harness />);
+  const Panel = createRetryableLazy(load, () => <div role="status">Loading</div>);
+  const view = (title: string) => (
+    <PanelErrorBoundary title={title} message="Try again" retryLabel="Try again" reloadLabel="Reload">
+      <Panel />
+    </PanelErrorBoundary>
+  );
+  const { rerender } = render(view('Panel unavailable'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Panel unavailable');
+  rerender(view('Panel no disponible'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Panel no disponible');
   expect(load).toHaveBeenCalledTimes(1);
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText('Recovered panel')).toBeInTheDocument();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('shares a pending panel across switches and reuses it without a loading flash', async () => {
+  type Module = { default: React.ComponentType<{ section: string }> };
+  let resolve!: (module: Module) => void;
+  const promise = new Promise<Module>(done => { resolve = done; });
+  const load = vi.fn(() => promise);
+  const Fallback = vi.fn(() => <div role="status">Loading</div>);
+  const Panel = createRetryableLazy(load, Fallback);
+  const { rerender } = render(<StrictMode><Panel section="map" /></StrictMode>);
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  rerender(<Panel section="camera" />);
+  expect(load).toHaveBeenCalledTimes(1);
+  await act(async () => { resolve({ default: ({ section }) => <div>{section}</div> }); });
+  expect(screen.getByText('camera')).toBeInTheDocument();
+  expect(screen.queryByText('map')).not.toBeInTheDocument();
+
+  rerender(<div>Other panel</div>);
+  Fallback.mockClear();
+  rerender(<Panel section="map" />);
+  expect(screen.getByText('map')).toBeInTheDocument();
+  expect(Fallback).not.toHaveBeenCalled();
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it('ignores a rejection after leaving and retries only on a new mount', async () => {
+  let reject!: (error: Error) => void;
+  const promise = new Promise<{ default: React.ComponentType }>((_, fail) => { reject = fail; });
+  const load = vi.fn<() => typeof promise>()
+    .mockReturnValueOnce(promise)
+    .mockResolvedValueOnce({ default: () => <div>Recovered</div> });
+  const Panel = createRetryableLazy(load, () => <div>Loading</div>);
+  const { rerender } = render(<Panel />);
+  rerender(<div>Other panel</div>);
+  await act(async () => { reject(new Error('Offline')); });
+  expect(screen.getByText('Other panel')).toBeInTheDocument();
+  expect(load).toHaveBeenCalledTimes(1);
+  rerender(<Panel />);
+  expect(await screen.findByText('Recovered')).toBeInTheDocument();
   expect(load).toHaveBeenCalledTimes(2);
 });

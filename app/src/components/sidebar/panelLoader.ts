@@ -17,21 +17,22 @@ export function failedPanelAsset(name: PanelName, error: unknown): string | unde
   return matches[0];
 }
 
-export function createLazyPanel<Name extends PanelName, Panel extends ComponentType>(
+export function createLazyPanel<Name extends PanelName, Props extends object>(
   name: Name,
-  load: () => Promise<Record<Name, Panel>>,
+  load: () => Promise<Record<Name, ComponentType<Props>>>,
+  Fallback: ComponentType,
 ) {
   let asset: string | undefined;
   let attempt = 0;
-  return createRetryableLazy<Panel>(async () => {
-    // Chromium remembers failed imports by URL even after React.lazy resets.
+  return createRetryableLazy<Props>(async () => {
+    // Chromium remembers failed imports by URL even after the panel remounts.
     // Change the URL only on a subsequent open, never in an automatic loop.
-    const module: Record<Name, Panel> = asset
+    const module: Record<Name, ComponentType<Props>> = asset
       ? await import(/* @vite-ignore */ `${asset}?retry=${++attempt}`)
       : await load().catch((error: unknown) => {
         asset = failedPanelAsset(name, error);
         throw error;
       });
     return { default: module[name] };
-  });
+  }, Fallback);
 }

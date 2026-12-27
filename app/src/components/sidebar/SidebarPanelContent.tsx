@@ -1,4 +1,4 @@
-import { createElement, Suspense, useCallback, useContext, useReducer } from 'react';
+import { Suspense, useCallback, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -10,12 +10,12 @@ import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MenuDesignContext } from './menuDesign';
 import { createLazyPanel } from './panelLoader';
 
-const getTracksPanel = createLazyPanel('TracksPanel', () => import('./TracksPanel'));
-const getJourneyPanel = createLazyPanel('JourneyPanel', () => import('./JourneyPanel'));
-const getAnnotationsPanel = createLazyPanel('AnnotationsPanel', () => import('./AnnotationsPanel'));
-const getPicturesPanel = createLazyPanel('PicturesPanel', () => import('./PicturesPanel'));
-const getExportPanel = createLazyPanel('ExportPanel', () => import('./ExportPanel'));
-const getSettingsPanel = createLazyPanel('SettingsPanel', () => import('./SettingsPanel'));
+const TracksPanel = createLazyPanel('TracksPanel', () => import('./TracksPanel'), PanelFallback);
+const JourneyPanel = createLazyPanel('JourneyPanel', () => import('./JourneyPanel'), PanelFallback);
+const AnnotationsPanel = createLazyPanel('AnnotationsPanel', () => import('./AnnotationsPanel'), PanelFallback);
+const PicturesPanel = createLazyPanel('PicturesPanel', () => import('./PicturesPanel'), PanelFallback);
+const ExportPanel = createLazyPanel('ExportPanel', () => import('./ExportPanel'), PanelFallback);
+const SettingsPanel = createLazyPanel('SettingsPanel', () => import('./SettingsPanel'), PanelFallback);
 
 function PanelFallback() {
   const { t } = useI18n();
@@ -34,13 +34,13 @@ const panelRegistry: Record<
   AppState['activePanel'],
   (desktop: boolean) => ReactNode
 > = {
-  tracks: () => createElement(getTracksPanel()),
-  journey: () => createElement(getJourneyPanel()),
-  annotations: () => createElement(getAnnotationsPanel()),
-  pictures: () => createElement(getPicturesPanel()),
-  export: () => createElement(getExportPanel()),
-  settings: (desktop) => createElement(getSettingsPanel(), { section: desktop ? 'map' : 'all' }),
-  camera: (desktop) => createElement(getSettingsPanel(), { section: desktop ? 'camera' : 'all' }),
+  tracks: () => <TracksPanel />,
+  journey: () => <JourneyPanel />,
+  annotations: () => <AnnotationsPanel />,
+  pictures: () => <PicturesPanel />,
+  export: () => <ExportPanel />,
+  settings: (desktop) => <SettingsPanel section={desktop ? 'map' : 'all'} />,
+  camera: (desktop) => <SettingsPanel section={desktop ? 'camera' : 'all'} />,
 };
 
 export function SidebarPanelContent() {
@@ -48,8 +48,6 @@ export function SidebarPanelContent() {
   const activePanel = useAppStore((state) => state.activePanel);
   const canSave = useAppStore((state) => hasUnsavedProjectContent(state));
   const desktop = useContext(MenuDesignContext) === 'new';
-  // Read the new lazy wrapper without remounting the boundary that owns keyboard focus.
-  const [, handleRetry] = useReducer((attempt: number) => attempt + 1, 0);
   const renderPanel = panelRegistry[activePanel];
 
   const handleSave = useCallback(async () => {
@@ -69,7 +67,6 @@ export function SidebarPanelContent() {
         savingLabel={t('projectFile.saving')}
         saveErrorMessage={t('sidebar.panelSaveError')}
         canSave={canSave}
-        onRetry={handleRetry}
         onSave={handleSave}
       >
         <Suspense fallback={<PanelFallback />}>{renderPanel(desktop)}</Suspense>

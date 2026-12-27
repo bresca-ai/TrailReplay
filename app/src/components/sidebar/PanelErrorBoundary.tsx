@@ -12,7 +12,6 @@ type Props = {
   savingLabel?: string;
   saveErrorMessage?: string;
   canSave?: boolean;
-  onRetry?: () => void;
   onSave?: () => Promise<void> | void;
 };
 
@@ -53,7 +52,6 @@ export class PanelErrorBoundary extends Component<Props, State> {
   private handleRetry = () => {
     this.restoreRetryFocus = document.activeElement === this.retryButton.current;
     this.setState({ failed: false, saveFailed: false });
-    this.props.onRetry?.();
   };
 
   private handleSave = async () => {
@@ -71,7 +69,7 @@ export class PanelErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children;
-    const canRetry = Boolean(this.props.onRetry && this.props.retryLabel);
+    const canRetry = Boolean(this.props.retryLabel);
     const canSave = Boolean(this.props.canSave && this.props.onSave && this.props.saveLabel);
     return (
       <div role="alert" className="space-y-3 rounded-xl border border-[var(--evergreen)]/20 p-4 text-sm text-[var(--evergreen)]">
