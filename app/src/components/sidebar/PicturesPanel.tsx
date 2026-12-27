@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
@@ -159,6 +159,8 @@ export function PicturesPanel() {
     });
   }, [t]);
 
+  const pickerId = useId();
+  const pickerLabel = activeTab === 'pictures' ? t('media.dragDropPictures') : t('media.dragDropVideos');
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     onDropRejected,
@@ -217,7 +219,7 @@ export function PicturesPanel() {
         {...folderAttribute}
       />
       {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">
+      <div role="group" aria-label={t('sidebar.tabs.pictures')} className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">
         {mediaTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -226,6 +228,7 @@ export function PicturesPanel() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveTab(tab.id)}
               className={`
                 relative flex min-h-11 items-center justify-center gap-1.5 rounded-md px-1 py-2 text-center transition-colors
@@ -245,30 +248,30 @@ export function PicturesPanel() {
       
       {/* Upload Area */}
       {activeTab !== 'annotations' && <div
-        {...getRootProps()}
+        {...getRootProps({
+          role: 'button',
+          'aria-label': pickerLabel,
+          'aria-describedby': activeTab === 'videos' ? `${pickerId}-browse ${pickerId}-sound` : `${pickerId}-browse`,
+        })}
         className={`
           tr-dropzone p-4
           ${isDragActive ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]' : ''}
         `}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-hidden': true })} />
         {activeTab === 'pictures' ? (
           <ImageIcon className="w-8 h-8 mx-auto mb-2 text-[var(--evergreen-60)]" />
         ) : (
           <Video className="w-8 h-8 mx-auto mb-2 text-[var(--evergreen-60)]" />
         )}
         <p className="text-sm font-medium text-[var(--evergreen)]">
-          {isDragActive
-            ? t('media.dropFiles')
-            : activeTab === 'pictures'
-              ? t('media.dragDropPictures')
-              : t('media.dragDropVideos')}
+          {isDragActive ? t('media.dropFiles') : pickerLabel}
         </p>
-        <p className="text-xs text-[var(--evergreen-60)] mt-1">
+        <p id={`${pickerId}-browse`} className="text-xs text-[var(--evergreen-60)] mt-1">
           {t('media.dropBrowse')}
         </p>
         {activeTab === 'videos' && (
-          <p className="text-[11px] text-[var(--evergreen-60)] mt-2">{t('media.videoNoSound')}</p>
+          <p id={`${pickerId}-sound`} className="text-[11px] text-[var(--evergreen-60)] mt-2">{t('media.videoNoSound')}</p>
         )}
       </div>}
       

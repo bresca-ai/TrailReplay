@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { openAnnotationEditor } from '@/utils/annotationEditorNavigation';
 import { useAppStore } from '@/store/useAppStore';
@@ -30,4 +30,24 @@ it('opens the requested annotation even when photos are present', () => {
   openAnnotationEditor('note');
   render(<PicturesPanel />);
   expect(screen.getByText('Bike section').closest('details')).toHaveAttribute('open');
+});
+
+it('exposes the selected media type and one matching file chooser', () => {
+  useAppStore.getState().reset();
+  useAppStore.getState().setSettings({ language: 'en' });
+  render(<PicturesPanel />);
+  const tabs = within(screen.getByRole('group', { name: 'Media' }));
+  const selected = (name: string) => {
+    expect(tabs.getAllByRole('button', { pressed: true })).toHaveLength(1);
+    expect(tabs.getByRole('button', { name, pressed: true })).toBeInTheDocument();
+  };
+  selected('Pictures');
+  expect(screen.getByRole('button', { name: 'Drag & drop pictures' })).toHaveAttribute('tabindex', '0');
+  expect(screen.queryByRole('button', { name: 'file upload' })).toBeNull();
+  fireEvent.click(tabs.getByRole('button', { name: 'Videos' }));
+  selected('Videos');
+  expect(screen.getByRole('button', { name: 'Drag & drop videos' })).toHaveAttribute('tabindex', '0');
+  fireEvent.click(tabs.getByRole('button', { name: 'Annotations' }));
+  selected('Annotations');
+  expect(screen.queryByRole('button', { name: /Drag & drop/ })).toBeNull();
 });
