@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { CropPreviewMetrics } from '@/utils/crop';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
 import { useAppStore } from '@/store/useAppStore';
+import { useMapResolution } from '@/utils/actionClip';
 import { useI18n } from '@/i18n/useI18n';
 import { comparisonDistanceAtPrimary, getRouteComparisonPlan } from '@/utils/routeComparisonPlayback';
 import { interpolateTrackPoint } from '@/utils/gpx/interpolateTrackPoint';
@@ -25,7 +26,7 @@ function VisibleRouteOverview({ containerSize, frame }: Props) {
   const settings = useAppStore(state => state.settings);
   const setSettings = useAppStore(state => state.setSettings);
   const isExporting = useAppStore(state => state.isExporting);
-  const exportResolution = useAppStore(state => state.videoExportSettings.resolution);
+  const exportResolution = useMapResolution();
   const comparisons = useAppStore(state => state.comparisonTracks);
   const comparisonMode = useAppStore(state => state.comparisonMode);
   const comparisonThreshold = useAppStore(state => state.comparisonThresholdMeters);

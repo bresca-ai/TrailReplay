@@ -64,7 +64,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
     applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
-    waitForVideoPopup,
+    waitForVideoPopup, prepareActionClip, actionClipHeldMsRef, mapSettings,
   } = useVideoExportRecorderCore(options);
 
   const exportTimingRef = useRef<ReturnType<typeof startExportTiming> | null>(null);
@@ -307,6 +307,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     coverFrameStartTimeRef.current = null;
 
     let encodedDurationMs = 0;
+    actionClipHeldMsRef.current = 0;
     const shownPictureIds = new Set<string>();
     const shownVideoIds = new Set<string>();
     let previousProgress = 0;
@@ -393,6 +394,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       await waitForExportFrame();
 
       if (!isRecordingRef.current || recordingCancelledRef.current) break;
+      await prepareActionClip(encodedDurationMs + frameDurationMs);
       captureFrame(encodedDurationMs + frameDurationMs);
       // Match the original `(fixedBase + frameIndex * frameDurationMs)`
       // Advance the timestamp before encoding so the first route frame
@@ -504,7 +506,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
     }
 
     if (!recordingCancelledRef.current) finishRecording();
-  }, [captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, jumpToRouteProgress, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
+  }, [actionClipHeldMsRef, prepareActionClip, captureDeterministicPhase, captureFrame, capturePictureHold, captureVideoHold, coverFrameStartTimeRef, describeRecordingStage, drawVideoCoverFrame, encodeWebCodecsFrame, finishRecording, isRecordingRef, jumpToRouteProgress, mp4EncoderRef, pictures, recordingCancelledRef, setExportProgress, setExportStage, setIsDeterministicExport, setStudioMapTime, t, videoExportSettings, videos, waitForExportFrame, waitForMapFrame, waitForVideoPopup]);
 
   useEffect(() => {
     if (!isRecordingRef.current) return;
@@ -771,7 +773,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
         image.src = VIDEO_LOGO_URL;
       });
 
-      await updateOverlayAsync(width, height);
+      await updateOverlayAsync(mapSettings.resolution.width, mapSettings.resolution.height);
 
       setExportStage(t('export.stageResetting'));
       const exportSpeed = useAppStore.getState().playback.speed;
@@ -949,7 +951,7 @@ export function useVideoExportRecorder(options: UseVideoExportRecorderOptions = 
       }
       setUseWebCodecs(false);
     }
-  }, [actualFormat, applyStudioMapSettings, cachedLogoRef, cameraSettings, coverFrameStartTimeRef, drawVideoCoverFrame, exportProfileMetadata, finishRecording, hiddenMsRef, hiddenSinceRef, includeElevation, includeStats, isRecordingRef, journeySegments, language, loadCoverImage, prepareAnimatedMarkerFrames, loadHtml2Canvas, mapStyle, mp4EncoderRef, pictures.length, play, playback.totalDuration, preloadExportOpeningTiles, recordedChunksRef, recordingCancelledRef, recordingCanvasRef, recordingContextRef, recordingStartTimeRef, requestScreenWakeLock, resetOverlayCapture, resetPlayback, restoreStudioMapSettings, restoreStudioMapTime, runDeterministicExport, setCinematicPlayed, setExportProgress, setExportStage, setExportedBlob, setIsDeterministicExport, setIsExporting, setSpeed, setStudioDeliveryError, setStudioDeliveryStatus, setUseWebCodecs, setupMediaRecorderFallback, show3DTerrain, startFrameCapture, studioDelivery, studioDeliveryJobRef, studioQualityRef, studioStatsRef, studioSupported, t, tracks.length, updateOverlayAsync, useWebCodecsRef, videoExportSettings]);
+  }, [mapSettings, actualFormat, applyStudioMapSettings, cachedLogoRef, cameraSettings, coverFrameStartTimeRef, drawVideoCoverFrame, exportProfileMetadata, finishRecording, hiddenMsRef, hiddenSinceRef, includeElevation, includeStats, isRecordingRef, journeySegments, language, loadCoverImage, prepareAnimatedMarkerFrames, loadHtml2Canvas, mapStyle, mp4EncoderRef, pictures.length, play, playback.totalDuration, preloadExportOpeningTiles, recordedChunksRef, recordingCancelledRef, recordingCanvasRef, recordingContextRef, recordingStartTimeRef, requestScreenWakeLock, resetOverlayCapture, resetPlayback, restoreStudioMapSettings, restoreStudioMapTime, runDeterministicExport, setCinematicPlayed, setExportProgress, setExportStage, setExportedBlob, setIsDeterministicExport, setIsExporting, setSpeed, setStudioDeliveryError, setStudioDeliveryStatus, setUseWebCodecs, setupMediaRecorderFallback, show3DTerrain, startFrameCapture, studioDelivery, studioDeliveryJobRef, studioQualityRef, studioStatsRef, studioSupported, t, tracks.length, updateOverlayAsync, useWebCodecsRef, videoExportSettings]);
 
   // `requestAnimationFrame` does not fire while the tab is hidden, so the whole
   // export — standard and studio alike — stalls until the user comes back.

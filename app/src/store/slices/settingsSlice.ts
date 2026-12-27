@@ -14,6 +14,8 @@ type SettingsSlice = Pick<
   | 'videoExportSettings'
   | 'socialShareSettings'
   | 'videoCoverImageUrl'
+  | 'actionClip'
+  | 'setActionClip'
   | 'isExporting'
   | 'isDeterministicExport'
   | 'exportProgress'
@@ -46,6 +48,7 @@ export const createSettingsSlice: AppSliceCreator<SettingsSlice> = (set) => ({
   videoExportSettings: createDefaultVideoExportSettings(),
   socialShareSettings: createDefaultSocialShareSettings(),
   videoCoverImageUrl: null,
+  actionClip: null,
   exportSubMode: 'video',
   showReelsOverlay: false,
   isExporting: false,
@@ -98,6 +101,12 @@ export const createSettingsSlice: AppSliceCreator<SettingsSlice> = (set) => ({
   setVideoCoverImageUrl: (url) =>
     set((state) => {
       state.videoCoverImageUrl = url;
+    }),
+
+  setActionClip: (clip) =>
+    set((state) => {
+      if (state.actionClip && state.actionClip.url !== clip?.url) URL.revokeObjectURL(state.actionClip.url);
+      state.actionClip = clip;
     }),
 
   setShowReelsOverlay: (show) => set((state) => { state.showReelsOverlay = show; }),

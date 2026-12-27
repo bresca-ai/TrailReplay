@@ -1,6 +1,7 @@
 import type { AspectRatio, SocialShareAspectRatio } from '@/types';
 
-export type CropRatio = AspectRatio | SocialShareAspectRatio;
+/** A named shape, or width divided by height. */
+export type CropRatio = AspectRatio | SocialShareAspectRatio | number;
 
 export type CropPreviewMetrics = {
   left: number;
@@ -40,6 +41,7 @@ const MIN_EXPORT_FIT_MARGIN_PX = 24;
 const EXPORT_FIT_MARGIN_RATIO = 0.05;
 
 export function getAspectRatioValue(ratio: CropRatio) {
+  if (typeof ratio === 'number') return ratio;
   if (ratio === '16:9') return 16 / 9;
   if (ratio === '1:1') return 1;
   if (ratio === '4:5') return 4 / 5;

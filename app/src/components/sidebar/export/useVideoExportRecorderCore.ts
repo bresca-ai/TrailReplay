@@ -6,6 +6,7 @@ import { calculateCurrentLiveStats } from '@/components/stats/liveStats';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
+import { ACTION_CLIP_SELECTOR, drawActionClip, getActionClipLayout, getActionClipTime, getMapResolution, seekActionClip } from '@/utils/actionClip';
 import type { StatId } from '@/types';
 import { getActivityIconBackingUrl, getActivityIconOption, isSvgActivityIcon } from '@/utils/activityIcons';
 import { interpolateTrackPoint } from '@/utils/gpx/interpolateTrackPoint';
@@ -307,6 +308,13 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     includeStats,
   });
 
+  const actionClip = useAppStore((state) => state.actionClip);
+  // The map keeps its own drawing code: with a clip it simply gets a smaller frame.
+  const mapSettings = useMemo(() => ({
+    ...videoExportSettings, resolution: getMapResolution(videoExportSettings.resolution, actionClip),
+  }), [actionClip, videoExportSettings]);
+  const actionClipHeldMsRef = useRef(0);
+
   const recordingCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const recordingContextRef = useRef<CanvasRenderingContext2D | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -425,13 +433,23 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       && drawVideoCoverFrame()
     ) return;
     if (mapGlobalRef.current) {
-      assertExportCanvasUsable(mapGlobalRef.current, videoExportSettings.resolution);
+      assertExportCanvasUsable(mapGlobalRef.current, mapSettings.resolution);
     }
     const profileStartedAt = isExportProfilingEnabled() ? performance.now() : 0;
-    drawExportFrame({
+    const context = recordingContextRef.current;
+    const split = actionClip && context ? getActionClipLayout(videoExportSettings.resolution, actionClip.share) : null;
+    if (split && context) {
+      drawActionClip(context, document.querySelector<HTMLVideoElement>(ACTION_CLIP_SELECTOR), split.clip);
+      context.save();
+      context.beginPath();
+      context.rect(split.map.x, split.map.y, split.map.width, split.map.height);
+      context.clip();
+      context.translate(split.map.x, split.map.y);
+    }
+    try { drawExportFrame({
       recordingCanvasRef,
       recordingContextRef,
-      videoExportSettings,
+      videoExportSettings: mapSettings,
       cachedOverlayRef,
       cachedPopupOverlayRef,
       drawPicturePopup,
@@ -449,11 +467,25 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       overlayRefreshIntervalMs,
       updateOverlayAsync,
       t,
-    });
+    }); } finally { if (split) context?.restore(); }
     if (profileStartedAt > 0) {
       markExportProfileStage('frameComposite', performance.now() - profileStartedAt);
     }
-  }, [cachedOverlayRef, cachedPopupOverlayRef, drawElevationProgress, drawStatsValues, drawVideoCoverFrame, drawVideoFrame, getTrackLabel, overlayBusyRef, overlayFramesSinceRefreshRef, overlayLastUpdateRef, overlayRefreshIntervalMs, preloadSvgMarkerIcon, t, updateOverlayAsync, videoExportSettings]);
+  }, [actionClip, cachedOverlayRef, cachedPopupOverlayRef, drawElevationProgress, drawStatsValues, drawVideoCoverFrame, drawVideoFrame, getTrackLabel, overlayBusyRef, overlayFramesSinceRefreshRef, overlayLastUpdateRef, overlayRefreshIntervalMs, preloadSvgMarkerIcon, t, updateOverlayAsync, mapSettings, videoExportSettings]);
+
+  /** Shows the clip frame for an encoded timestamp. The clip rests while a photo or video holds the replay. */
+  const prepareActionClip = useCallback(async (timestampMs: number) => {
+    if (!actionClip) return;
+    const video = document.querySelector<HTMLVideoElement>(ACTION_CLIP_SELECTOR);
+    if (!video) throw new Error(t('export.clipUnsupported'));
+    const elapsedMs = timestampMs - (videoExportSettings.includeCover ? 1000 : 0) - actionClipHeldMsRef.current;
+    try {
+      await seekActionClip(video, getActionClipTime(elapsedMs / 1000, actionClip.durationSeconds), 0.5 / videoExportSettings.fps);
+    } catch (error) {
+      console.warn('Clip frame failed during export', error);
+      throw new Error(t('export.clipFailed'), { cause: error });
+    }
+  }, [actionClip, t, videoExportSettings.fps, videoExportSettings.includeCover]);
 
   // When encoding via WebCodecs, push the freshly drawn canvas to the encoder.
   // No-op for the MediaRecorder path, which samples the canvas stream itself.
@@ -709,7 +741,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       // stalls 400ms waiting for tile fade animations to settle.
       disableRasterFade: state.videoExportSettings.qualityMode === 'studio' || state.settings.show3DBuildings,
       mapStyle: state.settings.mapStyle,
-      resolution: state.videoExportSettings.resolution,
+      resolution: getMapResolution(state.videoExportSettings.resolution, state.actionClip),
     });
   }, []);
 
@@ -886,6 +918,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         await waitForMapFrame();
       }
       if (!isRecordingRef.current || recordingCancelledRef.current) break;
+      await prepareActionClip(frame.timestampMs);
       captureFrame(frame.timestampMs);
       await encodeWebCodecsFrame(frame.timestampMs * 1000);
       if (!studioQualityRef.current && !useAppStore.getState().settings.show3DBuildings && frameIndex < frames.length - 1) {
@@ -900,7 +933,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
         }
       }
     }
-  }, [captureFrame, encodeWebCodecsFrame, setStudioMapTime, videoExportSettings.fps, waitForMapFrame, waitForMapSettled]);
+  }, [captureFrame, encodeWebCodecsFrame, prepareActionClip, setStudioMapTime, videoExportSettings.fps, waitForMapFrame, waitForMapSettled]);
 
   // Holds on a picture popup for `durationMs`, forcing a fresh DOM-overlay
   // capture every single encoded frame instead of the ~12fps throttle
@@ -921,7 +954,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       timestampOffsetMs,
       videoExportSettings.fps,
     );
-    const { width: recordW, height: recordH } = videoExportSettings.resolution;
+    const { width: recordW, height: recordH } = mapSettings.resolution;
     const phaseStartTime = performance.now();
 
     for (const [frameIndex, frame] of frames.entries()) {
@@ -946,8 +979,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       }
     }
 
-    return frames.at(-1)?.elapsedMs ?? 0;
-  }, [captureFrame, encodeWebCodecsFrame, updateOverlayAsync, videoExportSettings.fps, videoExportSettings.resolution]);
+    const heldMs = frames.at(-1)?.elapsedMs ?? 0;
+    actionClipHeldMsRef.current += heldMs;
+    return heldMs;
+  }, [captureFrame, encodeWebCodecsFrame, updateOverlayAsync, videoExportSettings.fps, mapSettings.resolution]);
 
   /** Blocks until the popup's clip has actually decoded the frame asked for. */
   const waitForVideoSeek = useCallback(async (targetSeconds: number, toleranceSeconds: number) => {
@@ -983,7 +1018,7 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       timestampOffsetMs,
       videoExportSettings.fps,
     );
-    const { width: recordW, height: recordH } = videoExportSettings.resolution;
+    const { width: recordW, height: recordH } = mapSettings.resolution;
     // A seek lands on a decoded frame, which for a variable-frame-rate phone
     // clip need not be the exact instant asked for.
     const seekTolerance = Math.max(0.1, (frameDurationMs / 1000) * 2);
@@ -1003,8 +1038,10 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
       await encodeWebCodecsFrame(frame.timestampMs * 1000);
     }
 
-    return frames.at(-1)?.elapsedMs ?? 0;
-  }, [captureFrame, encodeWebCodecsFrame, updateOverlayAsync, videoExportSettings.fps, videoExportSettings.resolution, waitForVideoSeek]);
+    const heldMs = frames.at(-1)?.elapsedMs ?? 0;
+    actionClipHeldMsRef.current += heldMs;
+    return heldMs;
+  }, [captureFrame, encodeWebCodecsFrame, updateOverlayAsync, videoExportSettings.fps, mapSettings.resolution, waitForVideoSeek]);
 
   /**
    * Waits for the popup the store just asked for to exist and to have decoded
@@ -1067,6 +1104,6 @@ export function useVideoExportRecorderCore(options: UseVideoExportRecorderOption
     hiddenMsRef, studioDeliveryJobRef, captureFrame, encodeWebCodecsFrame, startFrameCapture, waitForMapFrame, waitForExportFrame,
     loadCoverImage, prepareAnimatedMarkerFrames, drawVideoCoverFrame, coverFrameStartTimeRef,
     applyStudioMapSettings, restoreStudioMapSettings, setStudioMapTime, restoreStudioMapTime, requestScreenWakeLock, preloadExportOpeningTiles, jumpToRouteProgress, captureDeterministicPhase, capturePictureHold, captureVideoHold,
-    waitForVideoPopup,
+    waitForVideoPopup, prepareActionClip, actionClipHeldMsRef, mapSettings,
   };
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useProjectFile } from '@/hooks/useProjectFile';
+import { ActionClipSettings } from './export/ActionClipSettings';
 import { CloudRenderCard } from './export/CloudRenderCard';
 import { isHeadlessRenderMode, registerHeadlessExportStarter } from '@/utils/headlessRenderBridge';
 import { getResolution } from './export/exportConfig';
@@ -27,6 +28,7 @@ export function ExportPanel() {
   const setShowReelsOverlay = useAppStore((state) => state.setShowReelsOverlay);
   const setExportMode = useAppStore((state) => state.setExportSubMode);
   const tracks = useAppStore((state) => state.tracks);
+  const hasActionClip = useAppStore((state) => state.actionClip !== null);
   const isAppExporting = useAppStore((state) => state.isExporting);
   const journeyName = useAppStore((state) => state.journey?.name);
   const updateJourneyName = useAppStore((state) => state.updateJourneyName);
@@ -184,6 +186,8 @@ export function ExportPanel() {
           />
           {exportedBlob && !isExporting && <p className="text-xs text-[var(--evergreen-60)]">{t('export.resultSettingsLocked')}</p>}
 
+          {!exportedBlob && <ActionClipSettings disabled={isExporting} />}
+
           {(!exportedBlob || videoExportSettings.includeCover) && (
             <div className="rounded-xl border border-[var(--evergreen)]/15 bg-[var(--evergreen)]/[0.03] p-3 text-[var(--evergreen)]">
               <label className="flex cursor-pointer items-start gap-2.5">
@@ -338,7 +342,10 @@ export function ExportPanel() {
             </div>
           )}
 
-          <CloudRenderCard disabled={isExporting || playback.totalDuration === 0} t={t} />
+          {/* The cloud receives the project file, which cannot carry the clip. */}
+          {hasActionClip
+            ? <p className="text-xs leading-5 text-[var(--evergreen-60)]">{t('export.clipNoCloud')}</p>
+            : <CloudRenderCard disabled={isExporting || playback.totalDuration === 0} t={t} />}
 
           {exportedBlob && !isExporting && (
             <div className="space-y-3">

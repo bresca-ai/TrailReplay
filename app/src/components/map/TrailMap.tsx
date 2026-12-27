@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { PaintedTrailMarker } from '@/utils/paintedTrailMarker';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAppStore } from '@/store/useAppStore';
+import { useMapResolution } from '@/utils/actionClip';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
 import { useStartLocationLevels } from '@/hooks/useStartLocationLevels';
 import { usePreparedCinematicCameraKeyframes } from '@/hooks/useCinematicCameraKeyframes';
@@ -157,6 +158,7 @@ export function TrailMap(_props: TrailMapProps) {
     ? tracks.find((t) => t.id === currentSegment.segment.trackId)?.name
     : activeTrack?.name;
   const followBehindZoomLevel = cameraSettings.followBehindZoomLevel;
+  const mapResolution = useMapResolution();
   const cinematicKeyframes = usePreparedCinematicCameraKeyframes(cameraPathCoordinates);
   const cameraMode = resolveReplayCameraMode(cameraSettings.mode, cinematicKeyframes.filter((frame) => frame.scope !== 'local').length);
   const [terrainViewportHeight, setTerrainViewportHeight] = useState(720);
@@ -284,7 +286,7 @@ export function TrailMap(_props: TrailMapProps) {
     annotationMarkerScale,
     annotationTextScale,
     exportFrame: _props.exportFrame,
-    exportResolution: isExporting ? useAppStore.getState().videoExportSettings.resolution : undefined,
+    exportResolution: isExporting ? mapResolution : undefined,
   });
 
   useRouteLandmarksLayer({

@@ -2,6 +2,7 @@ import { useContext, useMemo, useRef } from 'react';
 import { MenuDesignContext } from '@/components/sidebar/menuDesign';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
+import { useMapResolution } from '@/utils/actionClip';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
 import { convertElevation, formatDistance, formatElevation } from '@/utils/units';
 import { getFrameAdornmentScale, type CropPreviewMetrics } from '@/utils/crop';
@@ -33,9 +34,8 @@ export function MapElevationProfile({ className = '', exportFrame = null }: MapE
   const activePanel = useAppStore((state) => state.activePanel);
   const panelOpen = useAppStore((state) => state.isSidebarOpen);
   const newMenu = useContext(MenuDesignContext) === 'new';
-  const videoExportSettings = useAppStore((state) => state.videoExportSettings);
   const setSettings = useAppStore((state) => state.setSettings);
-  const exportAspectRatio = videoExportSettings.aspectRatio;
+  const mapResolution = useMapResolution();
 
   // Use computed journey for multi-track support
   const {
@@ -276,7 +276,7 @@ export function MapElevationProfile({ className = '', exportFrame = null }: MapE
       }
     : null;
   const profileHeightScale = Math.max(0.5, Math.min(3, settings.elevationProfileHeight ?? 1));
-  const isNonWideExportPreview = isExportPreview && exportAspectRatio !== '16:9';
+  const isNonWideExportPreview = isExportPreview && mapResolution.width <= mapResolution.height;
   const labelOverflowPadding = isNonWideExportPreview ? 24 : 18;
   const exportProfileStyle = exportFrame
     ? {

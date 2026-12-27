@@ -71,6 +71,8 @@ export function createAppStore() {
           state.videoExportSettings = createDefaultVideoExportSettings();
           state.socialShareSettings = createDefaultSocialShareSettings();
           state.videoCoverImageUrl = null;
+          if (state.actionClip) URL.revokeObjectURL(state.actionClip.url);
+          state.actionClip = null;
           state.studioDeliveryEmail = '';
           state.isExporting = false;
           state.exportProgress = 0;
