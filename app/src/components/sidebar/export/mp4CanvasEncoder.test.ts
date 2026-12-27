@@ -141,7 +141,7 @@ describe('createMp4CanvasEncoder', () => {
     expect(muxerState.options?.fastStart).toEqual({ expectedVideoChunks: 900 });
   });
 
-  it('requests quality VBR with discarded alpha and exposes the selected config', async () => {
+  it('requests realtime VBR (no B-frames) with discarded alpha and exposes the selected config', async () => {
     const encoder = await createMp4CanvasEncoder({
       width: 1920,
       height: 1080,
@@ -151,7 +151,7 @@ describe('createMp4CanvasEncoder', () => {
 
     expect(muxerState.configuredConfig).toMatchObject({
       codec: 'avc1.64002A',
-      latencyMode: 'quality',
+      latencyMode: 'realtime',
       bitrateMode: 'variable',
       alpha: 'discard',
       framerate: 60,
