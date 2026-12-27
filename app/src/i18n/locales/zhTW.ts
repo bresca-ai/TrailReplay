@@ -323,6 +323,7 @@ export const zhTW = {
     relinkFile: '重新連結檔案', relinkFolder: { pictures: '{count} 張圖片缺少連結', videos: '{count} 部影片缺少連結', hint: '點擊此處,即可將所有未連結的項目連結到本機資料夾中的檔案。' }, placeholderFile: '尚未附加檔案（由已儲存的專案還原）', previewPicture: '預覽照片', trailAlt: '路線', gps: 'GPS', timestamp: '時間', manual: '手動', unsupportedFile: '{name} 不是照片或影片。', videoUnreadable: '瀏覽器無法播放 {name}，因此未加入。請試用 MP4（H.264）檔案。', videoUnavailable: '無法顯示影片', videoMoveToPlayhead: '移至目前播放位置', videoSeekTo: '跳至這段影片的位置', videoNoSound: '影片片段在重播與匯出影片中均以靜音播放。',
     percentOfJourney: '旅程的 {percent}%', displayDuration: '顯示 {seconds} 秒', editDuration: '編輯顯示時間', pictureAnnotationLabel: '照片小註記', pictureAnnotationHint: '寫下簡短的片刻或地點說明…', displayFor: '顯示時間：', seconds: '秒', trailPictureAlt: '旅途照片', imageUnavailable: '無法顯示圖片',
     bulkOnMap: "放在地圖上",
+    bulkMapHint: "點一下地圖以放置所選項目",
     bulkCancelMap: "取消地圖定位",
     timelineTitle: "媒體時間軸",
     timelineHint: "拖曳媒體以放置或移動",

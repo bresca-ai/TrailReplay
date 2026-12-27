@@ -26,6 +26,12 @@ module, retry requests the same fingerprint with a fresh query. If the file
 has expired, a shared dependency failed or the browser cannot identify the
 module, save the project before reloading.
 
+On a narrow preview, select a photo without GPS data and choose **Place on
+map**. The media drawer should close, leaving the map, the selection count and
+**Cancel map placement** accessible. Cancel with the keyboard and check the
+selection and coordinate input. Start again and tap the map to place the
+photo. Reopen Media to check the result. At desktop width the panel stays open.
+
 ## Before a release
 
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.

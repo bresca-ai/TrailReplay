@@ -829,6 +829,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     trailPictureAlt: 'Photo du parcours',
     imageUnavailable: 'Image indisponible',
     bulkOnMap: "Placer sur la carte",
+    bulkMapHint: "Touchez la carte pour placer la sélection",
     bulkCancelMap: "Annuler le placement sur la carte",
     timelineTitle: "Chronologie des médias",
     timelineHint: "Faites glisser les médias pour les placer ou les déplacer",

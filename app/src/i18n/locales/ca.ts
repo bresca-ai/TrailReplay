@@ -829,6 +829,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     trailPictureAlt: 'Foto de la ruta',
     imageUnavailable: 'Imatge no disponible',
     bulkOnMap: "Col·loca al mapa",
+    bulkMapHint: "Toca el mapa per col·locar la selecció",
     bulkCancelMap: "Cancel·la la ubicació al mapa",
     timelineTitle: "Línia de temps de mitjans",
     timelineHint: "Arrossega els fitxers per col·locar-los o moure’ls",

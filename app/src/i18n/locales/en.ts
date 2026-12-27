@@ -840,6 +840,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     trailPictureAlt: 'Trail picture',
     imageUnavailable: 'Image unavailable',
     bulkOnMap: "Place on map",
+    bulkMapHint: "Tap the map to place your selection",
     bulkCancelMap: "Cancel map placement",
     timelineTitle: "Media timeline",
     timelineHint: "Drag media to place or move it",
