@@ -4,8 +4,6 @@ on:
   workflow_run:
     workflows: [Request approved fork preview]
     types: [completed]
-  pull_request_target:
-    types: [closed]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -146,8 +144,16 @@ jobs:
     name: Mirror approved fork commit
     if: >-
       github.event_name == 'workflow_run' &&
+      github.event.workflow.path == '.github/workflows/request-approved-fork-preview.yml' &&
+      github.event.workflow.id > 0 &&
+      github.event.workflow.id == github.event.workflow_run.workflow_id &&
+      github.event.workflow_run.event == 'pull_request_review' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.actor.login == 'alexalmansa'
+    # Serialize ref mutations and their live PR checks without displacing a pending close.
+    concurrency:
+      group: fork-preview-branches
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -208,23 +214,88 @@ jobs:
   cleanup:
     name: Remove mirrored preview branch
     if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.head.repo.full_name != github.repository
+      github.event_name == 'workflow_run' &&
+      github.event.workflow.path == '.github/workflows/request-approved-fork-preview.yml' &&
+      github.event.workflow.id > 0 &&
+      github.event.workflow.id == github.event.workflow_run.workflow_id &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id &&
+      github.event.workflow_run.head_repository.id != github.event.repository.id
+    concurrency:
+      group: fork-preview-branches
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       contents: write
     steps:
-      - name: Delete the managed preview branch when present
+      - name: Verify the closed fork PR and delete only its mirror
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          ref="repos/${GITHUB_REPOSITORY}/git/ref/heads/cloudflare-preview/pr-${PR_NUMBER}"
-          if ! gh api --method DELETE "$ref" >/dev/null 2>&1; then
-            # The branch may already be gone, including in a concurrent cleanup.
-            if gh api "$ref" >/dev/null 2>&1; then
-              echo "Could not delete ${ref}."
-              exit 1
-            fi
-          fi
+          node <<'NODE'
+          const { GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GH_TOKEN } = process.env
+          const { workflow, workflow_run: run, repository: base } =
+            JSON.parse(require('node:fs').readFileSync(GITHUB_EVENT_PATH, 'utf8'))
+
+          async function api(path, method = 'GET') {
+            // Pull metadata is public. Keep the existing contents-only token on ref calls.
+            const headers = path.startsWith('git/')
+              ? { Authorization: 'Bearer ' + GH_TOKEN }
+              : { 'Cache-Control': 'no-cache' }
+            return fetch('https://api.github.com/repos/' + GITHUB_REPOSITORY + '/' + path, {
+              method, headers, redirect: 'error', signal: AbortSignal.timeout(15000)
+            })
+          }
+
+          async function cleanup() {
+            // A fork can change the run title. Never use it as authority or shell input.
+            const match = /^Fork preview PR ([1-9][0-9]*)$/.exec(run.display_title)
+            const number = Number(match?.[1])
+            // Run paths can include an @ref suffix. The workflow path and ID are checked above.
+            if (!Number.isSafeInteger(number) || !Number.isSafeInteger(base.id) || base.id <= 0 ||
+                run.path.split('@', 1)[0] !== workflow.path || run.status !== 'completed' ||
+                base.full_name !== GITHUB_REPOSITORY || run.repository.id !== base.id ||
+                !Number.isSafeInteger(run.head_repository.id) || run.head_repository.id <= 0 ||
+                run.head_repository.id === base.id || !run.head_repository.full_name ||
+                !run.head_branch || !/^[0-9a-f]{40}$/.test(run.head_sha)) {
+              throw Error('Invalid fork preview source')
+            }
+            // GitHub may omit associations for forks. Reject any conflicting association.
+            if (run.pull_requests?.some(p => p.number !== number || p.base.repo.id !== base.id)) {
+              throw Error('Conflicting pull request association')
+            }
+
+            const ref = 'heads/cloudflare-preview/pr-' + number
+            const current = await api('git/ref/' + ref)
+            if (current.status === 404) return console.log('Mirror already absent')
+            if (current.status !== 200) throw Error('Ref lookup failed: ' + current.status)
+            const branch = await current.json()
+            if (branch.ref !== 'refs/' + ref || branch.object?.type !== 'commit') {
+              throw Error('Unexpected preview ref')
+            }
+
+            const response = await api('pulls/' + number)
+            if (response.status !== 200) throw Error('PR lookup failed: ' + response.status)
+            const pr = await response.json()
+            if (pr.state === 'open') return console.log('PR is open, keeping its mirror')
+            const matchesRevision = pr.head.sha === run.head_sha ||
+              (pr.merged === true && pr.merge_commit_sha === run.head_sha)
+            if (pr.number !== number || pr.state !== 'closed' || !matchesRevision ||
+                !(Date.parse(pr.closed_at) <= Date.parse(run.created_at)) ||
+                pr.base.repo.id !== base.id || pr.base.repo.full_name !== GITHUB_REPOSITORY ||
+                pr.head.repo?.fork !== true || pr.head.repo.id !== run.head_repository.id ||
+                pr.head.repo.full_name !== run.head_repository.full_name || pr.head.ref !== run.head_branch) {
+              throw Error('Could not verify closed fork PR')
+            }
+
+            const removed = await api('git/refs/' + ref, 'DELETE')
+            if (removed.status === 204) return console.log('Removed preview mirror for PR ' + number)
+            if ([404, 409, 422].includes(removed.status) &&
+                (await api('git/ref/' + ref)).status === 404) return console.log('Mirror already gone')
+            throw Error('Ref deletion failed: ' + removed.status)
+          }
+
+          cleanup().catch(error => { console.error(error.message); process.exitCode = 1 })
+          NODE

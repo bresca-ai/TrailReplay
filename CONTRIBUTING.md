@@ -32,6 +32,12 @@ Create a focused branch from `main`, explain the user impact, and include eviden
 
 Keep commits and pull requests small enough to review. Add or update tests for behavior changes. Changes that alter public behavior, configuration, privacy, deployment, or project-file compatibility need matching documentation.
 
+### Fork preview cleanup
+
+Closing an external PR signals the trusted preview workflow through a job with no permissions. The trusted job checks the source workflow, fork, branch, revision and current closed state with GitHub before removing only `cloudflare-preview/pr-<number>`. Approval and manual builds stay separate. A missing signal, unavailable fork metadata or a reopened PR can leave the mirror in place. Check the PR and exact mirror with a maintainer in that case. Do not enable `pull_request_target` to recover a missing signal.
+
+Run `node --test scripts/fork-preview.test.mjs` locally to check cleanup with synthetic GitHub responses. No fork, token or deployment is needed.
+
 ## Release policy
 
 `main` is the production branch. Cloudflare Pages deploys it to trailreplay.com; CI and Cloudflare Pages checks must pass before changes can merge. GitHub Releases are deliberate product milestones, tagged from `main` as `vMAJOR.MINOR.PATCH`; see [the release runbook](docs/operations/release-runbook.md).
