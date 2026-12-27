@@ -998,6 +998,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     cloudRenderPassword: 'Zugangspasswort',
     cloudRenderStart: 'In der Cloud rendern',
     cloudRenderInvalidPassword: 'Ungültiges Zugangspasswort.',
+    cloudRenderPasswordUsed: 'Dieses Zugangspasswort wurde bereits für ein abgeschlossenes Video verwendet. Hol dir auf Ko-fi einen neuen Pass für ein weiteres Video.',
     stageFailedNoData: 'Export fehlgeschlagen – keine Daten aufgezeichnet',
     stageStartingRecording: 'Aufnahme wird gestartet...',
     stageRecordingAnimation: 'Animation aufnehmen...',
