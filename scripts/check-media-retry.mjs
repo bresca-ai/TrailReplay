@@ -71,6 +71,34 @@ try {
     await tab('Routes').dispatchEvent('click');
   }
   await recover('Routes');
+  // WebGL is off in this fixture. Model the canvas layer and a marker at
+  // z-index 100 over the real drawer. Make the marker hittable for this check
+  // so we can inspect paint order, even under a map-unavailable overlay.
+  const layout = await page.evaluate(() => {
+    const main = document.querySelector('.app-container > main');
+    const picker = document.querySelector('[data-sidebar-scroll] .tr-dropzone');
+    const canvas = document.createElement('div');
+    canvas.className = 'maplibregl-canvas-container';
+    const marker = document.createElement('div');
+    marker.style.cssText = 'position:absolute;inset:0;z-index:100';
+    canvas.append(marker);
+    document.querySelector('#map-capture-container').append(canvas);
+    const overhang = document.createElement('div');
+    overhang.style.cssText = 'position:absolute;left:100%;top:0;width:18px;height:1px';
+    main.append(overhang);
+    try {
+      const box = picker.getBoundingClientRect();
+      const layers = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      main.scrollLeft = 18;
+      return { picker: layers.indexOf(picker), marker: layers.indexOf(marker), shift: main.scrollLeft };
+    } finally {
+      main.scrollLeft = 0;
+      overhang.remove();
+      canvas.remove();
+    }
+  });
+  assert.ok(layout.picker >= 0 && layout.marker > layout.picker, 'Marker must paint below the drawer ' + JSON.stringify(layout));
+  assert.equal(layout.shift, 0, 'Mobile editor must stay aligned when an overlay extends past the edge');
   const gpx = '<gpx version="1.1" creator="Test"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>';
   await page.locator('input[type=file][accept*=".gpx"]').last().setInputFiles({
     name: 'Test.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx),

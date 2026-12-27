@@ -79,6 +79,18 @@ html, body {
     --mobile-panel-height: min(55svh, 32rem, max(32svh, 100svh - 17rem - env(safe-area-inset-bottom)));
   }
 
+  /* Focus changes can scroll an overflow-hidden editor sideways. Only the
+     drawer and its inner lists should scroll, never the whole preview. */
+  .tr-editor-preview {
+    overflow: clip;
+  }
+
+  /* Keep the moving marker under the drawer and playback controls. The
+     photo placement banner must still be able to sit above the timeline. */
+  .tr-editor-preview #map-capture-container .maplibregl-canvas-container {
+    isolation: isolate;
+  }
+
   .app-container[data-menu-design="new"] .tr-player-timeline {
     max-height: calc(100svh - var(--mobile-panel-height) - 10.5rem - env(safe-area-inset-bottom));
     overflow-y: auto;

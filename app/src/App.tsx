@@ -639,7 +639,7 @@ function App() {
         />
         
         {/* Main Content */}
-        <main className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+        <main className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'tr-editor-preview pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
           {/* Sidebar */}
           <ExportAwareSidebar open={showSidebar} exporting={isExporting}>
             <Suspense fallback={<SidebarFallback />}>
