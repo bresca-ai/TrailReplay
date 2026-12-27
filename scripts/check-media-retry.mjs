@@ -17,11 +17,21 @@ try {
       return kind.includes('webgl') ? null : original.call(this, kind, ...args);
     };
   });
-  const requests = [];
+  const panels = new Map([
+    ['Routes', 'TracksPanel'],
+    ['Timeline', 'JourneyPanel'],
+    ['Style', 'AnnotationsPanel'],
+    ['Map', 'SettingsPanel'],
+    ['Media', 'PicturesPanel'],
+    ['Generate', 'ExportPanel'],
+  ]);
+  const downloads = new Map([...panels.values()].map(entry => [entry, []]));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin || route.request().method() !== 'GET') return route.abort();
-    if (/^\/assets\/PicturesPanel-[\w-]+\.js$/.test(url.pathname)) {
+    const entry = url.pathname.match(/^\/assets\/(\w+Panel)-[\w-]+\.js$/)?.[1];
+    const requests = downloads.get(entry);
+    if (requests) {
       requests.push(url);
       if (requests.length <= 2) return route.abort('connectionreset');
     }
@@ -30,6 +40,35 @@ try {
     return route.fulfill({ path: asset.pathname }).catch(() => route.abort());
   });
   await page.goto(origin + '/?probe=1', { waitUntil: 'domcontentloaded' });
+  const tab = name => page.locator('nav, [role=group]').getByRole('button', { name, exact: true }).filter({ visible: true }).first();
+  const panelError = page.getByRole('alert').filter({ hasText: 'This panel could not be loaded' });
+  const retry = panelError.getByRole('button', { name: 'Try again', exact: true });
+  async function recover(name) {
+    const requests = downloads.get(panels.get(name));
+    for (const expected of [1, 2]) {
+      await retry.waitFor();
+      assert.equal(requests.length, expected, name + ' needs one new request per explicit retry');
+      const previous = await retry.elementHandle();
+      if (expected === 1) await retry.focus();
+      assert.ok(await retry.evaluate(element => element === document.activeElement), name + ' lost Retry focus');
+      await page.keyboard.press('Enter');
+      await previous.waitForElementState('hidden');
+    }
+    await page.waitForFunction(() => {
+      const area = document.querySelector('[aria-current=step]')?.closest('section')?.parentElement;
+      return area && area.childElementCount > 1 && !area.querySelector('[role=status], [role=alert]');
+    });
+    assert.equal(requests.length, 3, name);
+    assert.equal(new Set(requests.map(url => url.pathname)).size, 1, 'Keep the original build fingerprint');
+    assert.equal(new Set(requests.map(url => url.href)).size, 3, name);
+  }
+
+  // Routes mounts at startup, even when the mobile drawer starts closed.
+  await page.waitForFunction(() => window.__trailreplay?.getState());
+  if (!await page.evaluate(() => window.__trailreplay.getState().isSidebarOpen)) {
+    await tab('Routes').dispatchEvent('click');
+  }
+  await recover('Routes');
   const gpx = '<gpx version="1.1" creator="Test"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>';
   await page.locator('input[type=file][accept*=".gpx"]').last().setInputFiles({
     name: 'Test.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx),
@@ -37,24 +76,14 @@ try {
   await page.waitForFunction(() => window.__trailreplay?.getState().tracks.length === 1);
   // Map initialization intentionally cannot complete in this offline fixture.
   await page.evaluate(() => window.__trailreplay.getState().setFileImportStatus(null));
-  const tab = name => page.locator('nav, [role=group]').getByRole('button', { name, exact: true }).filter({ visible: true }).first();
-  const panelError = page.getByRole('alert').filter({ hasText: 'This panel could not be loaded' });
-  const retry = panelError.getByRole('button', { name: 'Try again', exact: true });
-  assert.equal(requests.length, 0, 'Media must stay lazy');
-  await tab('Media').dispatchEvent('click');
-  for (const expected of [1, 2]) {
-    await retry.waitFor();
-    assert.equal(requests.length, expected, 'Each explicit retry must make a new request');
-    const previous = await retry.elementHandle();
-    if (expected === 1) await retry.focus();
-    assert.ok(await retry.evaluate(element => element === document.activeElement), 'Retry should keep keyboard focus after another failed request');
-    await page.keyboard.press('Enter');
-    await previous.waitForElementState('hidden');
+  await recover('Timeline');
+  for (const name of ['Style', 'Map', 'Generate', 'Media']) {
+    assert.equal(downloads.get(panels.get(name)).length, 0, name + ' must stay lazy');
+    await tab(name).dispatchEvent('click');
+    await recover(name);
   }
+  const requests = downloads.get('PicturesPanel');
   await page.getByText('Videos', { exact: true }).first().waitFor();
-  assert.equal(requests.length, 3);
-  assert.equal(new Set(requests.map(url => url.pathname)).size, 1, 'Keep the original build fingerprint');
-  assert.equal(new Set(requests.map(url => url.href)).size, 3);
   await tab('Timeline').dispatchEvent('click');
   await page.waitForFunction(() => window.__trailreplay.getState().activePanel === 'journey');
   await tab('Media').dispatchEvent('click');
@@ -73,7 +102,8 @@ try {
   await page.waitForFunction(() => window.__trailreplay.getState().pendingPicturePlacements.length === 1);
   assert.equal(requests.length, 3, 'Adding an image must not reopen the panel');
   assert.equal(await page.evaluate(() => window.__trailreplay.getState().tracks.length), 1);
-  console.log('Media recovered after two dropped requests, kept the route, reopened without refetching and accepted one PNG.');
+  for (const [entry, urls] of downloads) assert.equal(urls.length, 3, entry);
+  console.log('All six panel modules recovered after two dropped requests each. Media kept the route, reopened without refetching and accepted one PNG.');
 } finally {
   await browser.close();
 }

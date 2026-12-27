@@ -8,15 +8,14 @@ import { hasUnsavedProjectContent } from '@/utils/projectFile/hasUnsavedWork';
 import { WorkflowGuide } from './WorkflowGuide';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MenuDesignContext } from './menuDesign';
-import { createMediaPanelLoader } from './mediaPanelLoader';
-import { createRetryableLazy } from './retryableLazy';
+import { createLazyPanel } from './panelLoader';
 
-const getTracksPanel = createRetryableLazy(() => import('./TracksPanel').then((module) => ({ default: module.TracksPanel })));
-const getJourneyPanel = createRetryableLazy(() => import('./JourneyPanel').then((module) => ({ default: module.JourneyPanel })));
-const getAnnotationsPanel = createRetryableLazy(() => import('./AnnotationsPanel').then((module) => ({ default: module.AnnotationsPanel })));
-const getPicturesPanel = createRetryableLazy(createMediaPanelLoader());
-const getExportPanel = createRetryableLazy(() => import('./ExportPanel').then((module) => ({ default: module.ExportPanel })));
-const getSettingsPanel = createRetryableLazy(() => import('./SettingsPanel').then((module) => ({ default: module.SettingsPanel })));
+const getTracksPanel = createLazyPanel('TracksPanel', () => import('./TracksPanel'));
+const getJourneyPanel = createLazyPanel('JourneyPanel', () => import('./JourneyPanel'));
+const getAnnotationsPanel = createLazyPanel('AnnotationsPanel', () => import('./AnnotationsPanel'));
+const getPicturesPanel = createLazyPanel('PicturesPanel', () => import('./PicturesPanel'));
+const getExportPanel = createLazyPanel('ExportPanel', () => import('./ExportPanel'));
+const getSettingsPanel = createLazyPanel('SettingsPanel', () => import('./SettingsPanel'));
 
 function PanelFallback() {
   const { t } = useI18n();
