@@ -246,7 +246,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
       {/* Camera Mode */}
       {section !== 'map' && <div>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[var(--evergreen)]">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--evergreen)]">
             <Video className="h-4 w-4" />{t('settings.cameraTitle')}
           </h3>
           <div className="flex items-center gap-1">
@@ -345,7 +345,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
       {/* Map Style */}
       <div>
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[var(--evergreen)]">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--evergreen)]">
             <MapIcon className="w-4 h-4" />
             {t('settings.title')}
           </h3>
@@ -516,7 +516,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
 
       {/* Terrain */}
       <div>
-        <h3 className="text-sm font-bold text-[var(--evergreen)] mb-3 uppercase tracking-wide flex items-center gap-2">
+        <h3 className="text-sm font-bold text-[var(--evergreen)] mb-3 flex items-center gap-2">
           <Mountain className="w-4 h-4" />
           {t('settings.terrainTitle')}
         </h3>
@@ -585,7 +585,7 @@ export function SettingsPanel({ section = 'all' }: { section?: 'all' | 'map' | '
 
       {/* Map filter — last, since it restyles everything chosen above */}
       <div>
-        <h3 className="text-sm font-bold text-[var(--evergreen)] mb-3 uppercase tracking-wide flex items-center gap-2">
+        <h3 className="text-sm font-bold text-[var(--evergreen)] mb-3 flex items-center gap-2">
           <Palette className="w-4 h-4" />
           {t('settings.mapFilterTitle')}
         </h3>

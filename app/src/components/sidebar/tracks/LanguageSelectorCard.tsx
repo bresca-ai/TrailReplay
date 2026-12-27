@@ -6,7 +6,7 @@ export function LanguageSelectorCard() {
 
   return (
     <div className="rounded-[1.2rem] border border-[var(--evergreen)]/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.88),rgba(243,237,226,0.82))] p-4 shadow-sm">
-      <h3 className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--evergreen)]">
+      <h3 className="text-[11px] font-bold text-[var(--evergreen)]">
         {t('settings.language')}
       </h3>
       <p className="mt-1 text-xs leading-5 text-[var(--evergreen-60)]">

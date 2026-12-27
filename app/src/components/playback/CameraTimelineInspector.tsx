@@ -1,4 +1,4 @@
-import { Camera, Crosshair, Sparkles, Trash2, X } from 'lucide-react';
+import { Camera, Crosshair, Trash2, X } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { formatDuration } from '@/utils/units';
 import type { AutoCameraPlane } from '@/utils/autoCameraPlanes';
@@ -34,7 +34,6 @@ export function AutoPlaneInspector({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--evergreen)]/50 bg-[var(--canvas)] px-2 py-0.5 text-[10px] font-semibold text-[var(--evergreen)]">
-          <Sparkles className="h-2.5 w-2.5" />
           {t('settings.cinematicCamera.timeline.autoPlaneTag', { kind: t(PLANE_KIND_KEYS[plane.kind]) })}
         </span>
         <span className="tabular-nums text-[var(--evergreen)] font-medium">

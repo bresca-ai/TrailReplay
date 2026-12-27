@@ -398,7 +398,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
         <div hidden={selectedSection !== 'layout'} className="space-y-3 border-t border-[var(--evergreen)]/10 p-3">
 
       <div>
-        <div className="mb-2 text-xs uppercase tracking-wide opacity-60">{t('imageExport.layoutPresets')}</div>
+        <div className="mb-2 text-xs opacity-60">{t('imageExport.layoutPresets')}</div>
         <div className="grid grid-cols-2 gap-2">
           {PRESET_ORDER.map((preset) => (
             <button key={preset} type="button" onClick={() => applyPreset(preset)}
@@ -425,7 +425,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
 
       {/* Template */}
       <div>
-        <div className="text-xs uppercase tracking-wide opacity-60 mb-2">{t('imageExport.template')}</div>
+        <div className="text-xs opacity-60 mb-2">{t('imageExport.template')}</div>
         <div className="grid grid-cols-3 gap-2">
           {templates.map(({ value, label }) => (
             <button
@@ -446,7 +446,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
 
       {/* Aspect ratio */}
       <div>
-        <div className="text-xs uppercase tracking-wide opacity-60 mb-2">{t('imageExport.ratio')}</div>
+        <div className="text-xs opacity-60 mb-2">{t('imageExport.ratio')}</div>
         <div className="grid grid-cols-4 gap-2">
           {RATIOS.map(({ value, label }) => (
             <button
@@ -476,7 +476,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
       {settings.template === 'split' && (
         <div className="space-y-2 rounded-xl bg-black/[0.025] p-3">
           <div className="flex items-center justify-between">
-            <div className="text-xs font-semibold uppercase tracking-wide">{t('imageExport.photoFrames')}</div>
+            <div className="text-xs font-semibold">{t('imageExport.photoFrames')}</div>
             <button type="button" disabled={(settings.photoSlots?.length ?? 0) >= 4} onClick={() => {
               const id = `photo-${Date.now()}`;
               const slots = settings.photoSlots ?? [];
@@ -527,7 +527,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
       {/* Photo-first image uses the same direct upload and library picker as split frames. */}
       {settings.template === 'photo-first' && <div className="space-y-2">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="text-xs uppercase tracking-wide opacity-60">{t('imageExport.photo')}</div>
+          <div className="text-xs opacity-60">{t('imageExport.photo')}</div>
           {photoFirstImageUrl && <button type="button" onClick={() => openPhotoPicker(photoFirstSlotId)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--trail-orange)] hover:bg-[var(--trail-orange-15)]"><ImagePlus className="h-3.5 w-3.5" />{t('imageExport.replacePhoto')}</button>}
         </div>
         <button type="button" onClick={() => openPhotoPicker(photoFirstSlotId)}
@@ -593,7 +593,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
       {settings.template === 'split' && <div className="space-y-3 rounded-xl bg-black/[0.025] p-3">
         <div>
           <label className="flex items-center gap-2 text-xs font-medium"><input type="checkbox" checked={settings.showSplitMap !== false} onChange={(event) => setSocialShareSettings({ showSplitMap: event.target.checked })} />{t('imageExport.showSplitMap')}</label>
-          <div className="text-xs font-semibold uppercase tracking-wide">{t('imageExport.mapFrame')}</div>
+          <div className="text-xs font-semibold">{t('imageExport.mapFrame')}</div>
           <p className="mt-1 text-[11px] leading-4 opacity-60">{t('imageExport.splitMapHint')}</p>
         </div>
         <div className="space-y-2">
@@ -641,7 +641,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
 
       {/* Map camera controls */}
         <div>
-          <div className="text-xs uppercase tracking-wide opacity-60 mb-2">{t('imageExport.mapCamera')}</div>
+          <div className="text-xs opacity-60 mb-2">{t('imageExport.mapCamera')}</div>
           <div className="space-y-2 mb-2">
             <div className="flex items-center gap-3 text-xs">
               <span className="w-16 shrink-0 opacity-70">{t('imageExport.tilt3D')}</span>
@@ -708,7 +708,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
         <div hidden={selectedSection !== 'title'} className="space-y-3 border-t border-[var(--evergreen)]/10 p-3">
 
       <div>
-        <label className="mb-2 block text-xs uppercase tracking-wide opacity-60" htmlFor="cover-font">{t('imageExport.coverTypography')}</label>
+        <label className="mb-2 block text-xs opacity-60" htmlFor="cover-font">{t('imageExport.coverTypography')}</label>
         <OverlayFontPicker id="cover-font" value={overlayFont} onChange={(font) => setTrailStyle({ overlayFont: font })} />
       </div>
 
@@ -768,7 +768,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
       {/* Location */}
       {settings.template !== 'split' && <div>
         <div className="flex items-center justify-between mb-2">
-          <div className="text-xs uppercase tracking-wide opacity-60">{t('imageExport.location')}</div>
+          <div className="text-xs opacity-60">{t('imageExport.location')}</div>
           <button
             onClick={() => setSocialShareSettings({ showLocation: !settings.showLocation })}
             type="button"
@@ -839,7 +839,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
       {settings.showStats && (
         <div className="space-y-2 rounded-xl bg-black/[0.025] p-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide">{t('imageExport.customizeStats')}</p>
+            <p className="text-xs font-semibold">{t('imageExport.customizeStats')}</p>
             <p className="mt-0.5 text-[11px] opacity-60">{t('imageExport.customizeStatsHint')}</p>
             <p className="mt-1 text-[11px] font-medium text-[var(--evergreen)]">{t('imageExport.dragResizeStatsHint')}</p>
             {settings.statsFrame && <button type="button"
@@ -925,7 +925,7 @@ export function SocialSharePanel({ exportController, coverMode = false, aspectRa
         </button>
         <div hidden={selectedSection !== 'route'} className="space-y-3 border-t border-[var(--evergreen)]/10 p-3">
         <div>
-          <div className="text-xs uppercase tracking-wide opacity-60 mb-2">{t('imageExport.routeOverlay')}</div>
+          <div className="text-xs opacity-60 mb-2">{t('imageExport.routeOverlay')}</div>
           <div className="space-y-2">
             {(
               [

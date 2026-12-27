@@ -54,7 +54,7 @@ function IconBrowser({ icons, terms, language, lookup, query, onQueryChange, sel
           {results.length === 0 ? <p className="text-sm">{t('annotations.iconSearchEmpty', { query: query.trim() })}</p> :
             <div className="min-h-0 space-y-5 overflow-y-auto pr-1">
               {groups.map((group) => <section key={group.key}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t(`annotations.iconTopic.${group.key}`)}</h3>
+                <h3 className="mb-2 text-xs font-semibold text-[var(--evergreen-60)]">{t(`annotations.iconTopic.${group.key}`)}</h3>
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
                   {group.icons.map((icon) => { const local = pinheadLocalizedLabel(icon, terms, language, lookup); return <button type="button" key={icon.id}
                     title={local} aria-label={local} aria-pressed={selectedId === icon.id} onClick={() => onSelect(icon.id)}
