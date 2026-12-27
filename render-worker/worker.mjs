@@ -707,6 +707,16 @@ async function reportJobUpdate(updateUrl, secret, payload) {
   }
 }
 
+async function publishVideo(options) {
+  const result = await uploadJobVideo(options);
+  if (result === 'completed') {
+    console.log(`Completed render job ${options.jobId}`);
+  } else {
+    // Do not race a final POST still in flight with a failed callback.
+    console.warn(`Publication unconfirmed for render job ${options.jobId}. Check job status before retrying.`);
+  }
+}
+
 async function runLocalCli(args) {
   if (!args.input || !args.output) {
     printUsage();
@@ -831,8 +841,7 @@ async function runPollingLoop(args) {
           message: 'Uploading rendered MP4',
         }).catch(() => {});
 
-        await uploadJobVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
-        console.log(`Completed render job ${job.id}`);
+        await publishVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
       } catch (jobErr) {
         console.error(`Render job ${job.id} failed:`, jobErr);
         await reportJobUpdate(updateUrl, secret, {
@@ -915,8 +924,7 @@ async function claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, time
       message: 'Uploading rendered MP4',
     }).catch(() => {});
 
-    await uploadJobVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
-    console.log(`Completed render job ${job.id}`);
+    await publishVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
   } catch (jobErr) {
     console.error(`Render job ${job.id} failed:`, jobErr);
     await reportJobUpdate(updateUrl, secret, {

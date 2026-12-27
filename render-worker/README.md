@@ -17,8 +17,11 @@ For offline review only, `node scripts/check-render-schema.mjs --proposal`
 also applies [the additive draft](schema/proposed-0005.sql) in memory. It is
 deliberately outside the D1 migrations directory. A successful simulation
 does not pass the deployment gate above. The draft assumes exactly 0004 and
-must run once. Existing issue amounts, initial code uses and timings are
+must run once. Historical amounts, initial code uses and timings are
 unknown. Download counts start at zero when tracking begins.
+Do not treat legacy reporting as complete. The current stats query coalesces
+unknown totals to zero and unknown currency to EUR. Reconcile this with the
+reporting owner before rollout, without guessing historical values.
 Run `node --test render-worker/test/*.test.mjs` to check populated databases
 and upload recovery offline. The schema conflict test rolls back a local
 transaction explicitly. The SQL file itself does not provide atomicity.
@@ -34,10 +37,17 @@ The container sends files up to 50 MiB directly. For larger files it treats
 the upload ID as opaque. If the connection drops during a part, it can send
 the same bytes once more under the same ID and part number. It stops on an
 explicit rejection or invalid part receipt. It never automatically restarts
-a session or repeats the final POST. On a lost final response it checks the
-claimed job's public status once without following redirects or downloading
-the output. A matching completed job confirms publication, not which producer
-won. This recovery requires the worker's canonical job URL.
+a session or repeats the final POST. On a lost final response, HTTP 408 or
+server error it checks the claimed job's public status once without following
+redirects or downloading the output. A completed job can have a different
+producer. This recovery requires the worker's canonical job URL.
+
+An inconclusive publication check logs a warning. Neither worker loop reports
+failure in this case, since that could overwrite an in-flight finalization.
+Verify that lease expiry is operating before enabling this client. A final
+request that never arrived can leave the job in progress until the existing
+reaper handles it (10 minutes of inactivity plus the next scheduled check).
+If the reaper is unavailable, the job may remain active indefinitely.
 
 Before rollout, verify the receiver and container together. An old container
 still reports failure on a lost response. An old receiver cannot resume an

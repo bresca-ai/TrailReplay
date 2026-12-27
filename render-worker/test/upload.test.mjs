@@ -101,8 +101,7 @@ test('after a lost final response only a matching publication confirms success',
       if (!status) throw new TypeError('unreachable');
       return Response.json(status);
     });
-    if (status === published) await result;
-    else await assert.rejects(result, /lost final acknowledgement/);
+    assert.equal(await result, status === published ? 'completed' : 'unconfirmed');
     assert.deepEqual(calls, ['POST', 'GET']);
   }
 });
@@ -110,11 +109,44 @@ test('after a lost final response only a matching publication confirms success',
 test('never probes an unexpected status target or a rejected upload', async () => {
   for (const target of [updateUrl, updateUrl + '?file=input', apiBaseUrl + '/other', 'https://another.invalid/api/render-jobs/synthetic']) {
     let calls = 0;
-    await assert.rejects(uploadJobVideo({ ...job, updateUrl: target, mp4Buffer: small }, async () => {
+    const result = uploadJobVideo({ ...job, updateUrl: target, mp4Buffer: small }, async () => {
       calls++;
       if (target === updateUrl) return new Response(null, { status: 409 });
       throw new TypeError('offline');
-    }));
+    });
+    if (target === updateUrl) await assert.rejects(result, /409/);
+    else assert.equal(await result, 'unconfirmed');
     assert.equal(calls, 1);
   }
+});
+
+test('a gateway timeout can precede the final database write', async () => {
+  for (const status of [408, 502, 504]) {
+    const calls = [];
+    const outcome = await uploadJobVideo({ ...job, mp4Buffer: small }, async (url, opts) => {
+      calls.push(opts.method);
+      if (opts.method === 'POST') return new Response(null, { status });
+      return Response.json({ id: jobId, status: 'rendering', downloadUrl: null });
+    });
+    assert.equal(outcome, 'unconfirmed');
+    assert.deepEqual(calls, ['POST', 'GET']);
+  }
+});
+
+test('a multipart commit with a lost response stays unconfirmed while the receiver is publishing', async () => {
+  const calls = [];
+  const outcome = await uploadJobVideo(job, async (url, opts) => {
+    const params = new URL(url).searchParams;
+    const op = params.get('upload');
+    calls.push(op ?? opts.method);
+    if (op === 'start') return Response.json({ uploadId: 'legacy' });
+    if (op === 'part') {
+      const partNumber = Number(params.get('partNumber'));
+      return Response.json({ partNumber, etag: 'part' + partNumber });
+    }
+    if (op === 'complete') throw new TypeError('response lost');
+    return Response.json({ id: jobId, status: 'rendering', downloadUrl: null });
+  });
+  assert.equal(outcome, 'unconfirmed');
+  assert.deepEqual(calls, ['start', 'part', 'part', 'part', 'complete', 'GET']);
 });

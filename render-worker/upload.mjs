@@ -25,7 +25,7 @@ async function sendPart(send, url, options, partNumber, canRetry) {
       response = await send(url, options);
       if (response.ok) part = await response.json();
     } catch (error) {
-      if (!canRetry || attempt || error.name === 'AbortError') throw error;
+      if (!canRetry || attempt || error?.name === 'AbortError') throw error;
       continue;
     }
     if (!response.ok) throw new Error('Failed to upload MP4 part ' + partNumber + ' (' + response.status + ')');
@@ -51,10 +51,17 @@ export async function uploadJobVideo({ updateUrl, secret, mp4Buffer, jobId, apiB
         method: 'POST', headers: { ...auth, 'Content-Type': type }, body,
       });
     } catch (error) {
-      if (knownJob && error.name !== 'AbortError' && await isPublished(send, updateUrl, jobId)) return;
-      throw error;
+      if (error?.name === 'AbortError') return 'unconfirmed';
     }
-    if (!response.ok) throw new Error('Failed to publish MP4 (' + response.status + ')');
+    if (response?.ok) return 'completed';
+    if (response && response.status < 500 && response.status !== 408) {
+      throw new Error('Failed to publish MP4 (' + response.status + ')');
+    }
+
+    // R2 can have the bytes while the original request is still updating D1.
+    // A negative read is not proof of failure. Leave expiry to the lease owner.
+    if (knownJob && await isPublished(send, updateUrl, jobId)) return 'completed';
+    return 'unconfirmed';
   }
 
   if (mp4Buffer.length <= MULTIPART_THRESHOLD_BYTES) {
@@ -66,7 +73,7 @@ export async function uploadJobVideo({ updateUrl, secret, mp4Buffer, jobId, apiB
   const start = await send(updateUrl + sep + 'upload=start', { method: 'POST', headers: auth });
   if (!start.ok) throw new Error('Failed to start multipart MP4 upload (' + start.status + ')');
   const started = await start.json();
-  if (started?.status === 'completed' && started.ok === true) return;
+  if (started?.status === 'completed' && started.ok === true) return 'completed';
   if (typeof started?.uploadId !== 'string' || !started.uploadId.trim()) throw new Error('Missing multipart MP4 upload ID');
 
   const session = '&uploadId=' + encodeURIComponent(started.uploadId);
@@ -80,7 +87,7 @@ export async function uploadJobVideo({ updateUrl, secret, mp4Buffer, jobId, apiB
       headers: { ...auth, 'Content-Type': 'application/octet-stream' },
       body: mp4Buffer.subarray(offset, offset + MULTIPART_CHUNK_BYTES),
     }, partNumber, knownJob);
-    if (!part) return;
+    if (!part) return 'completed';
     parts.push(part);
   }
 
