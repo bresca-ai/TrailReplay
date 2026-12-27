@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
+import { uploadJobVideo } from './upload.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -706,76 +707,13 @@ async function reportJobUpdate(updateUrl, secret, payload) {
   }
 }
 
-const MULTIPART_THRESHOLD_BYTES = 50 * 1024 * 1024;
-const MULTIPART_CHUNK_BYTES = 20 * 1024 * 1024;
-
-async function uploadJobVideo(updateUrl, secret, mp4Buffer) {
-  if (mp4Buffer.length <= MULTIPART_THRESHOLD_BYTES) {
-    const response = await fetch(updateUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        'Content-Type': 'video/mp4',
-      },
-      body: mp4Buffer,
-    });
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      throw new Error(`Failed to upload MP4 (${response.status}): ${body}`);
-    }
-    return;
-  }
-
-  // Upload large MP4s (>50 MB) in 20 MB R2 multipart chunks to stay well under
-  // Cloudflare Workers' 100 MB per-request body limit.
-  const sep = updateUrl.includes('?') ? '&' : '?';
-  const startRes = await fetch(`${updateUrl}${sep}upload=start`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${secret}` },
-  });
-  if (!startRes.ok) {
-    const body = await startRes.text().catch(() => '');
-    throw new Error(`Failed to start multipart MP4 upload (${startRes.status}): ${body}`);
-  }
-  const { uploadId } = await startRes.json();
-  const parts = [];
-  let partNumber = 1;
-  for (let offset = 0; offset < mp4Buffer.length; offset += MULTIPART_CHUNK_BYTES) {
-    const chunk = mp4Buffer.subarray(offset, Math.min(mp4Buffer.length, offset + MULTIPART_CHUNK_BYTES));
-    const partRes = await fetch(
-      `${updateUrl}${sep}upload=part&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${secret}`,
-          'Content-Type': 'application/octet-stream',
-        },
-        body: chunk,
-      },
-    );
-    if (!partRes.ok) {
-      const body = await partRes.text().catch(() => '');
-      throw new Error(`Failed to upload MP4 part ${partNumber} (${partRes.status}): ${body}`);
-    }
-    const uploaded = await partRes.json();
-    parts.push({ partNumber: uploaded.partNumber, etag: uploaded.etag });
-    partNumber += 1;
-  }
-
-  const completeRes = await fetch(
-    `${updateUrl}${sep}upload=complete&uploadId=${encodeURIComponent(uploadId)}`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secret}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ parts, outputBytes: mp4Buffer.length }),
-    },
-  );
-  if (!completeRes.ok) {
-    const body = await completeRes.text().catch(() => '');
-    throw new Error(`Failed to complete multipart MP4 upload (${completeRes.status}): ${body}`);
+async function publishVideo(options) {
+  const result = await uploadJobVideo(options);
+  if (result === 'completed') {
+    console.log(`Completed render job ${options.jobId}`);
+  } else {
+    // Do not race a final POST still in flight with a failed callback.
+    console.warn(`Publication unconfirmed for render job ${options.jobId}. Check job status before retrying.`);
   }
 }
 
@@ -903,8 +841,7 @@ async function runPollingLoop(args) {
           message: 'Uploading rendered MP4',
         }).catch(() => {});
 
-        await uploadJobVideo(updateUrl, secret, mp4Buffer);
-        console.log(`Completed render job ${job.id} (${mp4Buffer.length} bytes)`);
+        await publishVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
       } catch (jobErr) {
         console.error(`Render job ${job.id} failed:`, jobErr);
         await reportJobUpdate(updateUrl, secret, {
@@ -987,8 +924,7 @@ async function claimAndProcessOnce({ apiBaseUrl, secret, appUrl, useFfmpeg, time
       message: 'Uploading rendered MP4',
     }).catch(() => {});
 
-    await uploadJobVideo(updateUrl, secret, mp4Buffer);
-    console.log(`Completed render job ${job.id} (${mp4Buffer.length} bytes)`);
+    await publishVideo({ updateUrl, secret, mp4Buffer, jobId: job.id, apiBaseUrl });
   } catch (jobErr) {
     console.error(`Render job ${job.id} failed:`, jobErr);
     await reportJobUpdate(updateUrl, secret, {
