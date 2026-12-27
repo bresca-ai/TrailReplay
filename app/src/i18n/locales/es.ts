@@ -829,6 +829,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     trailPictureAlt: 'Foto de la ruta',
     imageUnavailable: 'Imagen no disponible',
     bulkOnMap: "Colocar en el mapa",
+    bulkMapHint: "Toca el mapa para colocar la selección",
     bulkCancelMap: "Cancelar ubicación en mapa",
     timelineTitle: "Línea de tiempo de medios",
     timelineHint: "Arrastra los archivos para colocarlos o moverlos",

@@ -434,8 +434,9 @@ export function AnnotationsPanel() {
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <Label className="text-sm text-[var(--evergreen)]">{t('annotations.showMarker')}</Label>
+            <Label htmlFor="show-marker" className="text-sm text-[var(--evergreen)]">{t('annotations.showMarker')}</Label>
             <Switch
+              id="show-marker"
               checked={trailStyle.showMarker}
               onCheckedChange={(checked) => setTrailStyle({ showMarker: checked })}
             />
@@ -531,8 +532,9 @@ export function AnnotationsPanel() {
 
               {trailStyle.markerType === 'icon' && (
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm text-[var(--evergreen)]">{t('annotations.glowCircle')}</Label>
+                  <Label htmlFor="show-glow-circle" className="text-sm text-[var(--evergreen)]">{t('annotations.glowCircle')}</Label>
                   <Switch
+                    id="show-glow-circle"
                     checked={trailStyle.showCircle}
                     onCheckedChange={(checked) => setTrailStyle({ showCircle: checked })}
                   />
@@ -714,8 +716,9 @@ export function AnnotationsPanel() {
           <p className="text-xs text-[var(--evergreen-60)]">{t('annotations.routeOverviewPerRouteHint')}</p>
         </div>}
         <div className="flex items-center justify-between">
-          <Label className="text-sm text-[var(--evergreen)]">{t('annotations.showElevationProfile')}</Label>
+          <Label htmlFor="show-elevation-profile" className="text-sm text-[var(--evergreen)]">{t('annotations.showElevationProfile')}</Label>
           <Switch
+            id="show-elevation-profile"
             checked={settings.showElevationProfile}
             onCheckedChange={(checked) => {
               setSettings({ showElevationProfile: checked });
@@ -745,10 +748,11 @@ export function AnnotationsPanel() {
             </div>
             <p className="text-xs text-[var(--evergreen-60)]">{t('annotations.elevationProfilePerRouteHint')}</p>
             <div className="flex items-center justify-between gap-3">
-              <Label className="text-sm text-[var(--evergreen)]">
+              <Label htmlFor="dynamic-elevation-profile" className="text-sm text-[var(--evergreen)]">
                 {t('annotations.dynamicElevationProfile')}
               </Label>
               <Switch
+                id="dynamic-elevation-profile"
                 checked={settings.dynamicElevationProfile}
                 onCheckedChange={(checked) => {
                   setSettings({ dynamicElevationProfile: checked, ...(checked ? { elevationProfilePerRoute: false } : {}) });

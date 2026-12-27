@@ -95,14 +95,17 @@ export function Sidebar() {
     setResizing(false);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
+  const activeMobileTab = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (panelOpen && scrollRef.current) scrollRef.current.scrollTop = 0;
-  }, [activeTab, panelOpen]);
+    // Closing for a larger preview keeps the current editor mounted.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [activeTab]);
 
   const tracks = useAppStore((state) => state.tracks);
   const pictures = useAppStore((state) => state.pictures);
   const videos = useAppStore((state) => state.videos);
   const textAnnotations = useAppStore((state) => state.textAnnotations);
+  const preview = tracks.length > 0 && (activeTab === 'pictures' || activeTab === 'export');
 
   const tabs = [
     { id: 'tracks' as const, label: t('sidebar.tabs.tracks'), icon: Route, count: tracks.length },
@@ -144,6 +147,7 @@ export function Sidebar() {
           const selected = panelOpen && activeTab === tab.id;
           const locked = isExporting && tab.id !== 'export';
           return <button key={tab.id} type="button" aria-label={tab.label} aria-pressed={selected} disabled={locked}
+            ref={activeTab === tab.id ? activeMobileTab : undefined}
             onClick={() => { if (selected) setPanelOpen(false); else { setActiveTab(tab.id); setPanelOpen(true); } }}
             className={`relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[9px] font-semibold focus-visible:outline-2 focus-visible:outline-[var(--trail-orange)] disabled:opacity-35 ${selected ? 'bg-[var(--canvas)] text-[var(--evergreen)]' : 'text-[var(--canvas)]/75'}`}>
             <tab.icon className={`h-5 w-5 shrink-0 ${selected ? 'text-[var(--trail-orange)]' : ''}`} strokeWidth={1.8} aria-hidden="true" />
@@ -152,9 +156,19 @@ export function Sidebar() {
         })}
       </div>}
       <div
+        data-has-photos={pictures.length > 0 || undefined}
         className={`min-w-0 overflow-hidden transition-[height,width] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:flex-none ${resizing ? '!transition-none' : ''} ${legacy ? 'flex-1' : panelOpen ? 'h-[var(--mobile-panel-height)] px-2 pb-2 lg:px-0 lg:pb-0' : 'h-0 px-2 lg:px-0'} ${legacy ? 'lg:w-80 lg:h-full' : panelOpen ? 'lg:w-[var(--sidebar-panel-width)] lg:h-full' : 'lg:w-0 lg:h-full'}`}>
       <div className={`flex w-full min-w-0 flex-col bg-[var(--canvas)] lg:h-full ${legacy ? 'h-full lg:w-80' : 'lg:w-[var(--sidebar-panel-width)] h-[calc(var(--mobile-panel-height)-0.5rem)] overflow-hidden rounded-t-2xl border border-[var(--evergreen)]/15 shadow-xl lg:rounded-none lg:border-0 lg:shadow-none'}`} inert={!panelOpen}>
-      {!legacy && <div className="flex shrink-0 items-center justify-between px-4 pt-1.5 lg:hidden"><span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--evergreen)]/60">{tabs.find((tab) => tab.id === activeTab)?.label}</span><button type="button" aria-label={t('common.close')} onClick={() => setPanelOpen(false)} className="grid h-8 w-8 place-items-center rounded-full text-[var(--evergreen)]/70 transition-colors hover:bg-[var(--evergreen)]/10 focus-visible:outline-2 focus-visible:outline-[var(--trail-orange)]"><X className="h-4 w-4" aria-hidden="true" /></button></div>}
+      {!legacy && <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-1.5 lg:hidden">
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--evergreen)]/60">{tabs.find((tab) => tab.id === activeTab)?.label}</span>
+        <button type="button" aria-label={preview ? undefined : t('common.close')} onClick={() => {
+          setPanelOpen(false);
+          activeMobileTab.current?.focus({ preventScroll: true });
+        }} className="flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10 focus-visible:outline-2 focus-visible:outline-[var(--trail-orange)]">
+          {preview && t('media.timelinePreview')}
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>}
       {/* Tabs */}
       <div className={`grid grid-cols-3 border-b-2 border-[var(--evergreen)] flex-shrink-0 ${legacy ? '' : 'hidden'}`}>
         {tabs.filter((tab) => tab.id !== 'camera').map((entry) => {

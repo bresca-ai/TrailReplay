@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import { useDropzone, type DropEvent } from 'react-dropzone';
 import { useAppStore } from '@/store/useAppStore';
 import { useGPX } from '@/hooks/useGPX';
@@ -10,6 +10,7 @@ import { trackEvent } from '@/utils/analytics';
 
 export function TracksPanel() {
   const { t } = useI18n();
+  const pickerId = useId();
   const { parseFiles, isParsing } = useGPX();
   const tracks = useAppStore((state) => state.tracks);
   const activeTrackId = useAppStore((state) => state.activeTrackId);
@@ -70,21 +71,25 @@ export function TracksPanel() {
     <div className="space-y-4">
       {/* Upload Area */}
       <div
-        {...getRootProps()}
+        {...getRootProps({
+          role: 'button',
+          'aria-label': t('tracks.dropTitle'),
+          'aria-describedby': `${pickerId}-browse ${pickerId}-hint`,
+        })}
         className={`
           tr-dropzone p-6
           ${isDragActive ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]' : ''}
         `}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-hidden': true })} />
         <Upload className="w-10 h-10 mx-auto mb-3 text-[var(--evergreen-60)]" />
         <p className="text-sm font-medium text-[var(--evergreen)]">
           {isDragActive ? t('tracks.dropActive') : t('tracks.dropTitle')}
         </p>
-        <p className="text-xs text-[var(--evergreen-60)] mt-1">
+        <p id={`${pickerId}-browse`} className="text-xs text-[var(--evergreen-60)] mt-1">
           {t('tracks.dropBrowse')}
         </p>
-        <p className="text-[0.65rem] text-[var(--evergreen-40)] mt-2 leading-snug">
+        <p id={`${pickerId}-hint`} className="text-[0.65rem] text-[var(--evergreen-40)] mt-2 leading-snug">
           {t('tracks.dropHint')}
         </p>
       </div>

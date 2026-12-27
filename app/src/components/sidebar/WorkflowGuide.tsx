@@ -15,7 +15,7 @@ const steps: Array<{ id: AppState['activePanel']; labelKey: string; descriptionK
   { id: 'export', labelKey: 'sidebar.tabs.export', descriptionKey: 'workflow.generateDescription' },
 ];
 
-export function WorkflowGuide() {
+export function WorkflowGuide({ titleId }: { titleId?: string }) {
   const { t } = useI18n();
   const activePanel = useAppStore((state) => state.activePanel);
   const setActivePanel = useAppStore((state) => state.setActivePanel);
@@ -28,7 +28,7 @@ export function WorkflowGuide() {
   const nextStep = visibleSteps[activeIndex + 1];
 
   return (
-    <section className="mb-2">
+    <section className="tr-workflow-guide mb-2">
       <div className="flex min-h-9 items-center justify-between gap-2">
         <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{t('workflow.step', { current: activeIndex + 1, total: visibleSteps.length })}</p>
         {nextStep && !exporting && <button type="button" onClick={() => setActivePanel(nextStep.id)}
@@ -36,7 +36,7 @@ export function WorkflowGuide() {
           <span>{t('workflow.next', { step: t(nextStep.labelKey) })}</span><ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
         </button>}
       </div>
-      <h2 className="mt-1 text-lg font-bold tracking-tight text-[var(--evergreen)]">{t(activeStep.labelKey)}</h2>
+      <h2 id={titleId} className="mt-1 text-lg font-bold tracking-tight text-[var(--evergreen)]">{t(activeStep.labelKey)}</h2>
       <p className="mt-1 text-[11px] leading-relaxed text-[var(--evergreen-60)]">{t(activePanel === 'journey' ? 'journey.editor.description' : !splitCamera && currentPanel === 'settings' ? 'workflow.mapCombinedDescription' : activeStep.descriptionKey)}</p>
       <div className={`mt-0.5 grid ${splitCamera ? 'grid-cols-7' : 'grid-cols-6'} gap-1`} role="group" aria-label={t('workflow.progressLabel')}>
         {visibleSteps.map((step, index) => (

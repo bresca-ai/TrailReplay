@@ -8,23 +8,23 @@ type Props = {
   message: string;
   reloadLabel: string;
   retryLabel?: string;
+  panelTitleId?: string;
   saveLabel?: string;
   savingLabel?: string;
   saveErrorMessage?: string;
   canSave?: boolean;
-  onRetry?: () => void;
   onSave?: () => Promise<void> | void;
 };
 
 type State = {
-  failed: boolean;
+  view: 'panel' | 'error' | 'retry';
   saving: boolean;
   saveFailed: boolean;
 };
 
 /** Keep a failed lazy panel from unmounting the map and the rest of the app. */
 export class PanelErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false, saving: false, saveFailed: false };
+  state: State = { view: 'panel', saving: false, saveFailed: false };
   private mounted = false;
   private retryButton = createRef<HTMLButtonElement>();
   private restoreRetryFocus = false;
@@ -38,7 +38,7 @@ export class PanelErrorBoundary extends Component<Props, State> {
   }
 
   static getDerivedStateFromError(): Partial<State> {
-    return { failed: true };
+    return { view: 'error' };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -52,8 +52,15 @@ export class PanelErrorBoundary extends Component<Props, State> {
 
   private handleRetry = () => {
     this.restoreRetryFocus = document.activeElement === this.retryButton.current;
-    this.setState({ failed: false, saveFailed: false });
-    this.props.onRetry?.();
+    this.setState({ view: 'retry', saveFailed: false });
+  };
+
+  // The target survives the switch from loading to content. Focus it once,
+  // before the download completes, so a later response cannot take focus back.
+  private focusRetryPanel = (panel: HTMLDivElement | null) => {
+    if (panel && this.restoreRetryFocus && document.activeElement === document.body) {
+      panel.focus({ preventScroll: true });
+    }
   };
 
   private handleSave = async () => {
@@ -70,8 +77,24 @@ export class PanelErrorBoundary extends Component<Props, State> {
   };
 
   render() {
-    if (!this.state.failed) return this.props.children;
-    const canRetry = Boolean(this.props.onRetry && this.props.retryLabel);
+    if (this.state.view === 'panel') return this.props.children;
+    if (this.state.view === 'retry') {
+      return (
+        <div
+          ref={this.focusRetryPanel}
+          role="group"
+          aria-labelledby={this.props.panelTitleId}
+          tabIndex={-1}
+          onBlur={(event) => {
+            if (event.relatedTarget) this.restoreRetryFocus = false;
+          }}
+          className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--trail-orange)]"
+        >
+          {this.props.children}
+        </div>
+      );
+    }
+    const canRetry = Boolean(this.props.retryLabel);
     const canSave = Boolean(this.props.canSave && this.props.onSave && this.props.saveLabel);
     return (
       <div role="alert" className="space-y-3 rounded-xl border border-[var(--evergreen)]/20 p-4 text-sm text-[var(--evergreen)]">

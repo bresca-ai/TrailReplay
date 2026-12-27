@@ -829,6 +829,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     trailPictureAlt: 'Wanderbild',
     imageUnavailable: 'Bild nicht verfügbar',
     bulkOnMap: "Auf Karte platzieren",
+    bulkMapHint: "Tippe auf die Karte, um die Auswahl zu platzieren",
     bulkCancelMap: "Kartenplatzierung abbrechen",
     timelineTitle: "Medien-Zeitleiste",
     timelineHint: "Medien zum Platzieren oder Verschieben ziehen",
