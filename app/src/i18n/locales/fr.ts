@@ -998,6 +998,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     cloudRenderPassword: 'Mot de passe d’accès',
     cloudRenderStart: 'Lancer le rendu cloud',
     cloudRenderInvalidPassword: 'Mot de passe d’accès invalide.',
+    cloudRenderPasswordUsed: 'Ce mot de passe d’accès a déjà été utilisé pour une vidéo terminée. Obtenez un nouveau pass sur Ko-fi pour rendre une autre vidéo.',
     stageFailedNoData: 'Échec de l\'exportation : aucune donnée enregistrée',
     stageStartingRecording: 'Démarrage de l\'enregistrement...',
     stageRecordingAnimation: 'Enregistrement de l\'animation...',
