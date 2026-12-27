@@ -246,8 +246,10 @@ export function CloudRenderCard({ disabled, t }: Props) {
       });
 
       if (response.status === 401) {
-        sendCloudAnalytics('auth_error');
-        setError(t('export.cloudRenderInvalidPassword'));
+        const errData = (await response.json().catch(() => ({}))) as { error?: string };
+        const isExhausted = errData.error === 'code_exhausted';
+        sendCloudAnalytics('auth_error', isExhausted ? { reason: 'code_exhausted' } : undefined);
+        setError(t(isExhausted ? 'export.cloudRenderPasswordUsed' : 'export.cloudRenderInvalidPassword'));
         return;
       }
 

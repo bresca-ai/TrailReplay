@@ -999,6 +999,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     cloudRenderPassword: 'Contrasenya d’accés',
     cloudRenderStart: 'Renderitzar al núvol',
     cloudRenderInvalidPassword: 'Contrasenya d’accés incorrecta.',
+    cloudRenderPasswordUsed: 'Aquesta contrasenya d’accés ja s’ha utilitzat per a un vídeo completat. Aconsegueix un nou passi a Ko-fi per renderitzar un altre vídeo.',
     stageFailedNoData: 'L\'exportació ha fallat: no s\'han enregistrat dades',
     stageStartingRecording: 'Iniciant gravació...',
     stageRecordingAnimation: 'Gravant animació...',

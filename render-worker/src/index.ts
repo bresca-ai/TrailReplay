@@ -795,16 +795,34 @@ export default {
           .bind(new Date().toISOString(), normalizedCode)
           .run();
         if (!consumed.meta?.changes) {
+          const existingCode = await env.LEADS_DB.prepare(
+            'SELECT uses_remaining FROM render_codes WHERE code = ?',
+          )
+            .bind(normalizedCode)
+            .first<{ uses_remaining: number }>();
+          const exhausted = Boolean(existingCode && Number(existingCode.uses_remaining) <= 0);
           ctx.waitUntil(
             env.LEADS_DB.prepare(
               `INSERT INTO render_analytics_events (event_name, client, meta_json, created_at)
                VALUES ('auth_error', ?, ?, ?)`,
             )
-              .bind(client, JSON.stringify({ email: email || null }), new Date().toISOString())
+              .bind(
+                client,
+                JSON.stringify({ email: email || null, reason: exhausted ? 'code_exhausted' : 'invalid_code' }),
+                new Date().toISOString(),
+              )
               .run()
               .catch(() => {}),
           );
-          return errJson(request, 'unauthorized', 'Invalid or already-used access code', 401);
+          if (exhausted) {
+            return errJson(
+              request,
+              'code_exhausted',
+              'This access password has already been used. Get a new pass on Ko-fi to render another video.',
+              401,
+            );
+          }
+          return errJson(request, 'unauthorized', 'Invalid access password.', 401);
         }
         codeUsed = normalizedCode;
       }

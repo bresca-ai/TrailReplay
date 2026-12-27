@@ -1010,6 +1010,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     cloudRenderPassword: 'Access password',
     cloudRenderStart: 'Render in Cloud',
     cloudRenderInvalidPassword: 'Invalid access password.',
+    cloudRenderPasswordUsed: 'This access password has already been used for a completed render. Get a new pass on Ko-fi to render another video.',
     stageFailedNoData: 'Export failed - no data recorded',
     stageStartingRecording: 'Starting recording...',
     stageRecordingAnimation: 'Recording animation...',

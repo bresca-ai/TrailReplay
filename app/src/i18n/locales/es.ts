@@ -999,6 +999,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     cloudRenderPassword: 'Contraseña de acceso',
     cloudRenderStart: 'Renderizar en la nube',
     cloudRenderInvalidPassword: 'Contraseña de acceso incorrecta.',
+    cloudRenderPasswordUsed: 'Esta contraseña de acceso ya se ha usado para un vídeo completado. Consigue un nuevo pase en Ko-fi para renderizar otro vídeo.',
     stageFailedNoData: 'La exportación falló: no se registraron datos',
     stageStartingRecording: 'Iniciando grabación...',
     stageRecordingAnimation: 'Grabando animación...',
