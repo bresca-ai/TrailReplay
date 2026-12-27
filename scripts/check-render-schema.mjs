@@ -1,41 +1,97 @@
-/** Offline preflight for a fresh render worker installation. No D1 credentials. */
+/**
+ * Schema preflight for the render worker. Reads files only, no D1 credentials.
+ *
+ *   (no arguments)      migrations-leads alone, for a fresh installation
+ *   --proposal          the same plus render-worker/schema/proposed-0005.sql
+ *   --live <file>       fail unless a live schema has everything the worker uses
+ *   --plan <file>       print the additive SQL which that live schema is missing
+ *
+ * <file> is the JSON output of render-worker/schema/live-schema.sql run through
+ * `wrangler d1 execute --json`.
+ */
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const required = {
-  render_jobs: [
-    'id', 'status', 'progress', 'client', 'email', 'locale', 'code_used', 'error', 'attempts',
-    'archive_bytes', 'output_bytes', 'aspect_ratio', 'quality', 'fps', 'video_duration_ms',
-    'queue_wait_ms', 'render_duration_ms', 'total_duration_ms', 'download_count', 'last_downloaded_at',
-    'claimed_at', 'completed_at', 'failed_at', 'trace_json', 'created_at', 'updated_at', 'input_key', 'output_key',
-  ],
-  render_codes: ['code', 'email', 'source', 'uses_remaining', 'initial_uses', 'amount', 'currency', 'kofi_tx_id', 'created_at', 'updated_at'],
-  render_analytics_events: ['event_name', 'client', 'locale', 'job_id', 'email', 'meta_json', 'created_at'],
-};
+const TABLES = ['render_jobs', 'render_codes', 'render_analytics_events', 'render_upload_attempts'];
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-const args = process.argv.slice(2);
-if (args.length > 1 || (args.length === 1 && args[0] !== '--proposal')) {
-  console.error('Usage: node scripts/check-render-schema.mjs [--proposal]');
+function build(withProposal) {
+  const db = new DatabaseSync(':memory:');
+  for (const name of readdirSync(new URL('../migrations-leads/', import.meta.url)).filter(f => f.endsWith('.sql')).sort()) {
+    db.exec(read('../migrations-leads/' + name));
+  }
+  if (withProposal) db.exec(read('../render-worker/schema/proposed-0005.sql'));
+  return db;
+}
+
+const columnsOf = (db, table) => db.prepare('SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?)').all(table);
+
+/** Compare a schema with the target. Statements add, problems need a person. */
+function compare(target, live) {
+  const statements = [], problems = [];
+  for (const table of TABLES) {
+    const have = new Map(live(table).map(column => [column.name, column]));
+    const want = columnsOf(target, table);
+    if (have.size === 0) {
+      if (table === 'render_jobs' || table === 'render_codes') {
+        problems.push(`${table} does not exist, apply migrations-leads first`);
+        continue;
+      }
+      for (const { sql } of target.prepare('SELECT sql FROM sqlite_schema WHERE tbl_name = ? AND sql IS NOT NULL ORDER BY type DESC').all(table)) {
+        statements.push(sql + ';');
+      }
+      continue;
+    }
+    for (const column of want) {
+      const existing = have.get(column.name);
+      if (existing) {
+        if (existing.type.toUpperCase() !== column.type) {
+          problems.push(`${table}.${column.name} is ${existing.type || 'untyped'}, expected ${column.type}`);
+        }
+      } else if (column.pk || (column.notnull && column.dflt_value === null)) {
+        // An auto-assigned id which the worker never reads or writes.
+        if (table !== 'render_analytics_events' || column.name !== 'id') {
+          problems.push(`${table}.${column.name} is missing and cannot be added to existing rows`);
+        }
+      } else {
+        statements.push(`ALTER TABLE ${table} ADD COLUMN ${column.name} ${column.type}`
+          + (column.notnull ? ' NOT NULL' : '')
+          + (column.dflt_value === null ? '' : ` DEFAULT ${column.dflt_value}`) + ';');
+      }
+    }
+    const known = new Map(want.map(column => [column.name, column]));
+    for (const column of have.values()) {
+      if (column.notnull && column.dflt_value === null && !column.pk && !known.get(column.name)?.notnull) {
+        problems.push(`${table}.${column.name} is NOT NULL without a default, inserts that omit it will fail`);
+      }
+    }
+  }
+  return { statements, problems };
+}
+
+function liveSchema(file) {
+  const rows = [JSON.parse(readFileSync(file, 'utf8'))].flat().flatMap(result => result.results ?? []);
+  if (!rows.length || rows.some(row => !TABLES.includes(row.table_name) || typeof row.name !== 'string' || typeof row.type !== 'string')) {
+    throw new Error('Not the output of render-worker/schema/live-schema.sql');
+  }
+  return table => rows.filter(row => row.table_name === table);
+}
+
+const [mode, file, ...rest] = process.argv.slice(2);
+const wantsFile = mode === '--live' || mode === '--plan';
+if (rest.length || Boolean(file) !== wantsFile || !(mode === undefined || mode === '--proposal' || wantsFile)) {
+  console.error('Usage: node scripts/check-render-schema.mjs [--proposal | --live <file> | --plan <file>]');
   process.exit(2);
 }
-const proposal = args[0] === '--proposal';
-const db = new DatabaseSync(':memory:');
-const migrations = new URL('../migrations-leads/', import.meta.url);
-for (const name of readdirSync(migrations).filter(file => file.endsWith('.sql')).sort()) {
-  db.exec(readFileSync(new URL(name, migrations), 'utf8'));
-}
-if (proposal) {
-  console.log('Offline proposal only. The deployment gate uses the default command without this flag.');
-  db.exec(readFileSync(new URL('../render-worker/schema/proposed-0005.sql', import.meta.url), 'utf8'));
-}
-for (const [table, columns] of Object.entries(required)) {
-  const present = new Set(db.prepare('SELECT name FROM pragma_table_info(?)').all(table).map(row => row.name));
-  const missing = columns.filter(column => !present.has(column));
-  if (missing.length === 0) continue;
-  console.error(present.size ? `${table} missing ${missing.length} columns: ${missing.join(', ')}` : `Missing table ${table}`);
+const checked = wantsFile ? null : build(mode === '--proposal');
+const { statements, problems } = compare(build(true), wantsFile ? liveSchema(file) : table => columnsOf(checked, table));
+for (const problem of problems) console.error('Needs review: ' + problem);
+if (mode === '--plan') {
+  if (problems.length) process.exitCode = 1;
+  else console.log(statements.length ? statements.join('\n') : '-- Nothing to add.');
+} else if (statements.length || problems.length) {
+  console.error(`The schema is missing:\n${statements.join('\n')}`);
   process.exitCode = 1;
+} else {
+  console.log('The schema has everything the render worker uses.');
 }
-db.close();
-if (!process.exitCode) console.log(proposal
-  ? 'The proposed schema contains the required render columns. Deployment remains blocked.'
-  : 'The fresh schema contains the required render columns.');

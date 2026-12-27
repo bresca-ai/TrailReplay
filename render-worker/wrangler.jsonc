@@ -42,7 +42,9 @@
   "vars": {
     "API_BASE_URL": "https://trailreplay-render-worker.reserbee.workers.dev",
     "APP_URL": "https://trailreplay.com",
-    "MAX_CONCURRENT_RENDERS": "1"
+    "MAX_CONCURRENT_RENDERS": "1",
+    // "on" deletes recorded uploads that were never published. See README.md.
+    "UPLOAD_CLEANUP": "off"
   },
   "triggers": {
     "crons": ["*/5 * * * *"]

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const draft = readFileSync(new URL('../schema/proposed-0005.sql', import.meta.url), 'utf8');
 
@@ -58,4 +62,47 @@ test('a late conflict rolls back the entire offline trial inside a SQLite transa
   }
   assert.deepEqual(schema.all(), before);
   assert.equal(db.prepare('SELECT uses_remaining FROM render_codes').get().uses_remaining, 2);
+});
+
+const script = fileURLToPath(new URL('../../scripts/check-render-schema.mjs', import.meta.url));
+const liveQuery = readFileSync(new URL('../schema/live-schema.sql', import.meta.url), 'utf8');
+function check(t, db, mode) {
+  const directory = mkdtempSync(join(tmpdir(), 'render-schema-'));
+  t.after(() => rmSync(directory, { recursive: true }));
+  const file = join(directory, 'live.json');
+  writeFileSync(file, JSON.stringify([{ results: db.prepare(liveQuery).all(), success: true }]));
+  return spawnSync(process.execPath, [script, mode, file], { encoding: 'utf8' });
+}
+
+const partial = {
+  'nothing beyond 0004': '',
+  'some columns': 'ALTER TABLE render_codes ADD COLUMN currency TEXT; ALTER TABLE render_jobs ADD COLUMN output_bytes INTEGER;',
+  'every older column and the events table': draft.slice(0, draft.indexOf('CREATE TABLE render_upload_attempts')),
+  'an events table without locale': 'CREATE TABLE render_analytics_events (id INTEGER PRIMARY KEY, event_name TEXT NOT NULL, client TEXT, job_id TEXT, email TEXT, meta_json TEXT, created_at TEXT NOT NULL);',
+  everything: draft,
+};
+for (const [name, sql] of Object.entries(partial)) {
+  test('plans only what is missing from a database with ' + name, t => {
+    const db = baseline(t);
+    db.exec(sql);
+    assert.equal(check(t, db, '--live').status, name === 'everything' ? 0 : 1);
+    const plan = check(t, db, '--plan');
+    assert.equal(plan.status, 0, plan.stderr);
+    assert.doesNotMatch(plan.stdout, /\b(DROP|DELETE|UPDATE|INSERT|RENAME)\b/i);
+    db.exec(plan.stdout);
+    assert.equal(check(t, db, '--live').status, 0);
+    assert.match(check(t, db, '--plan').stdout, /Nothing to add/);
+    assert.equal(db.prepare('SELECT uses_remaining FROM render_codes').get().uses_remaining, 2);
+    assert.equal(db.prepare('SELECT status FROM render_jobs').get().status, 'queued');
+  });
+}
+
+test('stops for a person when a live column conflicts', t => {
+  const db = baseline(t);
+  db.exec("ALTER TABLE render_jobs ADD COLUMN fps TEXT; CREATE TABLE render_analytics_events (event_name TEXT, tenant TEXT NOT NULL);");
+  const plan = check(t, db, '--plan');
+  assert.equal(plan.status, 1);
+  assert.equal(plan.stdout, '');
+  assert.match(plan.stderr, /render_jobs\.fps is TEXT, expected INTEGER/);
+  assert.match(plan.stderr, /tenant is NOT NULL without a default/);
 });

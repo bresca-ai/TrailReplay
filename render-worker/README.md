@@ -2,34 +2,71 @@
 
 Headless Playwright + Chromium (+ optional FFmpeg) render worker for generating `.mp4` videos from TrailReplay `.replay` files. Supports both local CLI rendering and Cloudflare API polling for cloud renders.
 
-## 1. Check schema compatibility before deployment
+## 1. Schema, uploads and deployment
 
-**Fresh worker deployment is blocked.** The checked-in leads migrations through
-0004 omit 13 columns from `render_jobs`, three from `render_codes` and the
-`render_analytics_events` table used by the worker. A worker built against this
-schema can fail while accepting, claiming or finishing a job.
+Merging to `main` deploys the Pages site only. The worker and its container are
+deployed separately, and the database must be migrated first.
 
-From the repository root, run `node scripts/check-render-schema.mjs` with
-Node 22.13 or newer. It builds an in-memory SQLite database and exits nonzero
-for missing tables or columns. This check says nothing about a live database.
+### Database schema
 
-For offline review only, `node scripts/check-render-schema.mjs --proposal`
-also applies [the additive draft](schema/proposed-0005.sql) in memory. It is
-deliberately outside the D1 migrations directory. A successful simulation
-does not pass the deployment gate above. The draft assumes exactly 0004 and
-must run once. Historical amounts, initial code uses and timings are
-unknown. Download counts start at zero when tracking begins.
-Do not treat legacy reporting as complete. The current stats query coalesces
-unknown totals to zero and unknown currency to EUR. Reconcile this with the
-reporting owner before rollout, without guessing historical values.
-Run `node --test render-worker/test/*.test.mjs` to check populated databases
-and upload recovery offline. The schema conflict test rolls back a local
-transaction explicitly. The SQL file itself does not provide atomicity.
+The checked-in leads migrations stop at 0004. The worker also needs
+[proposed-0005.sql](schema/proposed-0005.sql): 13 columns on `render_jobs`, three
+on `render_codes`, `render_analytics_events` and `render_upload_attempts`. A live
+database may already have some of them, so generate the missing statements from
+its real schema. This reads structure only:
 
-Before deploying the worker, have the database owner reconcile the schema
-with the shared web and mobile clients, review the additive migration and
-verify the preflight plus a synthetic render lifecycle. Publishing the Pages
-site does not deploy this worker.
+```bash
+cd render-worker
+npx wrangler d1 execute trailreplay-leads --remote --json \
+  --command "$(cat schema/live-schema.sql)" > live-schema.json
+node ../scripts/check-render-schema.mjs --plan live-schema.json > plan.sql
+```
+
+The plan only adds tables, columns and an index. It is empty when nothing is
+missing, and stops with an explanation if an existing column conflicts. Unknown
+historical amounts, initial code uses and timings stay `NULL`; the stats query
+shows them as zero.
+
+`npm run deploy` reads the live schema again and refuses to deploy if anything
+is missing. Calling `wrangler deploy` directly skips that check.
+
+### Leftover uploads
+
+Each upload writes to its own key, `exports/<job>-<uuid>.mp4`, recorded in
+`render_upload_attempts` before any bytes are accepted. A job is published with
+one conditional write that needs an open attempt; an attempt is discarded with
+one that needs a finished job pointing elsewhere. Only one of them can win.
+
+With `UPLOAD_CLEANUP` set to `"on"` in `wrangler.jsonc`:
+
+- A video confirmed after its job expired is deleted when the confirmation is
+  rejected with 409.
+- Every five minutes the scheduled run aborts unfinished sessions and deletes
+  unpublished videos of finished jobs, starting one hour after the upload began.
+  It looks once more a day later before dropping the record.
+
+With any other value nothing is deleted and the records are kept, so turning it
+on later covers them. Uploads without a record are never touched. That includes
+`exports/<job>.mp4` from older workers and the Pages endpoints, and inputs of
+failed jobs.
+
+### Deployment order
+
+1. Wait until no job is `rendering`. An older worker cannot continue a session
+   opened by this version, and the reverse is supported.
+2. Record the current version (`npx wrangler deployments list`) and a recovery
+   point (`npx wrangler d1 time-travel info trailreplay-leads`).
+3. Apply the plan: `npx wrangler d1 execute trailreplay-leads --remote --file plan.sql`.
+   The worker already in service ignores the additions.
+4. `npm run deploy` with `UPLOAD_CLEANUP` `"off"`. If rendering runs on Cloud Run,
+   deploy that image too.
+5. Render one short project and download it. Then set `UPLOAD_CLEANUP` to `"on"`
+   and deploy again.
+
+To roll back, wait for running jobs and deploy the recorded version. Leave the
+added tables and columns in place: older workers work with them, and restoring
+the database would lose newer jobs and leads. To stop only the deletion, set
+`UPLOAD_CLEANUP` to `"off"` and deploy.
 
 ### Upload compatibility
 
@@ -49,13 +86,8 @@ request that never arrived can leave the job in progress until the existing
 reaper handles it (10 minutes of inactivity plus the next scheduled check).
 If the reaper is unavailable, the job may remain active indefinitely.
 
-Before rollout, verify the receiver and container together. An old container
-still reports failure on a lost response. An old receiver cannot resume an
-in-flight `tr1:` multipart ID created by a newer receiver. Drain such sessions
-or retain a compatible reader through rollback. A lost session-start response,
-a persistent part failure or an inconclusive status check still needs
-reconciliation. Check incomplete-upload retention separately. No live cleanup
-is part of these checks.
+A lost session-start response, a persistent part failure or an inconclusive
+status check leaves an upload behind, which is what the cleanup above is for.
 
 ## 2. Configure Cloudflare Pages Secrets
 

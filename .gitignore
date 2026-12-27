@@ -70,3 +70,4 @@ pids
 
 # Typescript
 *.tsbuildinfo
+render-worker/live-schema.json

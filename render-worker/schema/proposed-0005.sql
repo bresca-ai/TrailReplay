@@ -1,6 +1,8 @@
--- Offline review draft for an exact 0004 baseline, outside migrations-leads.
--- Do not apply to a shared database. The live schema may already contain
--- some of these fields. Reconcile names, types and retention with its owners.
+-- Render worker schema on top of an exact 0004 baseline. Additive only.
+-- Kept outside migrations-leads because the live database may already have
+-- some of these columns, and SQLite has no ADD COLUMN IF NOT EXISTS. For a
+-- live database, generate the missing statements instead of running this file:
+--   node scripts/check-render-schema.mjs --plan live-schema.json
 -- Unknown historical measurements stay NULL. Count downloads from adoption.
 ALTER TABLE render_jobs ADD COLUMN archive_bytes INTEGER;
 ALTER TABLE render_jobs ADD COLUMN output_bytes INTEGER;
@@ -32,3 +34,14 @@ CREATE TABLE render_analytics_events (
   meta_json TEXT,
   created_at TEXT NOT NULL
 );
+
+-- One row per MP4 upload, written before its bytes. See src/uploads.ts.
+CREATE TABLE render_upload_attempts (
+  output_key TEXT PRIMARY KEY,
+  job_id TEXT NOT NULL,
+  upload_id TEXT,
+  state TEXT NOT NULL DEFAULT 'open', -- open | discarded
+  sweep_after TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_render_upload_attempts_sweep ON render_upload_attempts (sweep_after);
