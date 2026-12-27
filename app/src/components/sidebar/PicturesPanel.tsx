@@ -80,6 +80,17 @@ export function PicturesPanel() {
     editor.scrollIntoView?.({ block: 'nearest' });
     if (keyboardEdit.current) editor.querySelector('textarea')?.focus();
     keyboardEdit.current = false;
+
+    // A turn to landscape can leave the focused field below the drawer.
+    const keepFocusVisible = () => {
+      const field = document.activeElement;
+      if (!(field instanceof HTMLElement) || !editor.contains(field)) return;
+      const drawer = editor.closest('[data-sidebar-scroll]');
+      const target = drawer && editor.offsetHeight <= drawer.clientHeight ? editor : field;
+      target.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('resize', keepFocusVisible);
+    return () => window.removeEventListener('resize', keepFocusVisible);
   }, []);
   const closeEditor = () => {
     setEditingPicture(null);

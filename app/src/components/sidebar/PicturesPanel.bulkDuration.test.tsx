@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { openAnnotationEditor } from '@/utils/annotationEditorNavigation';
 import { useAppStore } from '@/store/useAppStore';
 import { PicturesPanel } from './PicturesPanel';
@@ -25,7 +25,13 @@ it('returns from a photo edit to the right photo and only saves a confirmed chan
     expect(note).toHaveFocus();
     expect(note).toHaveValue('');
     fireEvent.change(note, { target: { value: 'Ridge' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: /Display for/ }), { target: { value: '6' } });
+    const duration = second.getByRole('spinbutton', { name: /Display for/ });
+    fireEvent.change(duration, { target: { value: '6' } });
+    duration.focus();
+    duration.scrollIntoView = vi.fn();
+    fireEvent.resize(window);
+    expect(duration.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(duration).toHaveFocus();
     const finish = screen.getByRole('button', { name: action });
     finish.focus();
     fireEvent.click(finish);
