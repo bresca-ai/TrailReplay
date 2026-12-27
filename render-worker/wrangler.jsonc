@@ -44,7 +44,7 @@
     "APP_URL": "https://trailreplay.com",
     "MAX_CONCURRENT_RENDERS": "1",
     // "on" deletes recorded uploads that were never published. See README.md.
-    "UPLOAD_CLEANUP": "off"
+    "UPLOAD_CLEANUP": "on"
   },
   "triggers": {
     "crons": ["*/5 * * * *"]
