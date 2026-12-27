@@ -1,6 +1,7 @@
 import type { AspectRatio, SocialShareAspectRatio } from '@/types';
 
-export type CropRatio = AspectRatio | SocialShareAspectRatio;
+/** A named shape, or width divided by height. */
+export type CropRatio = AspectRatio | SocialShareAspectRatio | number;
 
 export type CropPreviewMetrics = {
   left: number;
@@ -40,6 +41,7 @@ const MIN_EXPORT_FIT_MARGIN_PX = 24;
 const EXPORT_FIT_MARGIN_RATIO = 0.05;
 
 export function getAspectRatioValue(ratio: CropRatio) {
+  if (typeof ratio === 'number') return ratio;
   if (ratio === '16:9') return 16 / 9;
   if (ratio === '1:1') return 1;
   if (ratio === '4:5') return 4 / 5;
@@ -125,6 +127,14 @@ export function getVideoCropPreviewMetrics(width: number, height: number, ratio:
  * treated as unavailable map space, while the additional safe margin keeps
  * the route from touching the exported video's edges.
  */
+/** Padding for fitting a route in a map box that can be small, such as next to a
+ * clip on a phone. MapLibre ignores a fit whose padding fills the box. */
+export function getMapFitPadding(map: { getContainer: () => HTMLElement }, preferred: number): number {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const shortSide = Math.min(clientWidth, clientHeight);
+  return shortSide > 0 ? Math.min(preferred, Math.round(shortSide * 0.25)) : preferred;
+}
+
 export function getExportFrameFitPadding(
   exportFrame: CropPreviewMetrics,
 ): CropFitPadding {

@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { Feature, LineString } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import { getHeartRateColor } from '@/utils/gpxParser';
+import { getMapFitPadding } from '@/utils/crop';
 import { buildSegmentLineFeatures, buildColorZoneLineFeatures } from '@/utils/trailColorFeatures';
 import type { TrailColorZone } from '@/types';
 
@@ -230,7 +231,7 @@ export function useTrailLayerData({
     const fitBounds = () => {
       if (!mapRef.current) return;
       mapRef.current.fitBounds(bounds, {
-        padding: 80,
+        padding: getMapFitPadding(mapRef.current, 80),
         duration: 800,
         maxZoom: 12,
         pitch: 0,

@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { constrainOverlayToFrame, getCropPreviewMetrics, getCropRegion, getExportFrameFitPadding, getVideoCropRegion, getVideoCropPreviewMetrics } from './crop';
+import { constrainOverlayToFrame, getCropPreviewMetrics, getCropRegion, getExportFrameFitPadding, getMapFitPadding, getVideoCropRegion, getVideoCropPreviewMetrics } from './crop';
 
 describe('crop utils', () => {
+  it('leaves room for the route when the map box is small', () => {
+    const map = (clientWidth: number, clientHeight: number) => ({ getContainer: () => ({ clientWidth, clientHeight }) as HTMLElement });
+    expect(getMapFitPadding(map(1200, 800), 100)).toBe(100);
+    expect(getMapFitPadding(map(195, 219), 100)).toBe(49);
+    expect(getMapFitPadding(map(0, 0), 100)).toBe(100);
+  });
+
   it('uses the available portrait frame for phone video', () => {
     const preview = getVideoCropPreviewMetrics(390, 700, '9:16');
     const output = getVideoCropRegion({ width: 390, height: 700 }, 9, 16);

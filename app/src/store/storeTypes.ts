@@ -1,3 +1,4 @@
+import type { ActionClip } from '@/utils/actionClip';
 import type {
   GPXTrack,
   PictureAnnotation,
@@ -99,6 +100,8 @@ export interface AppState {
   socialShareSettings: SocialShareSettings;
   /** Generated cover image kept in memory while the user switches sidebar panels. */
   videoCoverImageUrl: string | null;
+  /** Shown beside the map in the exported video. Session only. */
+  actionClip: ActionClip | null;
   /** Runtime-only delivery address for repeated Studio exports in the current project. */
   studioDeliveryEmail: string;
   exportSubMode: 'video' | 'image';
@@ -219,6 +222,7 @@ export interface AppState {
   setVideoExportSettings: (settings: Partial<VideoExportSettings>) => void;
   setSocialShareSettings: (settings: Partial<SocialShareSettings>) => void;
   setVideoCoverImageUrl: (url: string | null) => void;
+  setActionClip: (clip: ActionClip | null) => void;
   setStudioDeliveryEmail: (email: string) => void;
   setExportSubMode: (mode: 'video' | 'image') => void;
   setShowReelsOverlay: (show: boolean) => void;

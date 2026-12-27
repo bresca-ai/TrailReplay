@@ -1,9 +1,9 @@
-import { useAppStore } from '@/store/useAppStore';
+import { useMapResolution } from '@/utils/actionClip';
 import type { CropPreviewMetrics } from '@/utils/crop';
 import { getVideoLogoBox, VIDEO_LOGO_OPACITY, VIDEO_LOGO_URL } from '@/components/sidebar/export/videoExportBrand';
 
 export function VideoLogoPreview({ frame }: { frame: CropPreviewMetrics }) {
-  const resolution = useAppStore((state) => state.videoExportSettings.resolution);
+  const resolution = useMapResolution();
   const box = getVideoLogoBox(resolution.width, resolution.height);
   const scaleX = frame.frameWidth / resolution.width;
   const scaleY = frame.frameHeight / resolution.height;

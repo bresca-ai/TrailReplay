@@ -5,9 +5,11 @@ import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDes
 import { useDesktopViewport } from '@/components/sidebar/useDesktopSidebar';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
 import { CloudRenderStatusBanner } from '@/components/app/CloudRenderStatusBanner';
+import { ActionClipPreview } from '@/components/app/ActionClipPreview';
+import { getActionClipPreview, useMapResolution } from '@/utils/actionClip';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
 import { VideoLogoPreview } from '@/components/app/VideoLogoPreview';
-import { lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo, type CSSProperties, type RefObject } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import type { AppState } from '@/store/storeTypes';
 import { useGPX } from '@/hooks/useGPX';
@@ -119,11 +121,36 @@ function editorNoticeOffset(desktop: boolean, hasTracks: boolean, drawerOpen: bo
   return { bottom: `calc(${clearance} + env(safe-area-inset-bottom))` };
 }
 
+/**
+ * Room for the split frame: the size it has while recording. On phones the player floats over the
+ * map, so its height is left out; an open drawer covers the frame, as it does for any tall video.
+ */
+function useSplitArea(areaRef: RefObject<HTMLDivElement | null>, playerRef: RefObject<HTMLDivElement | null>, enabled: boolean) {
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const area = areaRef.current;
+    if (!enabled || !area) return;
+    const update = () => {
+      const rect = area.getBoundingClientRect();
+      const player = playerRef.current?.getBoundingClientRect();
+      const covered = player && player.top < rect.bottom - 1 ? player.height + 16 : 0;
+      setSize({ width: rect.width, height: Math.max(1, rect.height - covered) });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(area);
+    if (playerRef.current) observer.observe(playerRef.current);
+    return () => observer.disconnect();
+  }, [areaRef, playerRef, enabled]);
+  return enabled ? size : null;
+}
+
 function App() {
   const editHistory = useEditHistory();
   const menuDesign: MenuDesign = 'new';
   const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapAreaRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statsScaleWrapperRef = useRef<HTMLDivElement>(null);
@@ -178,7 +205,8 @@ function App() {
   const activePanel = useAppStore((state) => state.activePanel);
   const cameraMode = useAppStore((state) => state.cameraSettings.mode);
   const exportAspectRatio = useAppStore((state) => state.videoExportSettings.aspectRatio);
-  const exportResolution = useAppStore((state) => state.videoExportSettings.resolution);
+  const outputResolution = useAppStore((state) => state.videoExportSettings.resolution);
+  const exportResolution = useMapResolution();
   const socialShareAspectRatio = useAppStore((state) => state.socialShareSettings.aspectRatio);
   const showReelsOverlay = useAppStore((state) => state.showReelsOverlay);
   const exportSubMode = useAppStore((state) => state.exportSubMode);
@@ -324,7 +352,14 @@ function App() {
     fileInputRef.current?.click();
   };
 
-  const activeCropRatio = exportSubMode === 'image' ? socialShareAspectRatio : exportAspectRatio;
+  const actionClip = useAppStore((state) => state.actionClip);
+  const splitClip = (activePanel === 'export' || isExporting) && exportSubMode === 'video' ? actionClip : null;
+  const videoCropRatio = splitClip ? exportResolution.width / exportResolution.height : exportAspectRatio;
+  const activeCropRatio = exportSubMode === 'image' ? socialShareAspectRatio : videoCropRatio;
+  const splitArea = useSplitArea(mapAreaRef, playerRef, splitClip !== null);
+  const split = splitClip && splitArea ? getActionClipPreview(splitArea, outputResolution, splitClip.share) : null;
+  // Next to a clip on a phone, the map can be narrower than the stats panel (about 220 px).
+  const statsPreviewScale = settings.statsScale * (split ? Math.min(1, Math.max(0.5, (split.map.width - 28) / 220)) : 1);
 
   useEffect(() => {
     const el = mapContainerRef.current;
@@ -332,7 +367,7 @@ function App() {
 
     const update = () => {
       setExportCropMetrics((exportSubMode === 'image' ? getCropPreviewMetrics : getVideoCropPreviewMetrics)(el.clientWidth, el.clientHeight, activeCropRatio));
-      setAnnotationCropMetrics(getVideoCropPreviewMetrics(el.clientWidth, el.clientHeight, exportAspectRatio));
+      setAnnotationCropMetrics(getVideoCropPreviewMetrics(el.clientWidth, el.clientHeight, videoCropRatio));
       setAnnotationContainerSize(previous => previous.width === el.clientWidth && previous.height === el.clientHeight ? previous : { width: el.clientWidth, height: el.clientHeight });
     };
 
@@ -340,7 +375,7 @@ function App() {
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [activePanel, activeCropRatio, exportAspectRatio, exportSubMode, isExporting]);
+  }, [activePanel, activeCropRatio, videoCropRatio, exportSubMode, isExporting]);
 
   // Stats overlay positioning only applies to video export, not image export
   const activeExportCropMetrics = (activePanel === 'export' || isExporting) && exportSubMode !== 'image'
@@ -610,7 +645,7 @@ function App() {
   const annotationBottom = settings.showElevationProfile ? (annotationNarrow ? 110 : 88) + Math.max(0, ((settings.elevationProfileHeight ?? 1) - 1) * (annotationNarrow ? 72 : 60)) : 24;
   const annotationWidth = annotationFrame ? Math.max(64, Math.min(500, annotationNarrow ? annotationFrame.frameWidth - 32 : annotationFrame.frameWidth * 0.52)) : Math.max(64, Math.min(500, annotationContainerSize.width - 40));
   const activePendingPicturePlacement = pendingPicturePlacements[0];
-  const widePreview = activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !activePendingPicturePlacement;
+  const widePreview = activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !splitClip && !activePendingPicturePlacement;
   
   const hasTracks = tracks.length > 0;
   const desktop = useDesktopViewport();
@@ -685,7 +720,13 @@ function App() {
           {/* Map Area */}
           <div className={`flex-1 min-w-0 min-h-0 flex flex-col ${menuDesign === 'new' ? 'lg:relative' : 'relative'}`}>
             {/* Map Container */}
+            <div ref={mapAreaRef} className={`relative flex min-h-0 min-w-0 flex-1 ${split ? 'bg-[var(--evergreen)]' : ''}`}>
+            {split && splitClip && <ActionClipPreview clip={splitClip} rect={split.clip} />}
+            {split && (exportAspectRatio === '9:16' || exportAspectRatio === '4:5') && showReelsOverlay && !isExporting && (
+              <ReelsOverlayPreview frame={{ left: 0, right: 0, top: 0, bottom: 0, frameLeft: split.frame.x, frameTop: split.frame.y, frameWidth: split.frame.width, frameHeight: split.frame.height }} ratio={exportAspectRatio} />
+            )}
             <div
+              style={split ? { position: 'absolute', left: split.map.x, top: split.map.y, width: split.map.width, height: split.map.height } : undefined}
               id="map-capture-container"
               data-wide-preview={widePreview || undefined}
               onPointerDownCapture={widePreview && !desktop && !isExporting ? (event) => {
@@ -709,11 +750,11 @@ function App() {
               {!isMapReady && <AppLoadingOverlay />}
 
               {/* Aspect ratio crop preview when in Export panel */}
-              {activePanel === 'export' && (
+              {activePanel === 'export' && !split && (
                 <CropPreviewBars ratio={activeCropRatio} containerRef={mapContainerRef} videoCrop={exportSubMode !== 'image'} />
               )}
 
-              {activePanel === 'export' && exportSubMode === 'video' && (exportAspectRatio === '9:16' || exportAspectRatio === '4:5') && showReelsOverlay && !isExporting && activeExportCropMetrics && (
+              {activePanel === 'export' && exportSubMode === 'video' && !split && (exportAspectRatio === '9:16' || exportAspectRatio === '4:5') && showReelsOverlay && !isExporting && activeExportCropMetrics && (
                 <ReelsOverlayPreview frame={activeExportCropMetrics} ratio={exportAspectRatio} />
               )}
 
@@ -739,10 +780,10 @@ function App() {
                     style={{
                       position: 'relative',
                       width: 'fit-content',
-                      transform: `scale(${settings.statsScale})`,
+                      transform: `scale(${statsPreviewScale})`,
                       outline: isResizingStats ? '1px dashed rgba(255,255,255,0.8)' : undefined,
                       outlineOffset: isResizingStats ? '4px' : undefined,
-                      transformOrigin: settings.statsPosition || !statsShouldUseNarrowLayout
+                      transformOrigin: settings.statsPosition || !statsShouldUseNarrowLayout || statsPreviewScale < settings.statsScale
                         ? 'top left'
                         : 'top center',
                     }}
@@ -892,6 +933,7 @@ function App() {
                   <FeedbackSolicitation />
                 </Suspense>
               )}
+            </div>
             </div>
             
             {/* Playback Controls */}

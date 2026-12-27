@@ -18,6 +18,11 @@ describe('getDeterministicPhaseFrames', () => {
     expect(frames.at(-1)?.timestampMs).toBeCloseTo(4500);
   });
 
+  it('encodes only the opening frame when the intro is disabled', () => {
+    expect(getDeterministicPhaseFrames(0, 1000, 24, true)).toEqual([{ elapsedMs: 0, timestampMs: 1000 }]);
+    expect(getDeterministicPhaseFrames(0, 1000, 24, false)).toEqual([]);
+  });
+
   it('keeps every timestamp strictly increasing', () => {
     const frames = getDeterministicPhaseFrames(1550, 4200, 60, false);
 
