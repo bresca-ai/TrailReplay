@@ -2,6 +2,7 @@ import { resolveSharedRouteMoments } from '@/utils/sharedRouteMoments';
 import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
 import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
+import { useDesktopViewport } from '@/components/sidebar/useDesktopSidebar';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
 import { CloudRenderStatusBanner } from '@/components/app/CloudRenderStatusBanner';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
@@ -44,6 +45,7 @@ import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
 import { overlayFontFamily } from '@/utils/typography';
+import { statsUnderClearProfile } from '@/components/stats/statsDragTarget';
 
 const Sidebar = lazy(() => import('@/components/sidebar/Sidebar').then((module) => ({ default: module.Sidebar })));
 const FeedbackSolicitation = lazy(() => import('@/components/feedback/FeedbackSolicitation').then((module) => ({ default: module.FeedbackSolicitation })));
@@ -110,11 +112,19 @@ function selectActiveAnnotation(state: AppState) {
   });
 }
 
+function editorNoticeOffset(desktop: boolean, hasTracks: boolean, drawerOpen: boolean) {
+  // Keep the bottom tabs and player usable while a notification is visible.
+  if (desktop) return hasTracks ? { bottom: '6rem' } : undefined;
+  const clearance = hasTracks && !drawerOpen ? '7rem' : '3.5rem';
+  return { bottom: `calc(${clearance} + env(safe-area-inset-bottom))` };
+}
+
 function App() {
   const editHistory = useEditHistory();
   const menuDesign: MenuDesign = 'new';
   const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statsScaleWrapperRef = useRef<HTMLDivElement>(null);
   const statsDragStartRef = useRef<{ mouseX: number; mouseY: number; startX: number; startY: number } | null>(null);
@@ -600,8 +610,29 @@ function App() {
   const annotationBottom = settings.showElevationProfile ? (annotationNarrow ? 110 : 88) + Math.max(0, ((settings.elevationProfileHeight ?? 1) - 1) * (annotationNarrow ? 72 : 60)) : 24;
   const annotationWidth = annotationFrame ? Math.max(64, Math.min(500, annotationNarrow ? annotationFrame.frameWidth - 32 : annotationFrame.frameWidth * 0.52)) : Math.max(64, Math.min(500, annotationContainerSize.width - 40));
   const activePendingPicturePlacement = pendingPicturePlacements[0];
+  const widePreview = activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !activePendingPicturePlacement;
   
   const hasTracks = tracks.length > 0;
+  const desktop = useDesktopViewport();
+  // The timeline can wrap, expand or disappear. Measure its player once per
+  // size change, without resizing the map or subscribing to the playhead.
+  useEffect(() => {
+    const player = playerRef.current;
+    const area = player?.parentElement;
+    if (desktop || isExporting || !area || !player) return;
+    const observer = new ResizeObserver(() => {
+      area.style.setProperty('--player-height', `${player.offsetHeight}px`);
+    });
+    observer.observe(player);
+    return () => {
+      observer.disconnect();
+      area.style.removeProperty('--player-height');
+    };
+  }, [desktop, hasTracks, isExporting]);
+
+  const noticeOffset = menuDesign === 'new' && !isExporting
+    ? editorNoticeOffset(desktop, hasTracks, showSidebar)
+    : undefined;
 
   useEffect(() => {
     const updateViewport = () => {
@@ -639,7 +670,11 @@ function App() {
         />
         
         {/* Main Content */}
-        <main className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+        <main
+          data-open-panel={hasTracks && showSidebar ? activePanel : undefined}
+          data-has-tracks={hasTracks || undefined}
+          className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'tr-editor-preview pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}
+        >
           {/* Sidebar */}
           <ExportAwareSidebar open={showSidebar} exporting={isExporting}>
             <Suspense fallback={<SidebarFallback />}>
@@ -652,6 +687,10 @@ function App() {
             {/* Map Container */}
             <div
               id="map-capture-container"
+              data-wide-preview={widePreview || undefined}
+              onPointerDownCapture={widePreview && !desktop && !isExporting ? (event) => {
+                if (statsUnderClearProfile(event)) handleStatsDragStart(event);
+              } : undefined}
               ref={mapContainerRef}
               className="flex-1 min-w-0 min-h-0 relative"
             >
@@ -685,7 +724,7 @@ function App() {
               {/* Stats Overlay */}
               {hasTracks && (
                 <div
-                  className="group absolute z-10"
+                  className="tr-stats-container group absolute z-10"
                   style={{
                     ...statsOverlayStyle,
                     cursor: isDraggingStats ? 'grabbing' : isResizingStats ? 'default' : 'grab',
@@ -857,7 +896,7 @@ function App() {
             
             {/* Playback Controls */}
             {hasTracks && (
-              <div className={menuDesign === 'new' ? `absolute inset-x-2 z-40 rounded-xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] shadow-lg transition-[bottom] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:inset-auto lg:shrink-0 lg:rounded-none lg:border-0 lg:border-t-2 lg:border-[var(--evergreen)] lg:shadow-none ${showSidebar ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mobile-panel-height))]' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'}` : 'shrink-0 bg-[var(--canvas)] border-t-2 border-[var(--evergreen)]'}>
+              <div ref={playerRef} className={menuDesign === 'new' ? `absolute inset-x-2 z-40 rounded-xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] shadow-lg transition-[bottom] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:inset-auto lg:shrink-0 lg:rounded-none lg:border-0 lg:border-t-2 lg:border-[var(--evergreen)] lg:shadow-none ${showSidebar ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mobile-panel-height))]' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'}` : 'shrink-0 bg-[var(--canvas)] border-t-2 border-[var(--evergreen)]'}>
                 {activePanel === 'pictures' && showSidebar && !isExporting && <MediaTimeline />}
                 {activePanel === 'camera' && (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') && showSidebar && !isExporting && <CameraTimeline />}
                 <div className={menuDesign === 'new' ? 'h-12 lg:h-20' : 'h-20'}><PlaybackControls compactMobile={menuDesign === 'new'} /></div>
@@ -873,6 +912,8 @@ function App() {
         <CloudRenderStatusBanner />
         <Toaster 
           position="bottom-right"
+          offset={noticeOffset}
+          mobileOffset={noticeOffset}
           toastOptions={{
             style: {
               background: 'var(--canvas)',

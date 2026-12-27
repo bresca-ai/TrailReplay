@@ -27,7 +27,9 @@ it('shows replay projects as uploadable and passes a selected replay to project 
 it('accepts a dropped replay project even when the browser reports a ZIP MIME type', async () => {
   render(<TracksPanel />);
   const file = new File(['test'], 'trip.replay', { type: 'application/zip' });
-  const dropzone = screen.getByText('Drop GPX, KML, FIT or .replay files').closest('[role="presentation"]')!;
+  const dropzone = screen.getByRole('button', { name: 'Drop GPX, KML, FIT or .replay files' });
+  expect(dropzone).toHaveAttribute('tabindex', '0');
+  expect(screen.queryByRole('button', { name: 'file upload' })).toBeNull();
   fireEvent.drop(dropzone, { dataTransfer: { files: [file], items: [{ kind: 'file', type: file.type, getAsFile: () => file }], types: ['Files'] } });
   await waitFor(() => expect(parseFiles).toHaveBeenCalledWith([file], 'dropzone'));
 });

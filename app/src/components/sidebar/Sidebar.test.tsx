@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
+import { parseGPX } from '@/utils/gpxParser';
 import { Sidebar } from './Sidebar';
 import { MenuDesignContext } from './menuDesign';
 
@@ -60,6 +61,25 @@ it('switches layouts without remounting the current panel', () => {
   expect(useAppStore.getState()).toMatchObject({ isSidebarOpen: true, activePanel: 'settings' });
   fireEvent.click(within(bar).getByRole('button', { name: 'Map' }));
   expect(useAppStore.getState().isSidebarOpen).toBe(false);
+});
+
+it('returns from a mobile preview to the same editing position, and starts a different panel at the top', () => {
+  useAppStore.getState().addTrack(parseGPX('<gpx><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>', 'test.gpx'));
+  const { container } = render(<Sidebar />);
+  const bar = within(screen.getByRole('group', { name: 'Sections' }));
+  const media = bar.getByRole('button', { name: 'Media' });
+  act(() => useAppStore.getState().setSidebarOpen(false));
+  fireEvent.click(media);
+  const panel = container.querySelector('[data-sidebar-scroll]')!;
+  panel.scrollTop = 320;
+  const close = screen.getByRole('button', { name: 'Preview' });
+  close.focus();
+  fireEvent.click(close);
+  expect(media).toHaveFocus();
+  fireEvent.click(media);
+  expect(panel.scrollTop).toBe(320);
+  fireEvent.click(bar.getByRole('button', { name: 'Generate' }));
+  expect(panel.scrollTop).toBe(0);
 });
 
 it('resizes the desktop panel within bounds and remembers its width', () => {

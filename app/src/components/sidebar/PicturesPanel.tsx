@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
 import { toast } from 'sonner';
 import { useAppStore } from '@/store/useAppStore';
@@ -71,6 +71,31 @@ export function PicturesPanel() {
     () => annotationEditorTarget || (annotationCount > 0 && pictures.length + pendingPhotos + videos.length === 0) ? 'annotations' : 'pictures',
   );
   const [editingPicture, setEditingPicture] = useState<string | null>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
+  const keyboardEdit = useRef(false);
+  const revealEditor = useCallback((editor: HTMLDivElement | null) => {
+    if (!editor) return;
+    // Reveal the actions too. Only a keyboard activation should focus the
+    // note immediately, so tapping Edit doesn't summon the on-screen keyboard.
+    editor.scrollIntoView?.({ block: 'nearest' });
+    if (keyboardEdit.current) editor.querySelector('textarea')?.focus();
+    keyboardEdit.current = false;
+
+    // A turn to landscape can leave the focused field below the drawer.
+    const keepFocusVisible = () => {
+      const field = document.activeElement;
+      if (!(field instanceof HTMLElement) || !editor.contains(field)) return;
+      const drawer = editor.closest('[data-sidebar-scroll]');
+      const target = drawer && editor.offsetHeight <= drawer.clientHeight ? editor : field;
+      target.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('resize', keepFocusVisible);
+    return () => window.removeEventListener('resize', keepFocusVisible);
+  }, []);
+  const closeEditor = () => {
+    setEditingPicture(null);
+    editTrigger.current?.focus();
+  };
   const [durationValue, setDurationValue] = useState(3);
   const [bulkDuration, setBulkDuration] = useState('3');
   const [descriptionValue, setDescriptionValue] = useState('');
@@ -159,6 +184,8 @@ export function PicturesPanel() {
     });
   }, [t]);
 
+  const pickerId = useId();
+  const pickerLabel = activeTab === 'pictures' ? t('media.dragDropPictures') : t('media.dragDropVideos');
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     onDropRejected,
@@ -173,7 +200,7 @@ export function PicturesPanel() {
     updatePictureDuration(pictureId, durationValue * 1000);
     const picture = pictures.find((entry) => entry.id === pictureId);
     if (picture) updatePictureMetadata(pictureId, picture.title || '', descriptionValue.trim());
-    setEditingPicture(null);
+    closeEditor();
   };
 
   const mediaTabs = [
@@ -217,7 +244,7 @@ export function PicturesPanel() {
         {...folderAttribute}
       />
       {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">
+      <div role="group" aria-label={t('sidebar.tabs.pictures')} className="grid grid-cols-3 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">
         {mediaTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -226,6 +253,7 @@ export function PicturesPanel() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveTab(tab.id)}
               className={`
                 relative flex min-h-11 items-center justify-center gap-1.5 rounded-md px-1 py-2 text-center transition-colors
@@ -235,8 +263,8 @@ export function PicturesPanel() {
                 }
               `}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 text-[10px] font-semibold leading-tight">{tab.label}</span>
+              <Icon className="h-3.5 w-3.5 shrink-0 max-[359px]:hidden" aria-hidden="true" />
+              <span className="min-w-0 text-[10px] font-semibold leading-tight max-sm:[overflow-wrap:anywhere]">{tab.label}</span>
               {tab.count > 0 && <span className={`text-[10px] tabular-nums ${isActive ? 'text-[var(--canvas)]/70' : 'text-[var(--evergreen-60)]'}`}>{tab.count}</span>}
             </button>
           );
@@ -245,30 +273,30 @@ export function PicturesPanel() {
       
       {/* Upload Area */}
       {activeTab !== 'annotations' && <div
-        {...getRootProps()}
+        {...getRootProps({
+          role: 'button',
+          'aria-label': pickerLabel,
+          'aria-describedby': activeTab === 'videos' ? `${pickerId}-browse ${pickerId}-sound` : `${pickerId}-browse`,
+        })}
         className={`
           tr-dropzone p-4
           ${isDragActive ? 'border-[var(--trail-orange)] bg-[var(--trail-orange-15)]' : ''}
         `}
       >
-        <input {...getInputProps()} />
+        <input {...getInputProps({ 'aria-hidden': true })} />
         {activeTab === 'pictures' ? (
           <ImageIcon className="w-8 h-8 mx-auto mb-2 text-[var(--evergreen-60)]" />
         ) : (
           <Video className="w-8 h-8 mx-auto mb-2 text-[var(--evergreen-60)]" />
         )}
         <p className="text-sm font-medium text-[var(--evergreen)]">
-          {isDragActive
-            ? t('media.dropFiles')
-            : activeTab === 'pictures'
-              ? t('media.dragDropPictures')
-              : t('media.dragDropVideos')}
+          {isDragActive ? t('media.dropFiles') : pickerLabel}
         </p>
-        <p className="text-xs text-[var(--evergreen-60)] mt-1">
+        <p id={`${pickerId}-browse`} className="text-xs text-[var(--evergreen-60)] mt-1">
           {t('media.dropBrowse')}
         </p>
         {activeTab === 'videos' && (
-          <p className="text-[11px] text-[var(--evergreen-60)] mt-2">{t('media.videoNoSound')}</p>
+          <p id={`${pickerId}-sound`} className="text-[11px] text-[var(--evergreen-60)] mt-2">{t('media.videoNoSound')}</p>
         )}
       </div>}
       
@@ -319,6 +347,8 @@ export function PicturesPanel() {
               {pictures.map((picture) => (
                 <div
                   key={picture.id}
+                  role="group"
+                  aria-label={picture.file?.name ?? picture.originalFileName}
                   className="tr-journey-segment p-3"
                 >
                   <div className="flex items-start gap-3">
@@ -329,6 +359,7 @@ export function PicturesPanel() {
                       onDragStart={(event) => { event.dataTransfer.setData(PLACED_MEDIA_DRAG_TYPE, JSON.stringify({ kind: 'picture', id: picture.id })); event.dataTransfer.effectAllowed = 'move'; setTimelineDraggedPicture(picture.id); }}
                       onDragEnd={() => setTimelineDraggedPicture(null)}
                       onClick={() => setSelectedPictureId(picture.id)}
+                      aria-label={t('media.previewPicture')}
                       className="w-20 h-20 rounded-xl overflow-hidden border border-[var(--evergreen)]/20 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--trail-orange)]"
                       title={t('media.previewPicture')}
                     >
@@ -404,7 +435,9 @@ export function PicturesPanel() {
                       </button>
                     )}
                     <button
-                      onClick={() => {
+                      ref={editingPicture === picture.id ? editTrigger : undefined}
+                      onClick={(event) => {
+                        keyboardEdit.current = event.detail === 0;
                         setEditingPicture(picture.id);
                         setDurationValue((picture.displayDuration || DEFAULT_DISPLAY_DURATION) / 1000);
                         setDescriptionValue(picture.description || '');
@@ -416,12 +449,14 @@ export function PicturesPanel() {
                     </button>
                     <button
                       onClick={() => seekToProgress(picture.progress)}
+                      aria-label={t('media.timelineSeek')}
                       className="flex items-center justify-center rounded-lg border border-[var(--evergreen)]/15 bg-[var(--evergreen)]/5 px-3 py-2 hover:bg-[var(--evergreen)]/10"
                     >
                       <Play className="w-4 h-4 text-[var(--evergreen-60)]" />
                     </button>
                     <button
                       onClick={() => removePicture(picture.id)}
+                      aria-label={t('common.remove')}
                       className="flex items-center justify-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 hover:bg-red-100"
                     >
                       <Trash2 className="w-4 h-4 text-red-500" />
@@ -430,8 +465,8 @@ export function PicturesPanel() {
                   
                   {/* Duration Editor */}
                   {editingPicture === picture.id && (
-                    <div className="mt-3 pt-3 border-t border-[var(--evergreen)]/10">
-                      <label className="mb-2 block text-xs text-[var(--evergreen-60)]">
+                    <div ref={revealEditor} className="mt-3 pt-1 sm:pt-3 border-t border-[var(--evergreen)]/10">
+                      <label className="mb-1 sm:mb-2 block text-xs text-[var(--evergreen-60)]">
                         {t('media.pictureAnnotationLabel')}
                         <textarea
                           value={descriptionValue}
@@ -439,29 +474,31 @@ export function PicturesPanel() {
                           maxLength={120}
                           rows={2}
                           placeholder={t('media.pictureAnnotationHint')}
-                          className="mt-1 w-full resize-none rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60"
+                          className="mt-1 max-sm:block w-full resize-none rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-1 sm:py-2 text-sm text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60"
                         />
                       </label>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="w-full text-xs text-[var(--evergreen-60)]">{t('media.displayFor')}</span>
+                      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+                        <span className="hidden sm:block w-full text-xs text-[var(--evergreen-60)]">{t('media.displayFor')}</span>
                         <input
                           type="number"
+                          aria-label={`${t('media.displayFor')} ${t('media.seconds')}`}
                           value={durationValue}
                           onChange={(e) => setDurationValue(Math.max(1, parseInt(e.target.value) || 1))}
-                          className="w-16 px-2 py-1.5 text-xs border border-[var(--evergreen)]/30 rounded"
+                          className="w-12 sm:w-16 px-2 py-1.5 text-xs border border-[var(--evergreen)]/30 rounded"
                           min="1"
                           max="60"
                         />
-                        <span className="text-xs text-[var(--evergreen-60)]">{t('media.seconds')}</span>
+                        <span className="text-xs text-[var(--evergreen-60)] sm:hidden">{t('common.secondsShort')}</span>
+                        <span className="hidden text-xs text-[var(--evergreen-60)] sm:block">{t('media.seconds')}</span>
                         <button
                           onClick={() => handleSaveDuration(picture.id)}
-                          className="ml-auto px-3 py-1.5 text-xs bg-[var(--trail-orange)] text-white rounded hover:bg-[var(--trail-orange)]/80"
+                          className="ml-auto min-h-9 sm:min-h-0 px-2 sm:px-3 py-1.5 text-xs bg-[var(--trail-orange)] text-white rounded hover:bg-[var(--trail-orange)]/80"
                         >
                           {t('common.save')}
                         </button>
                         <button
-                          onClick={() => setEditingPicture(null)}
-                          className="px-3 py-1.5 text-xs bg-[var(--evergreen)]/10 text-[var(--evergreen)] rounded hover:bg-[var(--evergreen)]/20"
+                          onClick={closeEditor}
+                          className="min-h-9 sm:min-h-0 px-2 sm:px-3 py-1.5 text-xs bg-[var(--evergreen)]/10 text-[var(--evergreen)] rounded hover:bg-[var(--evergreen)]/20"
                         >
                           {t('common.cancel')}
                         </button>

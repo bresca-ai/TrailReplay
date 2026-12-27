@@ -1,4 +1,4 @@
-import { createElement, Suspense, useCallback, useContext, useReducer } from 'react';
+import { Suspense, useCallback, useContext, useId } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -8,15 +8,14 @@ import { hasUnsavedProjectContent } from '@/utils/projectFile/hasUnsavedWork';
 import { WorkflowGuide } from './WorkflowGuide';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { MenuDesignContext } from './menuDesign';
-import { createMediaPanelLoader } from './mediaPanelLoader';
-import { createRetryableLazy } from './retryableLazy';
+import { createLazyPanel } from './panelLoader';
 
-const getTracksPanel = createRetryableLazy(() => import('./TracksPanel').then((module) => ({ default: module.TracksPanel })));
-const getJourneyPanel = createRetryableLazy(() => import('./JourneyPanel').then((module) => ({ default: module.JourneyPanel })));
-const getAnnotationsPanel = createRetryableLazy(() => import('./AnnotationsPanel').then((module) => ({ default: module.AnnotationsPanel })));
-const getPicturesPanel = createRetryableLazy(createMediaPanelLoader());
-const getExportPanel = createRetryableLazy(() => import('./ExportPanel').then((module) => ({ default: module.ExportPanel })));
-const getSettingsPanel = createRetryableLazy(() => import('./SettingsPanel').then((module) => ({ default: module.SettingsPanel })));
+const TracksPanel = createLazyPanel('TracksPanel', () => import('./TracksPanel'), PanelFallback);
+const JourneyPanel = createLazyPanel('JourneyPanel', () => import('./JourneyPanel'), PanelFallback);
+const AnnotationsPanel = createLazyPanel('AnnotationsPanel', () => import('./AnnotationsPanel'), PanelFallback);
+const PicturesPanel = createLazyPanel('PicturesPanel', () => import('./PicturesPanel'), PanelFallback);
+const ExportPanel = createLazyPanel('ExportPanel', () => import('./ExportPanel'), PanelFallback);
+const SettingsPanel = createLazyPanel('SettingsPanel', () => import('./SettingsPanel'), PanelFallback);
 
 function PanelFallback() {
   const { t } = useI18n();
@@ -35,22 +34,21 @@ const panelRegistry: Record<
   AppState['activePanel'],
   (desktop: boolean) => ReactNode
 > = {
-  tracks: () => createElement(getTracksPanel()),
-  journey: () => createElement(getJourneyPanel()),
-  annotations: () => createElement(getAnnotationsPanel()),
-  pictures: () => createElement(getPicturesPanel()),
-  export: () => createElement(getExportPanel()),
-  settings: (desktop) => createElement(getSettingsPanel(), { section: desktop ? 'map' : 'all' }),
-  camera: (desktop) => createElement(getSettingsPanel(), { section: desktop ? 'camera' : 'all' }),
+  tracks: () => <TracksPanel />,
+  journey: () => <JourneyPanel />,
+  annotations: () => <AnnotationsPanel />,
+  pictures: () => <PicturesPanel />,
+  export: () => <ExportPanel />,
+  settings: (desktop) => <SettingsPanel section={desktop ? 'map' : 'all'} />,
+  camera: (desktop) => <SettingsPanel section={desktop ? 'camera' : 'all'} />,
 };
 
 export function SidebarPanelContent() {
   const { t } = useI18n();
+  const panelTitleId = useId();
   const activePanel = useAppStore((state) => state.activePanel);
   const canSave = useAppStore((state) => hasUnsavedProjectContent(state));
   const desktop = useContext(MenuDesignContext) === 'new';
-  // Read the new lazy wrapper without remounting the boundary that owns keyboard focus.
-  const [, handleRetry] = useReducer((attempt: number) => attempt + 1, 0);
   const renderPanel = panelRegistry[activePanel];
 
   const handleSave = useCallback(async () => {
@@ -59,9 +57,10 @@ export function SidebarPanelContent() {
 
   return (
     <>
-      <WorkflowGuide />
+      <WorkflowGuide titleId={panelTitleId} />
       <PanelErrorBoundary
         key={activePanel}
+        panelTitleId={panelTitleId}
         title={t('sidebar.panelLoadError')}
         message={t(canSave ? 'sidebar.panelLoadErrorHelp' : 'sidebar.panelLoadErrorHelpEmpty')}
         retryLabel={t('sidebar.retryPanel')}
@@ -70,7 +69,6 @@ export function SidebarPanelContent() {
         savingLabel={t('projectFile.saving')}
         saveErrorMessage={t('sidebar.panelSaveError')}
         canSave={canSave}
-        onRetry={handleRetry}
         onSave={handleSave}
       >
         <Suspense fallback={<PanelFallback />}>{renderPanel(desktop)}</Suspense>
