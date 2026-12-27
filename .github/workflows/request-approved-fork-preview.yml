@@ -1,6 +1,10 @@
 name: Request approved fork preview
+# A lookup hint only. The privileged workflow checks the live PR and its origin.
+run-name: Fork preview PR ${{ github.event.number || github.event.pull_request.number }}
 
 on:
+  pull_request:
+    types: [closed]
   pull_request_review:
     types: [submitted]
 
@@ -10,9 +14,23 @@ permissions:
   pull-requests: read
 
 jobs:
+  notify-close:
+    name: Signal external PR closure
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.fork == true &&
+      github.event.pull_request.head.repo.id != github.event.repository.id
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Fork closure signalled."
+
   request:
     name: Record approved fork preview request
     if: >-
+      github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.review.user.login == 'alexalmansa' &&
       github.event.pull_request.state == 'open' &&

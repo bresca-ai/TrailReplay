@@ -175,7 +175,7 @@ export function PlaybackControls({ compactMobile = false }: { compactMobile?: bo
     <div className="@container flex h-full min-w-0 items-center gap-1.5 px-1.5 sm:gap-3 sm:px-3">
       <div className="hidden shrink-0 items-center gap-1.5 font-mono text-sm text-[var(--evergreen)] @3xl:flex">
         {animationPhase === 'intro' && (
-          <span className="rounded bg-[var(--trail-orange-15)] px-1.5 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide text-[var(--trail-orange)]">
+          <span className="rounded bg-[var(--trail-orange-15)] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[var(--trail-orange)]">
             {t('settings.cinematicCamera.introBadge')}
           </span>
         )}

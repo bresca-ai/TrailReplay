@@ -336,13 +336,13 @@ export function JourneyPanel() {
         <JourneySettingsSection title={t('journey.editor.paceAndStats')} icon={Clock}>
           <div className="space-y-4">
             <div>
-              <h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.routeTiming')}</h4>
+              <h4 className="text-[11px] font-semibold text-[var(--evergreen-60)]">{t('journey.routeTiming')}</h4>
               <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['recorded', 'uniform'] as const).map((mode) => <button key={mode} type="button" onClick={() => setRouteTimingMode(mode)} aria-pressed={routeTimingMode === mode}
                 className={`rounded-md px-1 py-2 text-[10px] font-semibold ${routeTimingMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'recorded' ? 'journey.routeTimingRecorded' : 'journey.routeTimingUniform')}</button>)}</div>
               <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.routeTimingHint')}</p>
             </div>
             <div>
-              <h4 className="text-[10px] font-semibold uppercase tracking-wide text-[var(--evergreen-60)]">{t('journey.statsMode')}</h4>
+              <h4 className="text-[11px] font-semibold text-[var(--evergreen-60)]">{t('journey.statsMode')}</h4>
               <div className="mt-2 grid grid-cols-2 gap-1 rounded-lg border border-[var(--evergreen)]/15 p-1">{(['cumulative', 'per-track'] as const).map((mode) => <button key={mode} type="button" onClick={() => setSettings({ journeyStatsMode: mode })} aria-pressed={settings.journeyStatsMode === mode}
                 className={`rounded-md px-1 py-2 text-[10px] font-semibold ${settings.journeyStatsMode === mode ? 'bg-[var(--evergreen)] text-[var(--canvas)]' : 'text-[var(--evergreen-60)]'}`}>{t(mode === 'cumulative' ? 'journey.statsModeCumulative' : 'journey.statsModePerTrack')}</button>)}</div>
               <p className="mt-2 text-[10px] leading-relaxed text-[var(--evergreen-60)]">{t('journey.statsModeHint')}</p>

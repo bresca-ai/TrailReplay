@@ -124,7 +124,7 @@ export function ActivityIconPicker({ value, color, onSelect, onClose }: {
     <div className="flex max-h-[min(90vh,680px)] w-full max-w-[740px] flex-col overflow-hidden rounded-2xl border border-[var(--evergreen)]/20 bg-[var(--canvas)] shadow-[0_24px_80px_rgba(14,31,23,0.35)]">
       <header className="flex items-center justify-between gap-4 border-b border-[var(--evergreen)]/15 px-5 py-4 sm:px-7 sm:py-5">
         <div className="min-w-0">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--trail-orange)]">TrailReplay</div>
+          <div className="mb-1 text-[11px] font-bold text-[var(--trail-orange)]">TrailReplay</div>
           <h3 id="marker-picker-title" className="text-lg font-bold leading-tight text-[var(--evergreen)] sm:text-xl">{t('annotations.selectIcon')}</h3>
         </div>
         <button type="button" onClick={onClose} aria-label={t('common.cancel')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--evergreen)] hover:bg-[var(--evergreen)]/10"><X size={20} /></button>
@@ -152,7 +152,7 @@ export function ActivityIconPicker({ value, color, onSelect, onClose }: {
           </div>
           {canApply && is3DActivityIcon(selected) && <p className="mt-2 text-center text-[11px] text-[var(--evergreen)]/60">{pickerLabels[5]}</p>}
           <div className="mt-3 flex items-center justify-between gap-2">
-            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--evergreen)]/50">{pickerLabels[4]}</p><p className="truncate text-sm font-bold text-[var(--evergreen)]" aria-live="polite">{canApply ? selectedName : '—'}</p></div>
+            <div className="min-w-0"><p className="text-[11px] font-bold text-[var(--evergreen)]/50">{pickerLabels[4]}</p><p className="truncate text-sm font-bold text-[var(--evergreen)]" aria-live="polite">{canApply ? selectedName : '—'}</p></div>
             {choices.length > 0 && <span className="text-xs tabular-nums text-[var(--evergreen)]/55">{selectedIndex + 1} / {choices.length}</span>}
           </div>
           {category !== 'upload' && <>

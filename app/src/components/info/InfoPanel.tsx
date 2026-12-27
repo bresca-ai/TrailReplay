@@ -2,7 +2,7 @@ import { HomeOverviewDisclosure } from '@/prerender/HomeStaticContent';
 import { releaseLabels } from '@/releases/releaseLabels';
 import { localizedSitePath } from '@/seo/seoLocale';
 import { Github, Instagram } from '@/components/icons/brandIcons';
-import { X, MessageSquare, Heart, ExternalLink, Shield, FileText, BookOpen, Download, Sparkles, Building2, History } from 'lucide-react';
+import { X, MessageSquare, Heart, ExternalLink, Shield, FileText, BookOpen, Download, Clapperboard, Building2, History } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
 import { useAppStore } from '@/store/useAppStore';
@@ -46,7 +46,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Tech Stack */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.builtWith')}
           </h3>
           <p className="text-sm text-[var(--evergreen-60)] leading-relaxed">
@@ -62,7 +62,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.learn')}
           </h3>
           <p className="text-sm text-[var(--evergreen-60)]">
@@ -87,7 +87,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Map Data Sources */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.mapSources')}
           </h3>
           <div className="space-y-3 text-xs text-[var(--evergreen-60)]">
@@ -134,7 +134,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Links */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.connect')}
           </h3>
           <div className="space-y-1">
@@ -161,7 +161,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Support */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.support')}
           </h3>
           <a
@@ -182,7 +182,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Legal */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.legal')}
           </h3>
           <div className="space-y-1">
@@ -201,7 +201,7 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* Feedback */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.feedback')}
           </h3>
           <a
@@ -221,15 +221,15 @@ export function InfoPanel({ onClose }: InfoPanelProps) {
 
         {/* More Tools */}
         <div className="space-y-2">
-          <h3 className="text-xs font-bold text-[var(--evergreen)] uppercase tracking-wide">
+          <h3 className="text-xs font-bold text-[var(--evergreen)]">
             {t('info.moreTools')}
           </h3>
           <div className="space-y-1">
-            <InfoLink href={localizedSitePath('/gpx-animation', language)} icon={<Sparkles className="w-4 h-4" />} label={t('info.gpxAnimator')} />
-            <InfoLink href={localizedSitePath('/strava-to-video', language)} icon={<Sparkles className="w-4 h-4" />} label={t('info.stravaToVideo')} />
-            <InfoLink href="/garmin-to-video" icon={<Sparkles className="w-4 h-4" />} label={t('info.garminToVideo')} />
-            <InfoLink href="/cycling-route-animation" icon={<Sparkles className="w-4 h-4" />} label={t('info.cyclingRouteAnimation')} />
-            <InfoLink href="/running-route-animation" icon={<Sparkles className="w-4 h-4" />} label={t('info.runningRouteAnimation')} />
+            <InfoLink href={localizedSitePath('/gpx-animation', language)} icon={<Clapperboard className="w-4 h-4" />} label={t('info.gpxAnimator')} />
+            <InfoLink href={localizedSitePath('/strava-to-video', language)} icon={<Clapperboard className="w-4 h-4" />} label={t('info.stravaToVideo')} />
+            <InfoLink href="/garmin-to-video" icon={<Clapperboard className="w-4 h-4" />} label={t('info.garminToVideo')} />
+            <InfoLink href="/cycling-route-animation" icon={<Clapperboard className="w-4 h-4" />} label={t('info.cyclingRouteAnimation')} />
+            <InfoLink href="/running-route-animation" icon={<Clapperboard className="w-4 h-4" />} label={t('info.runningRouteAnimation')} />
           </div>
         </div>
       </div>

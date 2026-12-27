@@ -12,7 +12,7 @@ export function ComparisonLeaderboardSettings() {
   if (!hasComparison) return null;
 
   return <section className="space-y-3 rounded-xl border border-[var(--evergreen)]/15 p-3">
-    <h3 className="text-xs font-bold uppercase tracking-wide text-[var(--evergreen)]">{t('tracks.leaderboard')}</h3>
+    <h3 className="text-xs font-bold text-[var(--evergreen)]">{t('tracks.leaderboard')}</h3>
     <div className="flex items-center justify-between gap-3">
       <Label htmlFor="show-comparison-leaderboard">{t('tracks.leaderboardShow')}</Label>
       <Switch id="show-comparison-leaderboard" checked={settings.showLeaderboard} onCheckedChange={(showLeaderboard) => setSettings({ showLeaderboard })} />
