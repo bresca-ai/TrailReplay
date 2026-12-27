@@ -17,8 +17,10 @@ production assets unless `TRAILREPLAY_ASSET_SOURCE` is explicitly set.
 After building the app, run `node scripts/check-media-retry.mjs` with the root
 Playwright dependency and Chromium installed. It serves only local files through
 request interception. It drops the first two downloads of each of the six
-sidebar entries, retries by keyboard, reopens Media and imports a synthetic
-image. A simulated canvas marker checks paint order and horizontal alignment
+sidebar entries and retries by keyboard. After another failure, Retry keeps
+focus. On success, the named panel has focus and Tab enters its controls.
+The check also reopens Media and imports a synthetic image. A simulated
+canvas marker checks paint order and horizontal alignment
 under the mobile drawer. Map and Camera share the same entry. In browsers that identify the failed
 module, retry requests the same fingerprint with a fresh query. If the file
 has expired, a shared dependency failed or the browser cannot identify the

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useContext } from 'react';
+import { Suspense, useCallback, useContext, useId } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -45,6 +45,7 @@ const panelRegistry: Record<
 
 export function SidebarPanelContent() {
   const { t } = useI18n();
+  const panelTitleId = useId();
   const activePanel = useAppStore((state) => state.activePanel);
   const canSave = useAppStore((state) => hasUnsavedProjectContent(state));
   const desktop = useContext(MenuDesignContext) === 'new';
@@ -56,9 +57,10 @@ export function SidebarPanelContent() {
 
   return (
     <>
-      <WorkflowGuide />
+      <WorkflowGuide titleId={panelTitleId} />
       <PanelErrorBoundary
         key={activePanel}
+        panelTitleId={panelTitleId}
         title={t('sidebar.panelLoadError')}
         message={t(canSave ? 'sidebar.panelLoadErrorHelp' : 'sidebar.panelLoadErrorHelpEmpty')}
         retryLabel={t('sidebar.retryPanel')}

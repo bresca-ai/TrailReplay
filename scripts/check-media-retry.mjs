@@ -61,6 +61,11 @@ try {
     assert.equal(requests.length, 3, name);
     assert.equal(new Set(requests.map(url => url.pathname)).size, 1, 'Keep the original build fingerprint');
     assert.equal(new Set(requests.map(url => url.href)).size, 3, name);
+    const recovered = page.getByRole('group', { name, exact: true }).and(page.locator('[tabindex="-1"]'));
+    assert.ok(await recovered.evaluate(element => element === document.activeElement), name + ' lost focus after recovery');
+    await page.keyboard.press('Tab');
+    assert.ok(await recovered.evaluate(element => element.contains(document.activeElement) && document.activeElement !== element),
+      name + ' should lead to its controls on Tab');
   }
 
   // Routes mounts at startup, even when the mobile drawer starts closed.

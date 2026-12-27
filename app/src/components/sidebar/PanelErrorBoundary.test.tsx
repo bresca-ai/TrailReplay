@@ -87,6 +87,44 @@ it('retries a rejected lazy panel import without reloading the page', async () =
   expect(load).toHaveBeenCalledTimes(2);
 });
 
+it.each(['stay', 'move', 'move and fail', 'leave and blur'])('keeps focus in the retry flow unless the user leaves: %s', async (action) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  type Module = { default: React.ComponentType };
+  let resolve!: (module: Module) => void;
+  let reject!: (error: Error) => void;
+  const pending = new Promise<Module>((done, fail) => { resolve = done; reject = fail; });
+  const load = vi.fn<() => Promise<Module>>()
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockReturnValueOnce(pending);
+  const Panel = createRetryableLazy(load, () => <div role="status">Loading</div>);
+  render(<>
+    <button>Other control</button>
+    <h2 id="panel-title">Media</h2>
+    <PanelErrorBoundary panelTitleId="panel-title" title="Unavailable" message="Offline" retryLabel="Retry" reloadLabel="Reload">
+      <Panel />
+    </PanelErrorBoundary>
+  </>);
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  retry.focus();
+  fireEvent.click(retry);
+  const target = screen.getByRole('group', { name: 'Media' });
+  expect(target).toHaveFocus();
+  expect(target).toHaveAttribute('tabindex', '-1');
+  const outside = screen.getByRole('button', { name: 'Other control' });
+  if (action !== 'stay') outside.focus();
+  if (action === 'leave and blur') outside.blur();
+  if (action === 'move and fail' || action === 'leave and blur') {
+    await act(async () => reject(new Error('Offline again')));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  } else {
+    await act(async () => resolve({ default: () => <button>Pictures</button> }));
+    expect(target).toContainElement(screen.getByRole('button', { name: 'Pictures' }));
+  }
+  if (action === 'leave and blur') expect(document.body).toHaveFocus();
+  else expect(action === 'stay' ? target : outside).toHaveFocus();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
 it('shares a pending panel across switches and reuses it without a loading flash', async () => {
   type Module = { default: React.ComponentType<{ section: string }> };
   let resolve!: (module: Module) => void;
