@@ -52,6 +52,9 @@ failed jobs.
 
 ### Deployment order
 
+The worker and the Cloud Run image are deployed by hand and have both run code
+that was never committed. Compare what is live with `main` before replacing it.
+
 1. Wait until no job is `rendering`. An older worker cannot continue a session
    opened by this version, and the reverse is supported.
 2. Record the current version (`npx wrangler deployments list`) and a recovery
@@ -60,9 +63,8 @@ failed jobs.
    The worker already in service ignores the additions.
 4. `npm run deploy` with `UPLOAD_CLEANUP` `"off"`. The upload protocol is
    unchanged, so an older container keeps working. If `/health` reports
-   `gpu-external`, rendering runs on Cloud Run and its image is deployed with
-   `APP_URL=https://trailreplay.com ./deploy-cloudrun-gpu.sh`. Without `APP_URL`
-   that script points at a preview site.
+   `gpu-external`, rendering runs on Cloud Run. Deploy its image with
+   `GCP_PROJECT_ID=<project> ./deploy-cloudrun-gpu.sh`, also with no job running.
 5. Render one short project and download it. Then commit `UPLOAD_CLEANUP` `"on"`,
    wait again until no job is `rendering`, and deploy.
 
