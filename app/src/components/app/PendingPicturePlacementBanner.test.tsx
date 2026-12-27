@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useAppStore } from '@/store/useAppStore';
 import { parseGPX } from '@/utils/gpxParser';
@@ -62,6 +62,45 @@ it('places only selected media by coordinates and keeps the rest inactive', () =
   expect(useAppStore.getState().pictures[0].progress).toBeCloseTo(0.5, 2);
   expect(useAppStore.getState().pendingPicturePlacements.map((item) => item.id)).toEqual(['two']);
   expect(useAppStore.getState().videos).toHaveLength(0);
+});
+
+it('keeps the file list stable during playback and places the selection at the latest playhead', () => {
+  const track = parseGPX('<gpx version="1.1"><trk><trkseg><trkpt lat="0" lon="0"/><trkpt lat="0" lon="0.01"/></trkseg></trk></gpx>', 'test.gpx');
+  useAppStore.setState((state) => {
+    state.tracks = [track];
+    state.activeTrackId = track.id;
+    state.journeySegments = [{ id: 'leg', type: 'track', trackId: track.id, duration: 60000 }];
+    state.playback.progress = 0.1;
+  });
+  const file = new File([''], 'one.jpg');
+  const name = vi.spyOn(file, 'name', 'get');
+  useAppStore.getState().queuePendingPicturePlacement({ id: 'one', file, url: 'blob:test', displayDuration: 3000, placementReason: 'missing-gps' });
+  render(<PendingPicturePlacementBanner />);
+  fireEvent.click(screen.getByLabelText('Select one.jpg'));
+  expect(name).toHaveBeenCalled();
+  name.mockClear();
+  act(() => useAppStore.setState((state) => { state.playback.progress = 0.75; }));
+  expect(name).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Place at playhead' }));
+  expect(useAppStore.getState().pictures[0]).toMatchObject({ id: 'one', progress: 0.75 });
+  expect(useAppStore.getState().pendingPicturePlacements).toHaveLength(0);
+});
+
+it('refreshes the file list when the language, selection or queue changes', () => {
+  const queue = useAppStore.getState().queuePendingPicturePlacement;
+  for (const id of ['one', 'two']) {
+    queue({ id, file: new File([''], `${id}.jpg`), url: 'blob:test', displayDuration: 3000, placementReason: 'missing-gps' });
+  }
+  render(<PendingPicturePlacementBanner />);
+  fireEvent.click(screen.getByLabelText('Select all'));
+  const transfer = { setData: vi.fn(), effectAllowed: '' };
+  fireEvent.dragStart(screen.getByLabelText('Select two.jpg').parentElement!, { dataTransfer: transfer });
+  expect(transfer.setData).toHaveBeenCalledWith('application/x-trailreplay-pending-media', '["one","two"]');
+  act(() => useAppStore.getState().setSettings({ language: 'ca' }));
+  expect(screen.getByLabelText('Selecciona-ho tot')).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Elimina one.jpg' }));
+  expect(screen.queryByText('one.jpg')).toBeNull();
+  expect(useAppStore.getState().selectedPendingMediaIds).toEqual(['two']);
 });
 
 it('rejects invalid coordinates without removing the pending item', () => {
