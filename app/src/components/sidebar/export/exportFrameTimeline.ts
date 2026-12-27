@@ -20,6 +20,12 @@ export function getDeterministicPhaseFrames(
   fps: number,
   includeStartFrame: boolean,
 ): DeterministicPhaseFrame[] {
+  // An empty phase (a disabled intro) only owns its opening frame. A second one
+  // would reuse the timestamp of the next phase and abort the export.
+  if (durationMs <= 0) {
+    return includeStartFrame ? [{ elapsedMs: 0, timestampMs: timestampOffsetMs }] : [];
+  }
+
   const frameDurationMs = 1000 / fps;
   const frameCount = Math.max(1, Math.ceil(durationMs / frameDurationMs));
   const firstFrameIndex = includeStartFrame ? 0 : 1;
