@@ -31,6 +31,8 @@ map**. The media drawer should close, leaving the map, the selection count and
 **Cancel map placement** accessible. Cancel with the keyboard and check the
 selection and coordinate input. Start again and tap the map to place the
 photo. Reopen Media to check the result. At desktop width the panel stays open.
+While the photo warning is visible, check that it clears the bottom tabs on
+mobile and the playback buttons on desktop.
 
 ## Before a release
 

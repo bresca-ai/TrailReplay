@@ -2,6 +2,7 @@ import { resolveSharedRouteMoments } from '@/utils/sharedRouteMoments';
 import { ExportAwareSidebar } from '@/components/sidebar/ExportAwareSidebar';
 import { AnimatedInfoPanel } from '@/components/info/AnimatedInfoPanel';
 import { MenuDesignContext, type MenuDesign } from '@/components/sidebar/menuDesign';
+import { useDesktopViewport } from '@/components/sidebar/useDesktopSidebar';
 import { WaypointImportDialog } from '@/components/app/WaypointImportDialog';
 import { CloudRenderStatusBanner } from '@/components/app/CloudRenderStatusBanner';
 import { ReelsOverlayPreview } from '@/components/app/ReelsOverlayPreview';
@@ -108,6 +109,13 @@ function selectActiveAnnotation(state: AppState) {
     totalDuration: state.playback.totalDuration,
     phase: state.animationPhase,
   });
+}
+
+function editorNoticeOffset(desktop: boolean, hasTracks: boolean, drawerOpen: boolean) {
+  // Keep the bottom tabs and player usable while a notification is visible.
+  if (desktop) return hasTracks ? { bottom: '6rem' } : undefined;
+  const clearance = hasTracks && !drawerOpen ? '7rem' : '3.5rem';
+  return { bottom: `calc(${clearance} + env(safe-area-inset-bottom))` };
 }
 
 function App() {
@@ -602,6 +610,10 @@ function App() {
   const activePendingPicturePlacement = pendingPicturePlacements[0];
   
   const hasTracks = tracks.length > 0;
+  const desktop = useDesktopViewport();
+  const noticeOffset = menuDesign === 'new' && !isExporting
+    ? editorNoticeOffset(desktop, hasTracks, showSidebar)
+    : undefined;
 
   useEffect(() => {
     const updateViewport = () => {
@@ -873,6 +885,8 @@ function App() {
         <CloudRenderStatusBanner />
         <Toaster 
           position="bottom-right"
+          offset={noticeOffset}
+          mobileOffset={noticeOffset}
           toastOptions={{
             style: {
               background: 'var(--canvas)',

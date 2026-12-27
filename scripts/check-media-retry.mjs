@@ -135,6 +135,17 @@ try {
     name: 'Test.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
   });
   await page.waitForFunction(() => window.__trailreplay.getState().pendingPicturePlacements.length === 1);
+  const warning = page.locator('[data-sonner-toast][data-type="warning"]').first();
+  await warning.waitFor();
+  await warning.evaluate(async element => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+  });
+  const overlaps = await warning.evaluate(element => {
+    const nav = document.querySelector('[role=group] > button[aria-label="Media"]').parentElement;
+    return element.getBoundingClientRect().bottom > nav.getBoundingClientRect().top;
+  });
+  assert.equal(overlaps, false, 'The photo notice must clear mobile navigation');
   assert.equal(requests.length, 3, 'Adding an image must not reopen the panel');
   assert.equal(await page.evaluate(() => window.__trailreplay.getState().tracks.length), 1);
   for (const [entry, urls] of downloads) assert.equal(urls.length, 3, entry);
