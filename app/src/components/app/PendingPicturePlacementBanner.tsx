@@ -69,8 +69,12 @@ export function PendingPicturePlacementBanner() {
     setMapActive(false);
     setError('');
   };
+  // Leave the map's top-right zoom buttons free while choosing a location.
+  const position = mapActive
+    ? 'right-16 w-[min(22rem,calc(100%-5rem))]'
+    : 'right-4 w-[min(25rem,calc(100%-2rem))]';
   return (
-    <section aria-label={t('media.bulkTitle')} className="absolute right-4 top-4 z-[41] max-h-[calc(100%-2rem)] w-[min(25rem,calc(100%-2rem))] overflow-y-auto lg:z-40 rounded-2xl border border-[var(--evergreen)]/15 bg-[var(--canvas)]/95 p-3 shadow-xl backdrop-blur">
+    <section aria-label={t('media.bulkTitle')} className={`absolute ${position} top-4 z-[41] max-h-[calc(100%-2rem)] overflow-y-auto lg:z-40 rounded-2xl border border-[var(--evergreen)]/15 bg-[var(--canvas)]/95 p-3 shadow-xl backdrop-blur`}>
       <div hidden={compact} className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-[var(--evergreen)]">{t('media.bulkTitle')} ({pending.length})</h2>
         <button className={button} onClick={() => setCollapsed(!collapsed)}>{t(collapsed ? 'media.bulkShow' : 'media.bulkHide')}</button>
@@ -79,7 +83,7 @@ export function PendingPicturePlacementBanner() {
         <div hidden={compact}>
           <PendingMediaSelection />
         </div>
-        <div className={compact ? 'flex items-center justify-between gap-2' : 'mt-2 flex gap-2'}>
+        <div className={compact ? 'flex items-center justify-between gap-2 [overflow-wrap:anywhere]' : 'mt-2 flex gap-2'}>
           {compact && <p role="status" className="text-xs font-medium">{t('media.bulkMapHint')} ({selected.length})</p>}
           <button className={compact ? `${button} min-h-11` : button} disabled={!selected.length && !mapActive}
             onClick={() => { setCollapsed(false); setMapActive(!mapActive); }}>

@@ -146,6 +146,24 @@ try {
     return element.getBoundingClientRect().bottom > nav.getBoundingClientRect().top;
   });
   assert.equal(overlaps, false, 'The photo notice must clear mobile navigation');
+  const photo = page.getByRole('checkbox', { name: 'Select Test.png' });
+  if (!await photo.isChecked()) {
+    await photo.focus();
+    await page.keyboard.press('Space');
+  }
+  await page.getByRole('button', { name: 'Place on map', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const cancel = page.getByRole('button', { name: 'Cancel map placement' });
+  await cancel.waitFor();
+  await page.waitForFunction(() => !window.__trailreplay.getState().isSidebarOpen);
+  const placement = await cancel.evaluate(element => ({
+    focused: document.activeElement === element,
+    // The map's zoom buttons occupy 40 px with a 10 px outer inset.
+    clearsZoom: element.closest('section').getBoundingClientRect().right <= innerWidth - 50,
+  }));
+  assert.ok(placement.focused && placement.clearsZoom, 'Map placement must keep focus and clear zoom buttons');
+  await page.keyboard.press('Enter');
+  assert.ok(await photo.isChecked(), 'Cancel must preserve the selection');
   assert.equal(requests.length, 3, 'Adding an image must not reopen the panel');
   assert.equal(await page.evaluate(() => window.__trailreplay.getState().tracks.length), 1);
   for (const [entry, urls] of downloads) assert.equal(urls.length, 3, entry);
