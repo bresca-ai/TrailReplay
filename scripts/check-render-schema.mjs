@@ -24,6 +24,8 @@ function build(withProposal) {
   return db;
 }
 
+const INDEX = 'idx_render_upload_attempts_sweep';
+
 const columnsOf = (db, table) => db.prepare('SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?)').all(table);
 
 /** Compare a schema with the target. Statements add, problems need a person. */
@@ -48,6 +50,10 @@ function compare(target, live) {
         if (existing.type.toUpperCase() !== column.type) {
           problems.push(`${table}.${column.name} is ${existing.type || 'untyped'}, expected ${column.type}`);
         }
+        if (table === 'render_upload_attempts'
+          && (Boolean(existing.pk) !== Boolean(column.pk) || existing.dflt_value !== column.dflt_value)) {
+          problems.push(`${table}.${column.name} has another key or default than the worker relies on`);
+        }
       } else if (column.pk || (column.notnull && column.dflt_value === null)) {
         // An auto-assigned id which the worker never reads or writes.
         if (table !== 'render_analytics_events' || column.name !== 'id') {
@@ -58,6 +64,9 @@ function compare(target, live) {
           + (column.notnull ? ' NOT NULL' : '')
           + (column.dflt_value === null ? '' : ` DEFAULT ${column.dflt_value}`) + ';');
       }
+    }
+    if (table === 'render_upload_attempts' && !live('indexes').some(index => index.name === INDEX)) {
+      statements.push(target.prepare('SELECT sql FROM sqlite_schema WHERE name = ?').get(INDEX).sql + ';');
     }
     const known = new Map(want.map(column => [column.name, column]));
     for (const column of have.values()) {
@@ -71,7 +80,7 @@ function compare(target, live) {
 
 function liveSchema(file) {
   const rows = [JSON.parse(readFileSync(file, 'utf8'))].flat().flatMap(result => result.results ?? []);
-  if (!rows.length || rows.some(row => !TABLES.includes(row.table_name) || typeof row.name !== 'string' || typeof row.type !== 'string')) {
+  if (!rows.length || rows.some(row => ![...TABLES, 'indexes'].includes(row.table_name) || typeof row.name !== 'string' || typeof row.type !== 'string')) {
     throw new Error('Not the output of render-worker/schema/live-schema.sql');
   }
   return table => rows.filter(row => row.table_name === table);
@@ -84,7 +93,9 @@ if (rest.length || Boolean(file) !== wantsFile || !(mode === undefined || mode =
   process.exit(2);
 }
 const checked = wantsFile ? null : build(mode === '--proposal');
-const { statements, problems } = compare(build(true), wantsFile ? liveSchema(file) : table => columnsOf(checked, table));
+const { statements, problems } = compare(build(true), wantsFile ? liveSchema(file) : table => (table === 'indexes'
+    ? checked.prepare("SELECT name FROM sqlite_schema WHERE type = 'index'").all()
+    : columnsOf(checked, table)));
 for (const problem of problems) console.error('Needs review: ' + problem);
 if (mode === '--plan') {
   if (problems.length) process.exitCode = 1;

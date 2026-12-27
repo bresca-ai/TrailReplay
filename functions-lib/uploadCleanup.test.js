@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { getContainer } from '@cloudflare/containers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../render-worker/src/index.ts';
 import { discardUpload } from '../render-worker/src/uploads.ts';
@@ -217,6 +218,26 @@ it('retries after a storage error without blocking other uploads', async () => {
   hooks = {};
   await cron(HOUR);
   expect(sessions.size).toBe(0);
+  // The delayed success is still only the first look.
+  await cron(HOUR);
+  expect(attempts()).toHaveLength(2);
+  await cron(24 * HOUR);
+  expect(attempts()).toEqual([]);
+});
+
+it('wakes the renderer at most once per 20 s however often a queued job is polled', async () => {
+  render('job');
+  db.exec("UPDATE render_jobs SET status = 'queued'");
+  const wake = vi.fn(async () => new Response('ok'));
+  getContainer.mockReturnValue({ fetch: wake });
+  const poll = () => run(ctx => worker.fetch(new Request('https://example.test/api/render-jobs/job'), env, ctx));
+  await poll();
+  expect(wake).not.toHaveBeenCalled();
+  vi.setSystemTime(Date.now() + 20_000);
+  await Promise.all([poll(), poll(), poll()]);
+  await poll();
+  expect(wake).toHaveBeenCalledTimes(1);
+  expect(job('job').status).toBe('queued');
 });
 
 it('deletes nothing unless cleanup is on, and still publishes', async () => {

@@ -42,6 +42,7 @@ CREATE TABLE render_upload_attempts (
   upload_id TEXT,
   state TEXT NOT NULL DEFAULT 'open', -- open | discarded
   sweep_after TEXT NOT NULL,
+  cleaned_at TEXT, -- first time its storage was confirmed gone
   created_at TEXT NOT NULL
 );
 CREATE INDEX idx_render_upload_attempts_sweep ON render_upload_attempts (sweep_after);

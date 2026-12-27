@@ -89,6 +89,9 @@ export async function discardUpload(env: UploadEnv, outputKey: string): Promise<
     }
   }
   await env.EXPORTS_BUCKET.delete(outputKey);
+  await env.LEADS_DB.prepare(
+    'UPDATE render_upload_attempts SET cleaned_at = COALESCE(cleaned_at, ?) WHERE output_key = ?',
+  ).bind(after(0), outputKey).run();
   return true;
 }
 
@@ -99,12 +102,12 @@ export async function discardUpload(env: UploadEnv, outputKey: string): Promise<
  */
 export async function sweepUploads(env: UploadEnv): Promise<void> {
   const { results } = await env.LEADS_DB.prepare(
-    `SELECT output_key, state FROM render_upload_attempts
+    `SELECT output_key, cleaned_at FROM render_upload_attempts
      WHERE sweep_after <= ? ORDER BY sweep_after LIMIT ${SWEEP_LIMIT}`,
-  ).bind(after(0)).all<{ output_key: string; state: string }>();
+  ).bind(after(0)).all<{ output_key: string; cleaned_at: string | null }>();
   let discarded = 0;
   let kept = 0;
-  for (const { output_key: outputKey, state } of results ?? []) {
+  for (const { output_key: outputKey, cleaned_at: cleanedAt } of results ?? []) {
     try {
       const published = await env.LEADS_DB.prepare(
         `DELETE FROM render_upload_attempts WHERE output_key = ? AND state = 'open' AND EXISTS (
@@ -114,7 +117,7 @@ export async function sweepUploads(env: UploadEnv): Promise<void> {
       if (published.meta?.changes) continue;
       if (await discardUpload(env, outputKey)) {
         discarded += 1;
-        if (state === 'discarded') {
+        if (cleanedAt) {
           await env.LEADS_DB.prepare('DELETE FROM render_upload_attempts WHERE output_key = ?').bind(outputKey).run();
         }
         continue;

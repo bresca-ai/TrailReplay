@@ -79,6 +79,7 @@ const partial = {
   'some columns': 'ALTER TABLE render_codes ADD COLUMN currency TEXT; ALTER TABLE render_jobs ADD COLUMN output_bytes INTEGER;',
   'every older column and the events table': draft.slice(0, draft.indexOf('CREATE TABLE render_upload_attempts')),
   'an events table without locale': 'CREATE TABLE render_analytics_events (id INTEGER PRIMARY KEY, event_name TEXT NOT NULL, client TEXT, job_id TEXT, email TEXT, meta_json TEXT, created_at TEXT NOT NULL);',
+  'everything but the index': draft.slice(0, draft.indexOf('CREATE INDEX')),
   everything: draft,
 };
 for (const [name, sql] of Object.entries(partial)) {
@@ -100,8 +101,11 @@ for (const [name, sql] of Object.entries(partial)) {
 test('stops for a person when a live column conflicts', t => {
   const db = baseline(t);
   db.exec("ALTER TABLE render_jobs ADD COLUMN fps TEXT; CREATE TABLE render_analytics_events (event_name TEXT, tenant TEXT NOT NULL);");
+  db.exec("CREATE TABLE render_upload_attempts (output_key TEXT, job_id TEXT NOT NULL, upload_id TEXT, state TEXT NOT NULL, sweep_after TEXT NOT NULL, cleaned_at TEXT, created_at TEXT NOT NULL)");
   const plan = check(t, db, '--plan');
   assert.equal(plan.status, 1);
+  assert.match(plan.stderr, /render_upload_attempts\.output_key has another key/);
+  assert.match(plan.stderr, /render_upload_attempts\.state has another key or default/);
   assert.equal(plan.stdout, '');
   assert.match(plan.stderr, /render_jobs\.fps is TEXT, expected INTEGER/);
   assert.match(plan.stderr, /tenant is NOT NULL without a default/);

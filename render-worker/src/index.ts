@@ -1099,8 +1099,18 @@ export default {
           estimatedWaitSeconds = queuePosition > 0
             ? Math.round((queuePosition * perJobSec) / maxConcurrent)
             : 15;
-          if (queuedBefore === 0 && activeRendering < maxConcurrent) {
-            ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
+          // Clients poll every few seconds. Retry the wake at most once per 20 s,
+          // and let only one of several pollers send it.
+          const queuedAgeMs = Date.now() - Date.parse(row.updated_at || row.created_at);
+          if (queuedBefore === 0 && activeRendering < maxConcurrent && queuedAgeMs >= 20_000) {
+            const bumped = await env.LEADS_DB.prepare(
+              `UPDATE render_jobs SET updated_at = ? WHERE id = ? AND status = 'queued' AND updated_at = ?`,
+            )
+              .bind(new Date().toISOString(), jobId, row.updated_at)
+              .run();
+            if (bumped.meta?.changes) {
+              ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
+            }
           }
         } else if (row.status === 'rendering' && row.progress > 5 && row.claimed_at) {
           const elapsedSec = Math.max(1, (Date.now() - Date.parse(row.claimed_at)) / 1000);

@@ -58,10 +58,13 @@ failed jobs.
    point (`npx wrangler d1 time-travel info trailreplay-leads`).
 3. Apply the plan: `npx wrangler d1 execute trailreplay-leads --remote --file plan.sql`.
    The worker already in service ignores the additions.
-4. `npm run deploy` with `UPLOAD_CLEANUP` `"off"`. If rendering runs on Cloud Run,
-   deploy that image too.
-5. Render one short project and download it. Then set `UPLOAD_CLEANUP` to `"on"`
-   and deploy again.
+4. `npm run deploy` with `UPLOAD_CLEANUP` `"off"`. The upload protocol is
+   unchanged, so an older container keeps working. If `/health` reports
+   `gpu-external`, rendering runs on Cloud Run and its image is deployed with
+   `APP_URL=https://trailreplay.com ./deploy-cloudrun-gpu.sh`. Without `APP_URL`
+   that script points at a preview site.
+5. Render one short project and download it. Then commit `UPLOAD_CLEANUP` `"on"`,
+   wait again until no job is `rendering`, and deploy.
 
 To roll back, wait for running jobs and deploy the recorded version. Leave the
 added tables and columns in place: older workers work with them, and restoring
