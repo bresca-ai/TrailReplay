@@ -36,6 +36,14 @@ photo. Reopen Media to check the result. At desktop width the panel stays open.
 Check the bottom tabs on mobile and the playback buttons on desktop while
 the photo warning is visible and again as it disappears.
 
+At 320 × 568 and 390 × 844, open Media with the timeline collapsed. Check
+that the stats and elevation are readable. Edit a placed photo by keyboard,
+rotate the viewport, choose Preview and reopen Media. The draft and scroll
+position should survive. Cancel and Save should both return focus to that
+photo. With Generate open, verify the entire 16:9 video frame fits between
+the map controls and the player. Close and reopen the drawer and check that
+the composition inside the frame stays the same.
+
 ## Before a release
 
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.

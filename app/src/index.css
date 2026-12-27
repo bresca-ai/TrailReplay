@@ -114,6 +114,77 @@ html, body {
   }
 }
 
+/* Keep the editor at its normal map resolution. Only the drawer and live
+   overlays share the space above the player. Recording has no tr-editor-preview. */
+@media (max-width: 639px) and (orientation: portrait) {
+  .tr-editor-preview[data-has-tracks] {
+    /* Header, navigation, player, crop label and a full-width 16:9 frame.
+       Keep at least 11rem for editing, including the drawer's own header. */
+    --mobile-panel-height: clamp(11rem, 100svh - max(24.5rem, 56.25vw + 13.5rem) - env(safe-area-inset-bottom), min(55svh, 32rem));
+  }
+
+  .tr-editor-preview[data-open-panel] #map-capture-container {
+    --preview-bottom: calc(var(--mobile-panel-height) + var(--player-height, 50px) + 1rem);
+    /* Expanding the timeline can cover the graph, never push it over the stats. */
+    --profile-bottom: min(var(--preview-bottom), 100% - 11rem);
+  }
+
+  .tr-editor-preview[data-open-panel] .tr-player-timeline {
+    max-height: max(6.5rem, 100svh - var(--mobile-panel-height) - 17rem - env(safe-area-inset-bottom));
+  }
+
+  /* Move the entire frame as one, including its draggable overlays. Keep
+     screen controls anchored. Neither the crop coordinates nor zoom change. */
+  .tr-editor-preview[data-open-panel] [data-wide-preview] {
+    --preview-rise: calc(var(--mobile-panel-height) / 2 + 0.5rem);
+    top: calc(-1 * var(--preview-rise));
+  }
+
+  .tr-editor-preview[data-open-panel] [data-wide-preview] .tr-crop-label {
+    top: calc(var(--preview-rise) + 1.5rem);
+    left: 0.375rem;
+    translate: 0 -50%;
+    max-width: calc(100% - 11.5rem);
+  }
+
+  .tr-editor-preview[data-open-panel] .maplibregl-ctrl-top-right {
+    z-index: 31;
+  }
+
+  .tr-editor-preview[data-open-panel] [data-wide-preview] .maplibregl-ctrl-top-right {
+    top: var(--preview-rise);
+    display: flex;
+  }
+
+  .tr-editor-preview[data-open-panel] [data-wide-preview] .maplibregl-ctrl-top-right .maplibregl-ctrl {
+    display: flex;
+    margin: 3px 6px 0 0;
+  }
+
+  /* Keep the native size of the text and the user's chosen columns. */
+  .tr-editor-preview[data-open-panel] .tr-stats-overlay--narrow {
+    padding: 4px 8px;
+    border-radius: 12px;
+  }
+
+  .tr-editor-preview[data-open-panel] .tr-stats-overlay--narrow > .grid { row-gap: 2px; }
+  .tr-editor-preview[data-open-panel] .tr-stats-overlay--narrow .tr-stat-cell { padding-block: 0; }
+  .tr-editor-preview[data-open-panel] .tr-stats-overlay--narrow [data-export-stat-header] { margin-bottom: 0; }
+
+  .tr-editor-preview[data-open-panel]:not([data-open-panel="export"]) .tr-picture-stage {
+    bottom: var(--preview-bottom);
+    right: 3.25rem;
+    overflow: clip;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 700px) {
+  /* The drawer header already names the active panel. */
+  .tr-editor-preview[data-open-panel] .tr-workflow-guide > :is(h2, p) {
+    @apply sr-only;
+  }
+}
+
 /* Continue the mobile navigation color into the space revealed when browser
    controls retract, without changing the legacy menu or other pages. */
 @media (max-width: 1023px) {

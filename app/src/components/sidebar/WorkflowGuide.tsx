@@ -28,7 +28,7 @@ export function WorkflowGuide({ titleId }: { titleId?: string }) {
   const nextStep = visibleSteps[activeIndex + 1];
 
   return (
-    <section className="mb-2">
+    <section className="tr-workflow-guide mb-2">
       <div className="flex min-h-9 items-center justify-between gap-2">
         <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--trail-orange)]">{t('workflow.step', { current: activeIndex + 1, total: visibleSteps.length })}</p>
         {nextStep && !exporting && <button type="button" onClick={() => setActivePanel(nextStep.id)}

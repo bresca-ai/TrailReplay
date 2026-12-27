@@ -123,6 +123,7 @@ function App() {
   const menuDesign: MenuDesign = 'new';
   const { t } = useI18n();
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statsScaleWrapperRef = useRef<HTMLDivElement>(null);
   const statsDragStartRef = useRef<{ mouseX: number; mouseY: number; startX: number; startY: number } | null>(null);
@@ -611,6 +612,22 @@ function App() {
   
   const hasTracks = tracks.length > 0;
   const desktop = useDesktopViewport();
+  // The timeline can wrap, expand or disappear. Measure its player once per
+  // size change, without resizing the map or subscribing to the playhead.
+  useEffect(() => {
+    const player = playerRef.current;
+    const area = player?.parentElement;
+    if (desktop || isExporting || !area || !player) return;
+    const observer = new ResizeObserver(() => {
+      area.style.setProperty('--player-height', `${player.offsetHeight}px`);
+    });
+    observer.observe(player);
+    return () => {
+      observer.disconnect();
+      area.style.removeProperty('--player-height');
+    };
+  }, [desktop, hasTracks, isExporting]);
+
   const noticeOffset = menuDesign === 'new' && !isExporting
     ? editorNoticeOffset(desktop, hasTracks, showSidebar)
     : undefined;
@@ -651,7 +668,11 @@ function App() {
         />
         
         {/* Main Content */}
-        <main className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'tr-editor-preview pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}>
+        <main
+          data-open-panel={hasTracks && showSidebar ? activePanel : undefined}
+          data-has-tracks={hasTracks || undefined}
+          className={`relative min-h-0 flex-1 flex overflow-hidden ${menuDesign === 'new' && !isExporting ? 'tr-editor-preview pb-[calc(3rem+env(safe-area-inset-bottom))] lg:pb-0' : ''}`}
+        >
           {/* Sidebar */}
           <ExportAwareSidebar open={showSidebar} exporting={isExporting}>
             <Suspense fallback={<SidebarFallback />}>
@@ -664,6 +685,7 @@ function App() {
             {/* Map Container */}
             <div
               id="map-capture-container"
+              data-wide-preview={activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !activePendingPicturePlacement ? true : undefined}
               ref={mapContainerRef}
               className="flex-1 min-w-0 min-h-0 relative"
             >
@@ -869,7 +891,7 @@ function App() {
             
             {/* Playback Controls */}
             {hasTracks && (
-              <div className={menuDesign === 'new' ? `absolute inset-x-2 z-40 rounded-xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] shadow-lg transition-[bottom] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:inset-auto lg:shrink-0 lg:rounded-none lg:border-0 lg:border-t-2 lg:border-[var(--evergreen)] lg:shadow-none ${showSidebar ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mobile-panel-height))]' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'}` : 'shrink-0 bg-[var(--canvas)] border-t-2 border-[var(--evergreen)]'}>
+              <div ref={playerRef} className={menuDesign === 'new' ? `absolute inset-x-2 z-40 rounded-xl border border-[var(--evergreen)]/15 bg-[var(--canvas)] shadow-lg transition-[bottom] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:static lg:inset-auto lg:shrink-0 lg:rounded-none lg:border-0 lg:border-t-2 lg:border-[var(--evergreen)] lg:shadow-none ${showSidebar ? 'bottom-[calc(3.5rem+env(safe-area-inset-bottom)+var(--mobile-panel-height))]' : 'bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'}` : 'shrink-0 bg-[var(--canvas)] border-t-2 border-[var(--evergreen)]'}>
                 {activePanel === 'pictures' && showSidebar && !isExporting && <MediaTimeline />}
                 {activePanel === 'camera' && (cameraMode === 'cinematic' || cameraMode === 'aerial-follow') && showSidebar && !isExporting && <CameraTimeline />}
                 <div className={menuDesign === 'new' ? 'h-12 lg:h-20' : 'h-20'}><PlaybackControls compactMobile={menuDesign === 'new'} /></div>

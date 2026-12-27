@@ -143,11 +143,11 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
   const scrimOpacity = waitingForShape ? 0 : motion.scrimOpacity;
 
   return (
-    <>
+    <div className="tr-picture-stage absolute inset-0 pointer-events-none">
     {/* Dims the map (and stats) behind the photo; the export repaints it
         from this element's opacity (drawPicturePopup). */}
     <div data-picture-scrim aria-hidden="true" className="pointer-events-none absolute inset-0 z-[199] bg-black" style={{ opacity: scrimOpacity }} />
-    <div ref={wrapperRef} className="absolute z-[200]" style={{ ...popupStyle, width: imageBoxWidth, height: imageBoxHeight }}>
+    <div ref={wrapperRef} className="absolute z-[200] pointer-events-auto" style={{ ...popupStyle, width: imageBoxWidth, height: imageBoxHeight }}>
       {/* Box in the photo's own shape (see getPicturePopupLayout), with a
           clean light edge. The photo fills the box for an uninterrupted image.
           Opacity, scale, and position are derived from the hold clock (see
@@ -243,6 +243,6 @@ export function PicturePopup({ picture, onClose, exportFrame, playbackCurrentTim
 
       </div>
     </div>
-    </>
+    </div>
   );
 }

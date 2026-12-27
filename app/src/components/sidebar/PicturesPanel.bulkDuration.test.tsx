@@ -6,6 +6,38 @@ import { PicturesPanel } from './PicturesPanel';
 
 const initial = useAppStore.getState();
 afterEach(() => { cleanup(); useAppStore.setState(initial, true); });
+
+it('returns from a photo edit to the right photo and only saves a confirmed change', () => {
+  useAppStore.setState((state) => {
+    state.settings.language = 'en';
+    state.pictures = ['one', 'two'].map((id) => ({
+      id, file: null, originalFileName: id + '.jpg', url: '', isPlaceholder: true,
+      progress: 0.2, position: 0.2, displayDuration: 3000,
+    }));
+  });
+  render(<PicturesPanel />);
+  const second = within(screen.getByRole('group', { name: 'two.jpg' }));
+  const edit = second.getByRole('button', { name: 'Edit duration' });
+  for (const action of ['Cancel', 'Save']) {
+    edit.focus();
+    fireEvent.click(edit);
+    const note = screen.getByRole('textbox', { name: 'Small note on the photo' });
+    expect(note).toHaveFocus();
+    expect(note).toHaveValue('');
+    fireEvent.change(note, { target: { value: 'Ridge' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Display for/ }), { target: { value: '6' } });
+    const finish = screen.getByRole('button', { name: action });
+    finish.focus();
+    fireEvent.click(finish);
+    expect(edit).toHaveFocus();
+    expect(useAppStore.getState().pictures.map(p => p.displayDuration)).toEqual([3000, action === 'Cancel' ? 3000 : 6000]);
+  }
+  expect(useAppStore.getState().pictures[1].description).toBe('Ridge');
+  fireEvent.click(edit, { detail: 1 });
+  expect(second.getByRole('textbox')).not.toHaveFocus();
+  expect(second.getByRole('textbox')).toHaveValue('Ridge');
+});
+
 it('sets one duration for placed and unplaced photos from the Pictures tab', () => {
   useAppStore.setState((state) => {
     state.settings.language = 'en';

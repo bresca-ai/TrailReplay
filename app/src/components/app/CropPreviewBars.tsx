@@ -58,7 +58,7 @@ export function CropPreviewBars({
           height: cropPreview.frameHeight,
         }}
       />
-      <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-black/70 text-white text-xs px-2 py-0.5 rounded">
+      <div className="tr-crop-label absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-black/70 text-white text-xs px-2 py-0.5 rounded">
         {t('interface.exportCrop')} {ratio}
       </div>
     </>
