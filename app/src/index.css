@@ -72,6 +72,12 @@ html, body {
   :root { --mobile-panel-height: min(55svh, 32rem); }
 }
 
+/* A dismissed Sonner notice slides through the controls before unmounting.
+   The visual exit must not intercept taps, even with reduced motion. */
+.app-container[data-menu-design="new"] [data-sonner-toast][data-removed="true"] {
+  pointer-events: none;
+}
+
 /* Leave room for the player above the mobile drawer on short screens.
    Scroll the editor within that space so its toggle stays reachable. */
 @media (max-width: 1023px) {

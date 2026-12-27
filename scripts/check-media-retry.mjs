@@ -146,6 +146,20 @@ try {
     return element.getBoundingClientRect().bottom > nav.getBoundingClientRect().top;
   });
   assert.equal(overlaps, false, 'The photo notice must clear mobile navigation');
+  // Model the short exit phase. Sonner keeps a dismissed toast in the DOM
+  // while sliding it down across the tabs, even with reduced motion.
+  const dismissible = await warning.evaluate(element => {
+    const leaving = element.cloneNode(true);
+    leaving.dataset.removed = 'true';
+    element.after(leaving);
+    try {
+      return getComputedStyle(element).pointerEvents !== 'none'
+        && getComputedStyle(leaving).pointerEvents === 'none';
+    } finally {
+      leaving.remove();
+    }
+  });
+  assert.ok(dismissible, 'Only active notices may intercept taps');
   const photo = page.getByRole('checkbox', { name: 'Select Test.png' });
   if (!await photo.isChecked()) {
     await photo.focus();
