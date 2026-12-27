@@ -162,6 +162,11 @@ try {
     clearsZoom: element.closest('section').getBoundingClientRect().right <= innerWidth - 50,
   }));
   assert.ok(placement.focused && placement.clearsZoom, 'Map placement must keep focus and clear zoom buttons');
+  const stats = await page.locator('[data-stats-scale-wrapper]').evaluate(element => ({
+    card: getComputedStyle(element).pointerEvents,
+    margin: getComputedStyle(element.parentElement).pointerEvents,
+  }));
+  assert.deepEqual(stats, { card: 'auto', margin: 'none' }, 'Only the visible stats card may intercept the map');
   await page.keyboard.press('Enter');
   assert.ok(await photo.isChecked(), 'Cancel must preserve the selection');
   assert.equal(requests.length, 3, 'Adding an image must not reopen the panel');

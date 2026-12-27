@@ -29,7 +29,8 @@ module, save the project before reloading.
 On a narrow preview, select a photo without GPS data and choose **Place on
 map**. The media drawer should close, leaving the map, the selection count and
 **Cancel map placement** accessible. The zoom buttons should work without
-placing a photo. Cancel with the keyboard and check the
+placing a photo, even at 320 px next to the draggable statistics card.
+Cancel with the keyboard and check the
 selection and coordinate input. Start again and tap the map to place the
 photo. Reopen Media to check the result. At desktop width the panel stays open.
 While the photo warning is visible, check that it clears the bottom tabs on

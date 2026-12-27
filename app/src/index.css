@@ -91,6 +91,16 @@ html, body {
     isolation: isolate;
   }
 
+  /* The centering box can be wider than the statistics. Its transparent
+     margin must let taps reach the zoom controls beside the draggable card. */
+  .tr-editor-preview .tr-stats-container {
+    pointer-events: none;
+  }
+
+  .tr-editor-preview [data-stats-scale-wrapper] {
+    pointer-events: auto;
+  }
+
   .app-container[data-menu-design="new"] .tr-player-timeline {
     max-height: calc(100svh - var(--mobile-panel-height) - 10.5rem - env(safe-area-inset-bottom));
     overflow-y: auto;

@@ -697,7 +697,7 @@ function App() {
               {/* Stats Overlay */}
               {hasTracks && (
                 <div
-                  className="group absolute z-10"
+                  className="tr-stats-container group absolute z-10"
                   style={{
                     ...statsOverlayStyle,
                     cursor: isDraggingStats ? 'grabbing' : isResizingStats ? 'default' : 'grab',
