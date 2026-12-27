@@ -45,6 +45,7 @@ import { installProbeBridge, isProbeEnabled } from '@/utils/probeBridge';
 import { trackEvent } from '@/utils/analytics';
 import { useI18n } from '@/i18n/useI18n';
 import { overlayFontFamily } from '@/utils/typography';
+import { statsUnderClearProfile } from '@/components/stats/statsDragTarget';
 
 const Sidebar = lazy(() => import('@/components/sidebar/Sidebar').then((module) => ({ default: module.Sidebar })));
 const FeedbackSolicitation = lazy(() => import('@/components/feedback/FeedbackSolicitation').then((module) => ({ default: module.FeedbackSolicitation })));
@@ -609,6 +610,7 @@ function App() {
   const annotationBottom = settings.showElevationProfile ? (annotationNarrow ? 110 : 88) + Math.max(0, ((settings.elevationProfileHeight ?? 1) - 1) * (annotationNarrow ? 72 : 60)) : 24;
   const annotationWidth = annotationFrame ? Math.max(64, Math.min(500, annotationNarrow ? annotationFrame.frameWidth - 32 : annotationFrame.frameWidth * 0.52)) : Math.max(64, Math.min(500, annotationContainerSize.width - 40));
   const activePendingPicturePlacement = pendingPicturePlacements[0];
+  const widePreview = activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !activePendingPicturePlacement;
   
   const hasTracks = tracks.length > 0;
   const desktop = useDesktopViewport();
@@ -685,7 +687,10 @@ function App() {
             {/* Map Container */}
             <div
               id="map-capture-container"
-              data-wide-preview={activePanel === 'export' && exportSubMode === 'video' && activeCropRatio === '16:9' && !activePendingPicturePlacement ? true : undefined}
+              data-wide-preview={widePreview || undefined}
+              onPointerDownCapture={widePreview && !desktop && !isExporting ? (event) => {
+                if (statsUnderClearProfile(event)) handleStatsDragStart(event);
+              } : undefined}
               ref={mapContainerRef}
               className="flex-1 min-w-0 min-h-0 relative"
             >

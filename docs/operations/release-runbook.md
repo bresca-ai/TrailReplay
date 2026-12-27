@@ -46,6 +46,11 @@ With Generate open, verify the entire 16:9 video frame fits between
 the map controls and the player. Close and reopen the drawer and check that
 the composition inside the frame stays the same.
 
+At 320 px in Generate, drag a lower statistic where the clear part of the
+elevation chart crosses the card. Only the card should move. Dragging the
+painted graph or the empty area beside the card should move only the profile.
+Repeat with the profile hidden and check that all four statistics still drag.
+
 ## Before a release
 
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.
