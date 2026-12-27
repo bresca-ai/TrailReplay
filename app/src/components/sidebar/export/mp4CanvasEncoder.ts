@@ -103,29 +103,35 @@ async function resolveSupportedConfig(
     { hardwareAcceleration: 'no-preference', isHardware: false },
   ];
 
+  const latencyModes: LatencyMode[] = ['realtime', 'quality'];
+
   for (const { hardwareAcceleration, isHardware } of preferences) {
-    for (const codec of candidates) {
-      const config: VideoEncoderConfig = {
-        codec,
-        width: options.width,
-        height: options.height,
-        bitrate: options.bitrate,
-        framerate: options.fps,
-        avc: { format: 'avc' },
-        hardwareAcceleration,
-        // Export is allowed to take longer than playback. Prefer preserving every
-        // submitted frame over the low-latency behaviour useful for live video.
-        latencyMode: 'quality',
-        bitrateMode: 'variable',
-        alpha: 'discard',
-      };
-      try {
-        const support = await VideoEncoder.isConfigSupported(config);
-        if (support.supported) {
-          return { config, hardwareAccelerated: isHardware };
+    for (const latencyMode of latencyModes) {
+      for (const codec of candidates) {
+        const config: VideoEncoderConfig = {
+          codec,
+          width: options.width,
+          height: options.height,
+          bitrate: options.bitrate,
+          framerate: options.fps,
+          avc: { format: 'avc' },
+          hardwareAcceleration,
+          // Disable B-frame reordering (`realtime`) so encoded chunks arrive in
+          // strictly monotonic presentation/decode order (PTS === DTS). `mp4-muxer`
+          // writes unsigned `ctts` v0 offsets and rejects non-monotonic DTS from
+          // quality-mode B-frames (e.g. AMD AMF on Windows and Firefox).
+          latencyMode,
+          bitrateMode: 'variable',
+          alpha: 'discard',
+        };
+        try {
+          const support = await VideoEncoder.isConfigSupported(config);
+          if (support.supported) {
+            return { config, hardwareAccelerated: isHardware };
+          }
+        } catch {
+          // Try the next candidate codec.
         }
-      } catch {
-        // Try the next candidate codec.
       }
     }
   }
