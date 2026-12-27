@@ -74,8 +74,8 @@
     "tailwindcss-animate": "^1.0.7",
     "tw-animate-css": "^1.5.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.4",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   },
   "overrides": {
