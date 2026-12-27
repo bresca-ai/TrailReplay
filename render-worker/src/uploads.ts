@@ -117,7 +117,7 @@ export async function sweepUploads(env: UploadEnv): Promise<void> {
       if (published.meta?.changes) continue;
       if (await discardUpload(env, outputKey)) {
         discarded += 1;
-        if (cleanedAt) {
+        if (cleanedAt && cleanedAt <= after(-23 * HOUR_MS)) {
           await env.LEADS_DB.prepare('DELETE FROM render_upload_attempts WHERE output_key = ?').bind(outputKey).run();
         }
         continue;

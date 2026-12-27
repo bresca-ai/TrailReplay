@@ -1107,8 +1107,9 @@ export default {
               `UPDATE render_jobs SET updated_at = ? WHERE id = ? AND status = 'queued' AND updated_at = ?`,
             )
               .bind(new Date().toISOString(), jobId, row.updated_at)
-              .run();
-            if (bumped.meta?.changes) {
+              .run()
+              .catch(() => null);
+            if (bumped?.meta?.changes) {
               ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
             }
           }
