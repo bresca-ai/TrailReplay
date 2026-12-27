@@ -11,7 +11,7 @@ import { getHeartRateColor } from '@/utils/gpxParser';
 import { buildSegmentLineFeatures } from '@/utils/trailColorFeatures';
 import { buildColorZoneLineFeatures } from '@/utils/trailColorFeatures';
 import type { LocationChapterSettings, OverlayFont, TrailColorZone } from '@/types';
-import { getExportFrameFitPadding } from '@/utils/crop';
+import { getExportFrameFitPadding, getMapFitPadding } from '@/utils/crop';
 import type { CropPreviewMetrics } from '@/utils/crop';
 import { overlayFontFamily } from '@/utils/typography';
 import { withPaintedTrailTip, type CompletedTrailData } from '@/utils/paintedTrailTip';
@@ -1110,7 +1110,7 @@ export function useTrailPlaybackCamera({
     if (cameraMode === 'overview' && allCoordinates.length > 0) {
       const bounds = new maplibregl.LngLatBounds();
       allCoordinates.forEach((coordinate) => bounds.extend(coordinate as [number, number]));
-      mapRef.current.fitBounds(bounds, { padding: 100, duration: 500 });
+      mapRef.current.fitBounds(bounds, { padding: getMapFitPadding(mapRef.current, 100), duration: 500 });
     }
   }, [allCoordinates, cameraMode, isMapLoaded, mapRef]);
 
@@ -1211,7 +1211,7 @@ export function useTrailPlaybackCamera({
       const bounds = new maplibregl.LngLatBounds();
       allCoordinates.forEach((coordinate) => bounds.extend(coordinate as [number, number]));
       mapRef.current.fitBounds(bounds, {
-        padding: exportFrame ? getExportFrameFitPadding(exportFrame) : 100,
+        padding: exportFrame ? getExportFrameFitPadding(exportFrame) : getMapFitPadding(mapRef.current, 100),
         pitch: 45,
         bearing: 0,
         duration: OUTRO_DURATION,
@@ -1225,7 +1225,7 @@ export function useTrailPlaybackCamera({
       // just composed.
       const bounds = new maplibregl.LngLatBounds();
       allCoordinates.forEach((coordinate) => bounds.extend(coordinate as [number, number]));
-      mapRef.current.fitBounds(bounds, { padding: 100, duration: 1000 });
+      mapRef.current.fitBounds(bounds, { padding: getMapFitPadding(mapRef.current, 100), duration: 1000 });
     }
   }, [
     allCoordinates,

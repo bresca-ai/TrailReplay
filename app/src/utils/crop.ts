@@ -127,6 +127,14 @@ export function getVideoCropPreviewMetrics(width: number, height: number, ratio:
  * treated as unavailable map space, while the additional safe margin keeps
  * the route from touching the exported video's edges.
  */
+/** Padding for fitting a route in a map box that can be small, such as next to a
+ * clip on a phone. MapLibre ignores a fit whose padding fills the box. */
+export function getMapFitPadding(map: { getContainer: () => HTMLElement }, preferred: number): number {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const shortSide = Math.min(clientWidth, clientHeight);
+  return shortSide > 0 ? Math.min(preferred, Math.round(shortSide * 0.25)) : preferred;
+}
+
 export function getExportFrameFitPadding(
   exportFrame: CropPreviewMetrics,
 ): CropFitPadding {

@@ -358,6 +358,8 @@ function App() {
   const activeCropRatio = exportSubMode === 'image' ? socialShareAspectRatio : videoCropRatio;
   const splitArea = useSplitArea(mapAreaRef, playerRef, splitClip !== null);
   const split = splitClip && splitArea ? getActionClipPreview(splitArea, outputResolution, splitClip.share) : null;
+  // Next to a clip on a phone, the map can be narrower than the stats panel (about 220 px).
+  const statsPreviewScale = settings.statsScale * (split ? Math.min(1, Math.max(0.5, (split.map.width - 28) / 220)) : 1);
 
   useEffect(() => {
     const el = mapContainerRef.current;
@@ -778,10 +780,10 @@ function App() {
                     style={{
                       position: 'relative',
                       width: 'fit-content',
-                      transform: `scale(${settings.statsScale})`,
+                      transform: `scale(${statsPreviewScale})`,
                       outline: isResizingStats ? '1px dashed rgba(255,255,255,0.8)' : undefined,
                       outlineOffset: isResizingStats ? '4px' : undefined,
-                      transformOrigin: settings.statsPosition || !statsShouldUseNarrowLayout
+                      transformOrigin: settings.statsPosition || !statsShouldUseNarrowLayout || statsPreviewScale < settings.statsScale
                         ? 'top left'
                         : 'top center',
                     }}
