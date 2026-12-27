@@ -40,7 +40,9 @@ At 320 × 568 and 390 × 844, open Media with the timeline collapsed. Check
 that the stats and elevation are readable. Edit a placed photo by keyboard,
 rotate the viewport, choose Preview and reopen Media. The draft and scroll
 position should survive. Cancel and Save should both return focus to that
-photo. With Generate open, verify the entire 16:9 video frame fits between
+photo. Preview a photo and rotate with its editor open. The photo should
+sit beside the drawer in landscape and leave the player controls clear.
+With Generate open, verify the entire 16:9 video frame fits between
 the map controls and the player. Close and reopen the drawer and check that
 the composition inside the frame stays the same.
 

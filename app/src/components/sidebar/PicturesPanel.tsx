@@ -264,7 +264,7 @@ export function PicturesPanel() {
               `}
             >
               <Icon className="h-3.5 w-3.5 shrink-0 max-[359px]:hidden" aria-hidden="true" />
-              <span className="min-w-0 text-[10px] font-semibold leading-tight [overflow-wrap:anywhere]">{tab.label}</span>
+              <span className="min-w-0 text-[10px] font-semibold leading-tight max-sm:[overflow-wrap:anywhere]">{tab.label}</span>
               {tab.count > 0 && <span className={`text-[10px] tabular-nums ${isActive ? 'text-[var(--canvas)]/70' : 'text-[var(--evergreen-60)]'}`}>{tab.count}</span>}
             </button>
           );
@@ -474,7 +474,7 @@ export function PicturesPanel() {
                           maxLength={120}
                           rows={2}
                           placeholder={t('media.pictureAnnotationHint')}
-                          className="mt-1 block w-full resize-none rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-1 sm:py-2 text-sm text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60"
+                          className="mt-1 max-sm:block w-full resize-none rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-3 py-1 sm:py-2 text-sm text-[var(--evergreen)] placeholder:text-[var(--evergreen-60)]/60"
                         />
                       </label>
                       <div className="flex flex-wrap items-center gap-1 sm:gap-2">

@@ -156,6 +156,7 @@ export function Sidebar() {
         })}
       </div>}
       <div
+        data-has-photos={pictures.length > 0 || undefined}
         className={`min-w-0 overflow-hidden transition-[height,width] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:flex-none ${resizing ? '!transition-none' : ''} ${legacy ? 'flex-1' : panelOpen ? 'h-[var(--mobile-panel-height)] px-2 pb-2 lg:px-0 lg:pb-0' : 'h-0 px-2 lg:px-0'} ${legacy ? 'lg:w-80 lg:h-full' : panelOpen ? 'lg:w-[var(--sidebar-panel-width)] lg:h-full' : 'lg:w-0 lg:h-full'}`}>
       <div className={`flex w-full min-w-0 flex-col bg-[var(--canvas)] lg:h-full ${legacy ? 'h-full lg:w-80' : 'lg:w-[var(--sidebar-panel-width)] h-[calc(var(--mobile-panel-height)-0.5rem)] overflow-hidden rounded-t-2xl border border-[var(--evergreen)]/15 shadow-xl lg:rounded-none lg:border-0 lg:shadow-none'}`} inert={!panelOpen}>
       {!legacy && <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-1.5 lg:hidden">

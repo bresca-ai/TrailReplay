@@ -119,8 +119,8 @@ html, body {
 @media (max-width: 639px) and (orientation: portrait) {
   .tr-editor-preview[data-has-tracks] {
     /* Header, navigation, player, crop label and a full-width 16:9 frame.
-       Keep at least 11rem for editing, including the drawer's own header. */
-    --mobile-panel-height: clamp(11rem, 100svh - max(24.5rem, 56.25vw + 13.5rem) - env(safe-area-inset-bottom), min(55svh, 32rem));
+       On short screens keep at least 8rem for the scrollable drawer. */
+    --mobile-panel-height: clamp(8rem, 100svh - max(24.5rem, 56.25vw + 13.5rem) - env(safe-area-inset-bottom), min(55svh, 32rem));
   }
 
   .tr-editor-preview[data-open-panel] #map-capture-container {
@@ -174,6 +174,24 @@ html, body {
   .tr-editor-preview[data-open-panel]:not([data-open-panel="export"]) .tr-picture-stage {
     bottom: var(--preview-bottom);
     right: 3.25rem;
+    overflow: clip;
+  }
+}
+
+/* In landscape the player can occupy all the space above Media. Leave a
+   photo beside the form and keep the drawer still when the photo times out. */
+@media (min-width: 520px) and (max-width: 1023px) and (orientation: landscape) {
+  .tr-editor-preview[data-open-panel="pictures"] {
+    --photo-width: min(100vw - 20rem, var(--mobile-panel-height) * 1.8);
+  }
+
+  .tr-editor-preview[data-open-panel="pictures"] [data-has-photos] {
+    margin-left: var(--photo-width);
+  }
+
+  .tr-editor-preview[data-open-panel="pictures"] .tr-picture-stage {
+    top: calc(100% - var(--mobile-panel-height));
+    width: var(--photo-width);
     overflow: clip;
   }
 }
