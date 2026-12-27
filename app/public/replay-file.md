@@ -231,6 +231,34 @@ Keep the source's language in the surrounding title and copy.
 `iconChanges` swap the moving marker partway: `{ "km": 20, "icon": "🥾",
 "label": "Walking the col" }`.
 
+### Camera shots
+
+`cameraShots` frame chosen moments. The camera flies automatically, moves into
+each shot over about 3 s, holds it, then eases back over about 5 s. Two shots
+close together blend straight from one to the other.
+
+```json
+"cameraShots": [
+  { "km": 6.5, "title": "Ridge from the side", "view": "left", "pitch": 65 },
+  { "km": 12, "title": "Looking at the summit", "bearing": 310, "pitch": 72, "zoom": 13.5, "holdDuration": 4000 }
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `view` | Where the camera stands, turning with the route: `behind` (default), `ahead` (looking back at the marker), `left`, `right`. |
+| `bearing` | Instead of `view`: a fixed compass direction to look towards, `0`–`360`, `0` = north. Use it to put a known mountain in the background. |
+| `pitch` | `0` straight down to `85` near ground level. Default `60`. |
+| `zoom` | Raw map zoom, `0`–`20`. Leave it out to keep the automatic distance, which adapts to the route. |
+| `holdDuration` | Time held on the view, in ms, up to `60000`. Default `2000`. |
+| `title`, `id` | Optional. The title names the shot in the import report and is not shown in the video. |
+
+A shot is positioned like a landmark: `km` (with `track`), `lat` + `lon`, or
+`progress`. Shots play with `cameraSettings.mode` `cinematic` (the default) or
+`aerial-follow`. Use a few, at moments that matter: on a 60 s replay, more than
+five or six leaves the camera always moving. After import they can be adjusted in
+**Map & Camera -> Cinematic**.
+
 ### Derived sets
 
 Instead of positioning something, ask for it to be worked out:
@@ -532,9 +560,8 @@ to match.
 
 Do not use `cameraSettings.zoom` to control Follow Behind. It is a raw map zoom,
 not the website's distance slider, and Follow Behind playback calculates its
-own terrain-aware zoom from `followBehindZoomLevel`. Cinematic keyframes use raw
-map zoom from `8` to `20`, but recipes do not author those keyframes. Set them in
-**Map & Camera -> Cinematic** after importing the recipe.
+own terrain-aware zoom from `followBehindZoomLevel`. To frame a particular moment,
+use the recipe's `cameraShots`.
 
 `cameraStability` runs from `0` (smoothest) to `1` (tightest tracking).
 `pitch` runs from `0` (straight down) to `85` (near ground level), and `bearing`
@@ -721,8 +748,8 @@ second of three equal legs sits past `0.333`.
 
 `pictures` and `videos` are route-timed media annotations, separate from cover
 `photoSlots`. Saved projects reopen those annotations as placeholders, so
-authoring them from outside is not useful. `cinematicCameraKeyframes` is intentionally not part of recipe
-input. Import the recipe first, then author Cinematic shots in the website.
+authoring them from outside is not useful. `cinematicCameraKeyframes` is how a saved project stores
+camera shots; in a recipe, write `cameraShots` instead.
 
 ---
 

@@ -53,6 +53,7 @@ export const de = {
     alternatives: 'Alternativen — nur die aktive Route wird abgespielt',
     pins: 'Marker',
     cards: 'Karten',
+    shots: 'Kameraeinstellungen',
     derived: 'abgeleitet',
     offRoute: '{meters} m abseits der Route',
     warnings: 'Bitte prüfen',

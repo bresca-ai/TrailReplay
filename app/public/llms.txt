@@ -96,9 +96,9 @@ For a Follow Behind camera, use `cameraSettings.followBehindPreset` with
 `far`, `medium`, `close`, or `very-close`. These are the same named positions
 as the website control. Only use `followBehindZoomLevel` for an exact slider
 stop: `0`, `11`, `22`, `33`, `49.5`, `66`, `83`, or `100`, from farthest to
-closest. Do not use `cameraSettings.zoom` for Follow Behind. Cinematic uses a
-separate map-zoom range of `8` to `20`, and its keyframes are authored in the
-website after the recipe is imported.
+closest. Do not use `cameraSettings.zoom` for Follow Behind. With the default
+Cinematic camera, `cameraShots` frame chosen moments, for example
+`{ "km": 6.5, "view": "left", "pitch": 65 }`; see replay-file.md.
 
 ## About
 

@@ -125,7 +125,7 @@ export function applyRecipe(recipe: Recipe, resolved: ResolvedRecipe, store: App
     iconChanges: resolved.iconChanges,
     pictures: [],
     videos: [],
-    cinematicCameraKeyframes: [],
+    cinematicCameraKeyframes: resolved.cinematicCameraKeyframes,
     hiddenLandmarkIds: [],
     selectedLandmarkId: null,
     isPlacingLandmark: false,

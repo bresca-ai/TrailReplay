@@ -53,6 +53,7 @@ export const fr = {
     alternatives: 'alternatives — seul l’itinéraire actif est joué',
     pins: 'Repères',
     cards: 'Cartes',
+    shots: 'Plans de caméra',
     derived: 'dérivé',
     offRoute: 'à {meters} m de l’itinéraire',
     warnings: 'À vérifier',

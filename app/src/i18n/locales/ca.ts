@@ -53,6 +53,7 @@ export const ca = {
     alternatives: 'alternatives: només es reprodueix la ruta activa',
     pins: 'Marcadors',
     cards: 'Targetes',
+    shots: 'Plans de càmera',
     derived: 'derivat',
     offRoute: 'a {meters} m de la ruta',
     warnings: 'Val la pena revisar',

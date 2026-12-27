@@ -14,7 +14,7 @@ const NOT_FOR_AUTHORS = new Set([
   // Real media files a .replay cannot carry; reopened as placeholders.
   'pictures',
   'videos',
-  // A camera mode not yet reachable from the UI.
+  // Recipes author these as `cameraShots`.
   'cinematicCameraKeyframes',
 ]);
 

@@ -42,6 +42,8 @@ export interface Recipe {
   landmarks?: RecipeLandmark[];
   annotations?: RecipeAnnotation[];
   iconChanges?: RecipeIconChange[];
+  /** Framed moments: the camera moves to each one, holds it, then returns to the automatic flight. */
+  cameraShots?: RecipeCameraShot[];
 
   activeTrack?: string | number;
   routeTimingMode?: RouteTimingMode;
@@ -158,6 +160,25 @@ export interface RecipeIconChange extends RecipeAnchor {
   label?: string;
 }
 
+/** Where the camera stands, seen from someone moving along the route. */
+export type RecipeCameraView = 'behind' | 'ahead' | 'left' | 'right';
+
+export interface RecipeCameraShot extends RecipeAnchor {
+  id?: string;
+  /** Names the shot in the import report; never shown in the video. */
+  title?: string;
+  /** Follows the route's direction. Use this or `bearing`, not both. Default `behind`. */
+  view?: RecipeCameraView;
+  /** Fixed compass direction the camera looks towards, in degrees; 0 is north. */
+  bearing?: number;
+  /** 0 looks straight down, 85 is almost level with the ground. Default 60. */
+  pitch?: number;
+  /** Raw map zoom, 0-20. Left out, the automatic distance is kept. */
+  zoom?: number;
+  /** How long the view is held, in ms, centred on the anchor. Default 2000. */
+  holdDuration?: number;
+}
+
 /** What the app resolved, so a person can see the recipe did what was meant. */
 export interface RecipeReport {
   trackCount: number;
@@ -166,6 +187,7 @@ export interface RecipeReport {
   landmarks: RecipeResolvedEntry[];
   annotations: RecipeResolvedEntry[];
   iconChanges: RecipeResolvedEntry[];
+  cameraShots: RecipeResolvedEntry[];
   warnings: string[];
 }
 
