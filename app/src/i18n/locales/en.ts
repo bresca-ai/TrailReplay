@@ -426,6 +426,16 @@ export const en = {
     unitImperial: 'Imperial (mi)',
     language: 'Language',
   },
+  showcase: {
+    welcomeLink: 'UTMB in 3D',
+    badge: 'Made with TrailReplay',
+    title: 'UTMB Mont-Blanc, 171 km in 3D',
+    summary: 'A 4-minute flight across France, Italy and Switzerland with photos and live elevation.',
+    description: 'A 4-minute Studio export at 1440p: a colour for each country, photos where they were taken, moving labels and a live elevation profile.',
+    playLabel: 'Play the UTMB Mont-Blanc 3D video',
+    play: 'Play video',
+    watch: 'Watch on YouTube in 1440p',
+  },
   info: {
     mapDataCredits: 'Map data credits',
     title: 'About Trail Replay',
