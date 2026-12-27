@@ -140,6 +140,12 @@ html, body {
     top: calc(-1 * var(--preview-rise));
   }
 
+  /* The raised frame leaves space around the drawer. Keep it as dark as the
+     crop bars and navigation instead of showing the light page below. */
+  .tr-editor-preview[data-open-panel]:has([data-wide-preview]) {
+    background-color: var(--evergreen);
+  }
+
   .tr-editor-preview[data-open-panel] [data-wide-preview] .tr-crop-label {
     top: calc(var(--preview-rise) + 1.5rem);
     left: 0.375rem;
