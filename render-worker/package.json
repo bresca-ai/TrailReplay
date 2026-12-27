@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node worker.mjs",
     "render": "node worker.mjs",
-    "deploy": "wrangler deploy"
+    "check:live-schema": "wrangler d1 execute trailreplay-leads --remote --json --command \"$(cat schema/live-schema.sql)\" > live-schema.json && node ../scripts/check-render-schema.mjs --live live-schema.json",
+    "deploy": "npm run check:live-schema && wrangler deploy"
   },
   "dependencies": {
     "playwright": "1.55.1"

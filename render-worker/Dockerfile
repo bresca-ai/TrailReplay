@@ -24,7 +24,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 
-COPY worker.mjs ./
+COPY worker.mjs upload.mjs ./
 
 ENV NODE_ENV=production
 ENV CONTAINER_MODE=1

@@ -1,4 +1,12 @@
 import { Container, getContainer } from '@cloudflare/containers';
+import {
+  PUBLISHABLE_SQL,
+  discardUpload,
+  multipartOutputKey,
+  openDirectUpload,
+  openMultipartUpload,
+  sweepUploads,
+} from './uploads';
 
 export interface Env {
   RENDER_CONTAINER: DurableObjectNamespace<RenderContainer>;
@@ -22,6 +30,8 @@ export interface Env {
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_EMAIL_API_TOKEN?: string;
   EMAIL_FROM?: string;
+  /** Set to "on" to delete recorded uploads that were never published. See uploads.ts. */
+  UPLOAD_CLEANUP?: string;
 }
 
 const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
@@ -1089,8 +1099,19 @@ export default {
           estimatedWaitSeconds = queuePosition > 0
             ? Math.round((queuePosition * perJobSec) / maxConcurrent)
             : 15;
-          if (queuedBefore === 0 && activeRendering < maxConcurrent) {
-            ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
+          // Clients poll every few seconds. Retry the wake at most once per 20 s,
+          // and let only one of several pollers send it.
+          const queuedAgeMs = Date.now() - Date.parse(row.updated_at || row.created_at);
+          if (queuedBefore === 0 && activeRendering < maxConcurrent && queuedAgeMs >= 20_000) {
+            const bumped = await env.LEADS_DB.prepare(
+              `UPDATE render_jobs SET updated_at = ? WHERE id = ? AND status = 'queued' AND updated_at = ?`,
+            )
+              .bind(new Date().toISOString(), jobId, row.updated_at)
+              .run()
+              .catch(() => null);
+            if (bumped?.meta?.changes) {
+              ctx.waitUntil(wakeRenderWorker(env).catch(() => {}));
+            }
           }
         } else if (row.status === 'rendering' && row.progress > 5 && row.claimed_at) {
           const elapsedSec = Math.max(1, (Date.now() - Date.parse(row.claimed_at)) / 1000);
@@ -1144,11 +1165,12 @@ export default {
              SET status = 'completed', progress = 100, output_key = ?, output_bytes = ?,
                  completed_at = ?, render_duration_ms = ?, total_duration_ms = ?,
                  error = NULL, updated_at = ?
-             WHERE id = ? AND status = 'rendering'`,
+             WHERE id = ? AND status = 'rendering' AND ${PUBLISHABLE_SQL}`,
           )
-            .bind(outputKey, outputBytes, now, renderDurationMs, totalDurationMs, now, jobId)
+            .bind(outputKey, outputBytes, now, renderDurationMs, totalDurationMs, now, jobId, outputKey, outputKey)
             .run();
           if (updated.meta?.changes !== 1) {
+            ctx.waitUntil(discardUpload(env, outputKey).catch((err) => console.warn('Upload cleanup will retry:', err)));
             return errJson(request, 'not_rendering', 'Render is no longer active', 409);
           }
           await appendJobTrace(env.LEADS_DB, jobId, {
@@ -1211,11 +1233,7 @@ export default {
           }
         }
         if (uploadAction === 'start') {
-          const outputKey = `exports/${jobId}.mp4`;
-          const multipart = await env.EXPORTS_BUCKET.createMultipartUpload(outputKey, {
-            httpMetadata: { contentType: 'video/mp4' },
-          });
-          return json(request, { ok: true, uploadId: multipart.uploadId, outputKey });
+          return json(request, { ok: true, ...(await openMultipartUpload(env, jobId)) });
         }
         if (uploadAction === 'part') {
           const uploadId = url.searchParams.get('uploadId');
@@ -1223,7 +1241,7 @@ export default {
           if (!uploadId || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
             return errJson(request, 'bad_request', 'Missing uploadId or valid partNumber', 400);
           }
-          const outputKey = `exports/${jobId}.mp4`;
+          const outputKey = await multipartOutputKey(env, jobId, uploadId);
           const multipart = env.EXPORTS_BUCKET.resumeMultipartUpload(outputKey, uploadId);
           const part = await multipart.uploadPart(partNumber, await request.arrayBuffer());
           return json(request, { ok: true, partNumber: part.partNumber, etag: part.etag });
@@ -1238,7 +1256,7 @@ export default {
           if (!Array.isArray(payload.parts) || payload.parts.length === 0) {
             return errJson(request, 'bad_request', 'Missing uploaded parts list', 400);
           }
-          const outputKey = `exports/${jobId}.mp4`;
+          const outputKey = await multipartOutputKey(env, jobId, uploadId);
           const multipart = env.EXPORTS_BUCKET.resumeMultipartUpload(outputKey, uploadId);
           const object = await multipart.complete(payload.parts);
           const outputBytes = object?.size ?? (Number(payload.outputBytes) || null);
@@ -1246,7 +1264,7 @@ export default {
         }
 
         if (contentType.includes('video/mp4')) {
-          const outputKey = `exports/${jobId}.mp4`;
+          const outputKey = await openDirectUpload(env, jobId);
           const putResult = await env.EXPORTS_BUCKET.put(outputKey, request.body, {
             httpMetadata: { contentType: 'video/mp4' },
           });
@@ -1357,5 +1375,6 @@ export default {
     if ((staleJobs?.length ?? 0) > 0) {
       ctx.waitUntil(wakeNextQueuedIfCapacity(env).catch(() => {}));
     }
+    ctx.waitUntil(sweepUploads(env).catch((err) => console.warn('Upload cleanup failed:', err)));
   },
 };

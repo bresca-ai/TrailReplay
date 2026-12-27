@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import worker from '../render-worker/src/index.ts';
 import { localDb } from './localDb.test-helper.js';
@@ -8,13 +9,8 @@ let db, env, ctx, tasks;
 beforeEach(() => {
   const fixture = localDb();
   db = fixture.db;
-  // Only the callback columns used here, in memory. The checked-in schema
-  // alone cannot deploy this worker. See render-worker/README.md.
-  for (const column of ['output_bytes', 'completed_at', 'failed_at', 'render_duration_ms', 'total_duration_ms']) {
-    db.exec('ALTER TABLE render_jobs ADD COLUMN ' + column);
-  }
-  db.exec(`CREATE TABLE render_analytics_events(event_name, client, job_id, email, meta_json, created_at);
-    INSERT INTO render_codes(code, uses_remaining, created_at, updated_at) VALUES ('stub', 0, 'now', 'now');
+  db.exec(readFileSync(new URL('../render-worker/schema/proposed-0005.sql', import.meta.url), 'utf8'));
+  db.exec(`INSERT INTO render_codes(code, uses_remaining, created_at, updated_at) VALUES ('stub', 0, 'now', 'now');
     INSERT INTO render_jobs(id, status, email, input_key, code_used, created_at, updated_at)
     VALUES ('fixture', 'rendering', 'test@example.invalid', 'test', 'stub', '2026-01-01', '2026-01-01');`);
   vi.stubGlobal('fetch', vi.fn(() => { throw new Error('Unexpected network request'); }));

@@ -8,9 +8,10 @@
     "dev": "npm --prefix app run dev",
     "build": "npm --prefix app ci && npm --prefix app run build && npm run check:pages-assets",
     "lint": "npm --prefix app run lint",
-    "test": "npm --prefix app run test:run && npm run test:functions",
+    "test": "npm --prefix app run test:run && npm run test:functions && npm run test:render-worker",
     "preview": "npm --prefix app run preview",
     "test:functions": "npm --prefix app exec -- vitest run --config vitest.functions.config.js",
+    "test:render-worker": "node --test render-worker/test/*.test.mjs",
     "probe": "node ./scripts/probe-replay.mjs",
     "bench:export": "node ./scripts/bench-export.mjs",
     "verify:release": "node ./scripts/check-release-metadata.mjs"
