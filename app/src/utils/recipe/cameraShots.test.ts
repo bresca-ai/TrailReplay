@@ -59,7 +59,8 @@ describe('recipe camera shots', () => {
     const resolved = resolve(
       [{ km: 5, track: 'day-2', title: 'Ridge', holdDuration: 4000 }],
       { totalDuration: 60_000, routeTimingMode: 'uniform' },
-      [north('day-1', 42), north('day-2', 43)],
+      // Day 2 starts where day 1 ended, 10 km further north.
+      [north('day-1', 42), north('day-2', 42 + 10_000 / 111_320)],
     );
     const [keyframe] = resolved.cinematicCameraKeyframes;
     expect(keyframe.anchor.routeSegmentId).toBe(resolved.journeySegments[1].id);
