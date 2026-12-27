@@ -415,6 +415,16 @@ export const ca = {
     unitImperial: 'Imperial (mi)',
     language: 'Idioma',
   },
+  showcase: {
+    welcomeLink: 'UTMB en 3D',
+    badge: 'Fet amb TrailReplay',
+    title: 'UTMB Mont-Blanc, 171 km en 3D',
+    summary: 'Un vol de 4 minuts per França, Itàlia i Suïssa amb fotos i altitud en directe.',
+    description: 'Una exportació Studio de 4 minuts a 1440p: un color per a cada país, les fotos al lloc on es van fer, etiquetes en moviment i el perfil d’altitud en directe.',
+    playLabel: 'Reprodueix el vídeo 3D de l’UTMB Mont-Blanc',
+    play: 'Reprodueix el vídeo',
+    watch: 'Mira’l a YouTube en 1440p',
+  },
   info: {
     mapDataCredits: 'Crèdits de les dades del mapa',
     title: 'Sobre Trail Replay',

@@ -231,6 +231,16 @@ export const zhTW = {
     followPresets: { maximumClose: '最近', extremeClose: '極近', ultraClose: '超近', title: '距離預設', veryClose: '非常近', close: '近', medium: '中', far: '遠' }, cameraStability: { title: '鏡頭穩定度', stable: '平穩運鏡', reactive: '即時跟隨' },
     units: '單位', unitMetric: '公制（km）', unitImperial: '英制（mi）', language: '語言',
   },
+  showcase: {
+    welcomeLink: 'UTMB 3D 影片',
+    badge: '使用 TrailReplay 製作',
+    title: 'UTMB 白朗峰 171 公里 3D 影片',
+    summary: '4 分鐘飛越法國、義大利與瑞士，搭配照片與即時海拔。',
+    description: '4 分鐘的 1440p Studio 匯出影片：每個國家使用不同顏色、照片顯示在拍攝地點，並有動態標註與即時海拔剖面圖。',
+    playLabel: '播放 UTMB 白朗峰 3D 影片',
+    play: '播放影片',
+    watch: '在 YouTube 觀看 1440p 影片',
+  },
   info: {
     mapDataCredits: '地圖資料來源',
     title: '關於 Trail Replay', builtWith: '使用技術', builtWithBody: '採用 MapLibre GL JS、React、Vite，以及多個開放地圖資料來源。', acknowledgments: '查看完整致謝',
