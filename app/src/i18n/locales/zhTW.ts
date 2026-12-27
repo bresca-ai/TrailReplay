@@ -33,7 +33,7 @@ export const zhTW = {
     applied: '已套用編排設定：{tracks} 條路線、{placed} 個定位項目。',
     reportTitle: '編排設定內容', timeHint: '時間皆以整段重播為基準', markerAway: '標記相距 {distance}',
     routes: '{count} 條路線', stitched: '串成一段旅程播放', alternatives: '替代路線：僅播放目前選取的路線',
-    pins: '地標', cards: '資訊卡', derived: '自動產生', offRoute: '距離路線 {meters} 公尺',
+    pins: '地標', cards: '資訊卡', shots: '運鏡', derived: '自動產生', offRoute: '距離路線 {meters} 公尺',
     warnings: '請確認以下項目', dismiss: '關閉',
     errors: { failed: '無法套用這份編排設定。', multiple: '請一次拖入一份編排設定，目前有：{files}。' },
   },

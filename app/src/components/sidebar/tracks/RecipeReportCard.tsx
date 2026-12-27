@@ -91,6 +91,13 @@ export function RecipeReportCard() {
         </>
       )}
 
+      {report.cameraShots.length > 0 && (
+        <>
+          <h4 className="recipe-report__subhead">{t('recipe.shots')}</h4>
+          <ul className="recipe-report__list">{report.cameraShots.map(renderEntry)}</ul>
+        </>
+      )}
+
       {report.warnings.length > 0 && (
         <div className="recipe-report__warnings">
           <h4 className="recipe-report__subhead">

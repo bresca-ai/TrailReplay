@@ -55,6 +55,7 @@ export const en = {
     alternatives: 'alternatives — only the active route plays',
     pins: 'Pins',
     cards: 'Cards',
+    shots: 'Camera shots',
     derived: 'derived',
     offRoute: '{meters} m off route',
     warnings: 'Worth checking',

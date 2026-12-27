@@ -12,7 +12,9 @@ import { createTransportSegment } from '@/components/sidebar/journey/createTrans
 import { createDefaultSettings } from '@/store/defaults';
 import type { RouteLandmark } from '@/types/landmarks';
 import { createId } from '@/utils/id';
+import type { CinematicCameraKeyframe } from '@/utils/cinematicCameraPlan';
 import { anchorOnRoute, buildLegs, type RouteAnchor, type RouteLeg } from './anchorOnRoute';
+import { cameraShotFrom } from './cameraShots';
 import { matchTrackFiles } from './matchTrackFiles';
 import { deriveOvernightStops, describeStop } from './overnightStops';
 import { calculateDistance } from '@/utils/gpx/trackStats';
@@ -36,6 +38,7 @@ export interface ResolvedRecipe {
   userLandmarks: RouteLandmark[];
   textAnnotations: TextAnnotation[];
   iconChanges: IconChange[];
+  cinematicCameraKeyframes: CinematicCameraKeyframe[];
   report: RecipeReport;
 }
 
@@ -436,7 +439,34 @@ export function resolveRecipe(
     iconEntries.push(entry(spec.label ?? spec.icon, at, progress, markerOffAt, totalMs, undefined));
   });
 
-  warnings.push(...markerNowhereNear([...landmarkEntries, ...annotationEntries, ...iconEntries]));
+  const cinematicCameraKeyframes: CinematicCameraKeyframe[] = [];
+  const shotEntries: RecipeResolvedEntry[] = [];
+  (recipe.cameraShots ?? []).forEach((spec, index) => {
+    const title = spec.title ?? `Shot ${index + 1}`;
+    const label = `cameraShots[${index}]${spec.title ? ` "${spec.title}"` : ''}`;
+    const at = anchorOnRoute(spec, legs, label);
+    const segment = legSegmentIds.get(at.leg.track);
+    const shot = cameraShotFrom(
+      spec,
+      { routeSegmentId: segment ?? '', routeSegmentDistance: at.trackMeters },
+      spec.id ?? createId('recipe-shot'),
+      label,
+    );
+    if (!segment) {
+      warnings.push(`"${title}" is on "${at.leg.name}", which is not the route being played, so the shot is left out.`);
+      return;
+    }
+    cinematicCameraKeyframes.push(shot);
+    shotEntries.push(entry(title, at, anchorAt(at, title).progress, markerOffAt, totalMs, undefined));
+  });
+  const cameraMode = recipe.cameraSettings?.mode;
+  if (cinematicCameraKeyframes.length > 0 && cameraMode && cameraMode !== 'cinematic' && cameraMode !== 'aerial-follow') {
+    warnings.push(
+      `cameraShots only play with cameraSettings.mode "cinematic" or "aerial-follow", not "${cameraMode}".`,
+    );
+  }
+
+  warnings.push(...markerNowhereNear([...landmarkEntries, ...annotationEntries, ...iconEntries, ...shotEntries]));
   if (stitched) warnings.push(...variantsStitchedAsLegs(legs));
   warnings.push(...collidingPins(landmarks));
   warnings.push(...overlappingCards(
@@ -452,6 +482,7 @@ export function resolveRecipe(
     userLandmarks: landmarks,
     textAnnotations: annotations,
     iconChanges,
+    cinematicCameraKeyframes,
     report: {
       trackCount: resolvedTracks.length,
       totalDistanceMeters: resolvedTracks.reduce((sum, track) => sum + track.totalDistance, 0),
@@ -459,6 +490,7 @@ export function resolveRecipe(
       landmarks: landmarkEntries,
       annotations: annotationEntries,
       iconChanges: iconEntries,
+      cameraShots: shotEntries,
       warnings,
     },
   };
