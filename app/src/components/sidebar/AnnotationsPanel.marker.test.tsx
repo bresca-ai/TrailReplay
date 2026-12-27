@@ -7,6 +7,20 @@ vi.mock('./ActivityIconPicker', () => ({ ActivityIconPicker: ({ onSelect }: { on
 beforeEach(() => { vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }); useAppStore.getState().reset(); useAppStore.getState().setSettings({ language: 'en' }); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it('uses the visible marker and elevation labels as switch names and click targets', () => {
+  useAppStore.getState().setTrailStyle({ showMarker: true, markerType: 'icon' });
+  useAppStore.getState().setSettings({ showElevationProfile: true });
+  render(<AnnotationsPanel />);
+  fireEvent.click(screen.getByText('Stats'));
+
+  for (const name of ['Icon outline', 'Show Marker', 'Dynamic sections', 'Elevation profile']) {
+    const toggle = screen.getByRole('switch', { name });
+    const checked = toggle.getAttribute('aria-checked');
+    fireEvent.click(screen.getByText(name));
+    expect(toggle).toHaveAttribute('aria-checked', checked === 'true' ? 'false' : 'true');
+  }
+});
+
 it('only shows the activity icon picker when icon mode is selected', () => {
   useAppStore.getState().setTrailStyle({ showMarker: true, markerType: 'dot' });
   render(<AnnotationsPanel />);
