@@ -5,6 +5,7 @@ import { landingLanguages } from './seoTranslations';
 import es from './seoPages.es.json';
 import ca from './seoPages.ca.json';
 import fr from './seoPages.fr.json';
+import ptBR from './seoPages.pt-BR.json';
 import zhTW from './seoPages.zh-TW.json';
 
 function strings(value: unknown, key = ''): string[] {
@@ -17,12 +18,12 @@ function strings(value: unknown, key = ''): string[] {
 
 describe('localized GPX and Strava landing pages', () => {
   const source = [...strings(seoUi.en), ...strings(SEO_LANDING_PAGES['gpx-animation']), ...strings(SEO_LANDING_PAGES['strava-to-video'])];
-  it.each([['es', es], ['ca', ca], ['fr', fr], ['zh-TW', zhTW]])('%s translates every page and interface string', (_language, dictionary) => {
+  it.each([['es', es], ['ca', ca], ['fr', fr], ['pt-BR', ptBR], ['zh-TW', zhTW]])('%s translates every page and interface string', (_language, dictionary) => {
     const values: Record<string, string> = dictionary;
     expect(source.filter((text) => !values[text]?.trim())).toEqual([]);
   });
   it('only advertises additional locales for pages that have complete translations', () => {
-    expect(landingLanguages('gpx-animation')).toEqual(['en', 'es', 'ca', 'de', 'fr', 'zh-TW']);
+    expect(landingLanguages('gpx-animation')).toEqual(['en', 'es', 'ca', 'de', 'fr', 'pt-BR', 'zh-TW']);
     expect(landingLanguages('garmin-to-video')).toEqual(['en', 'de']);
   });
 });

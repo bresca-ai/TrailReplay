@@ -3,6 +3,7 @@ import { de } from './locales/de';
 import { en } from './locales/en';
 import { es } from './locales/es';
 import { fr } from './locales/fr';
+import { ptBR } from './locales/ptBR';
 import { zhTW } from './locales/zhTW';
 import { LANGUAGE_CODES, type LanguageCode } from './languages';
 export type { LanguageCode } from './languages';
@@ -13,6 +14,7 @@ export const translations = {
   ca,
   de,
   fr,
+  'pt-BR': ptBR,
   'zh-TW': zhTW,
 } as const;
 
@@ -24,6 +26,7 @@ export const languageLabels: Record<LanguageCode, string> = {
   ca: 'Català',
   de: 'Deutsch',
   fr: 'Français',
+  'pt-BR': 'Português (Brasil)',
   'zh-TW': '正體中文（台灣）',
 };
 
@@ -32,6 +35,7 @@ function supportedLanguage(value: string): LanguageCode | undefined {
   // Explicit script takes precedence over region: zh-Hans-TW is not Traditional Chinese.
   if (/^zh-hant(?:-|$)/.test(tag) || tag === 'zh-tw') return 'zh-TW';
   if (tag.startsWith('zh')) return undefined;
+  if (tag === 'pt' || tag.startsWith('pt-')) return 'pt-BR';
   return LANGUAGE_CODES.find((language) => language === tag.split('-')[0]);
 }
 
