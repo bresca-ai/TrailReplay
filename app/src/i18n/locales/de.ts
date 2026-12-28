@@ -981,7 +981,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     cloudRenderHint: 'Rendere dein Video auf unseren Servern in 1080p Studio-Qualität (Videos bis 90 Sek., max. 30 fps). Dein Gerät bleibt frei und wir schicken dir das fertige MP4 per E-Mail.',
     cloudRenderLimits: 'Limits: bis zu 90 Sek. Video · 1080p Hoch · max. 30 fps',
     cloudRenderDurationLimitExceeded: 'Dein Video ist {currentSeconds} Sek. lang. Cloud Render unterstützt bis zu {maxSeconds} Sek.; verkürze die Videodauer, um fortzufahren.',
-    cloudRenderKofiSubtext: 'Zahle 1 € oder mehr auf Ko-fi und wir senden dir per E-Mail ein Passwort, um ein Video auf unseren Servern zu erstellen.',
+    cloudRenderKofiSubtext: 'Unterstütze uns mit 1 € oder mehr auf Ko-fi (1 Einmal-Passwort pro Spende), um die Serverkosten zu decken. Du erhältst dein Passwort per E-Mail.',
     cloudRenderKofiLink: 'Passwort auf Ko-fi holen',
     cloudRenderKofiBadge: '1 €+',
     cloudRenderHaveCode: 'Schon ein Passwort?',
