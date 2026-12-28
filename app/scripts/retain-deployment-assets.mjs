@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
 const MANIFEST = 'retained-assets.json';
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+// Thirty days of deployments are thousands of small files; one after another they held up every release.
+const PARALLEL_DOWNLOADS = 64;
 const ASSET_NAME = /^[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css|json|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|wasm)$/;
 const ENTRY_PAGES = ['/', '/tutorial', '/releases', '/agents', '/gpx-download-guide', '/strava-to-video', '/garmin-to-video', '/gpx-animation', '/cycling-route-animation', '/running-route-animation', '/cinematic-camera'];
 
@@ -93,7 +95,7 @@ export async function retainDeploymentAssets({ dist = DIST, source, now = Date.n
         entries.set(name, expiresAt);
       }
     }
-    await Promise.all(Array.from({ length: Math.min(12, previousEntries.length) }, () => copyNext()));
+    await Promise.all(Array.from({ length: Math.min(PARALLEL_DOWNLOADS, previousEntries.length) }, () => copyNext()));
   }
   for (const name of current) entries.set(name, now + RETENTION_MS);
   const manifest = { version: 1, currentAssets: current, assets: [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([name, expiresAt]) => ({ name, expiresAt })) };
@@ -103,6 +105,7 @@ export async function retainDeploymentAssets({ dist = DIST, source, now = Date.n
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const source = process.env.TRAILREPLAY_ASSET_SOURCE || (process.env.CF_PAGES === '1' && process.env.CF_PAGES_BRANCH === 'main' ? 'https://trailreplay.com' : undefined);
+  const started = Date.now();
   const result = await retainDeploymentAssets({ source });
-  console.log(`Asset retention: ${result.current} current, ${result.retained} retained`);
+  console.log(`Asset retention: ${result.current} current, ${result.retained} retained, ${((Date.now() - started) / 1000).toFixed(1)} s`);
 }
