@@ -981,7 +981,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     cloudRenderHint: 'Genera el teu vídeo als nostres servidors amb qualitat 1080p Studio (vídeos de fins a 90 s i 30 fps màx.). Sense alentir el teu dispositiu i t’enviem el vídeo per correu quan estigui llest.',
     cloudRenderLimits: 'Límits: vídeo de fins a 90 s · 1080p Alta · 30 fps màx.',
     cloudRenderDurationLimitExceeded: 'El teu vídeo dura {currentSeconds} s. El renderitzat al núvol admet fins a {maxSeconds} s; escurça la durada del vídeo per continuar.',
-    cloudRenderKofiSubtext: 'Paga 1 € o més a Ko-fi i t’enviarem una contrasenya per correu per generar un vídeo als nostres servidors.',
+    cloudRenderKofiSubtext: 'Aporta 1 € o més a Ko-fi (1 contrasenya d’un sol ús per donació) per ajudar a cobrir els costos del servidor. T’enviem la contrasenya per correu.',
     cloudRenderKofiLink: 'Aconsegueix contrasenya a Ko-fi',
     cloudRenderKofiBadge: '1 €+',
     cloudRenderHaveCode: 'Ja tens contrasenya?',

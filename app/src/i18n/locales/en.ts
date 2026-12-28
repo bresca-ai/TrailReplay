@@ -992,7 +992,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     cloudRenderHint: 'Render your video on our servers in crisp 1080p Studio quality (up to 90s video, 30 fps max). No lag on your device, and we email you the MP4 when it is ready.',
     cloudRenderLimits: 'Limits: up to 90s video · 1080p High · 30 fps max',
     cloudRenderDurationLimitExceeded: 'Your video is {currentSeconds}s long. Cloud Render supports up to {maxSeconds}s; shorten the video duration to use Cloud Render.',
-    cloudRenderKofiSubtext: 'Pay €1 or more on Ko-fi and we will email you a password to generate a video on our servers.',
+    cloudRenderKofiSubtext: 'Contribute €1 or more on Ko-fi (1 single-use video password per donation) to help cover cloud rendering server costs. We email your password automatically.',
     cloudRenderKofiLink: 'Get password on Ko-fi',
     cloudRenderKofiBadge: '€1+',
     cloudRenderHaveCode: 'Already have a password?',
