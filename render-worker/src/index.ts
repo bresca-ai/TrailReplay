@@ -170,30 +170,56 @@ async function sendTransactionalEmail(
   const from = env.EMAIL_FROM || 'TrailReplay <videos@mail.trailreplay.com>';
 
   if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_EMAIL_API_TOKEN) {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/email/sending/send`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.CLOUDFLARE_EMAIL_API_TOKEN}`,
-          'Content-Type': 'application/json',
+    try {
+      const res = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/email/sending/send`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.CLOUDFLARE_EMAIL_API_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ from, to, subject, html, text }),
         },
-        body: JSON.stringify({ from, to, subject, html, text }),
-      },
-    );
-    return res.ok;
+      );
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        errors?: Array<{ message?: string }>;
+        result?: {
+          permanent_bounces?: string[];
+          suppressed_recipients?: string[];
+        };
+      } | null;
+      const bounced = Boolean(
+        data?.result?.permanent_bounces?.length || data?.result?.suppressed_recipients?.length,
+      );
+      if (res.ok && data?.success !== false && !bounced) {
+        return true;
+      }
+      const detail = data?.errors?.map((e) => e.message).filter(Boolean).join('; ')
+        || (bounced ? 'recipient bounced or suppressed' : `HTTP ${res.status}`);
+      console.warn(`Cloudflare Email Sending failed for ${to}: ${detail}`);
+    } catch (err) {
+      console.warn(`Cloudflare Email Sending error for ${to}:`, err);
+    }
   }
 
   if (env.RESEND_API_KEY) {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ from, to, subject, html, text }),
-    });
-    return res.ok;
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ from, to, subject, html, text }),
+      });
+      if (res.ok) return true;
+      const detail = await res.text().catch(() => `HTTP ${res.status}`);
+      console.warn(`Resend fallback failed for ${to}: ${detail.slice(0, 300)}`);
+    } catch (err) {
+      console.warn(`Resend fallback error for ${to}:`, err);
+    }
   }
 
   return false;
@@ -462,20 +488,50 @@ export default {
       const usesLabel = uses === 1 ? '1 cloud video render' : `${uses} cloud video renders`;
       if (buyerEmail) {
         ctx.waitUntil(
-          sendTransactionalEmail(env, {
-            to: buyerEmail,
-            subject: 'Your TrailReplay Cloud Render password',
-            text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render password (${usesLabel}) is:\n${code}\n\nOpen Export > Cloud Render on https://trailreplay.com, enter your email and this password, and we will render your video on our servers in up to 2K Studio quality and email you the MP4. If anything fails, your password is restored automatically.${SOCIAL_FOOTER_TEXT}`,
-            html: renderBrandedEmailLayout(
-              `${renderEmailBadge('Cloud Render Pass')}
+          (async () => {
+            const sent = await sendTransactionalEmail(env, {
+              to: buyerEmail,
+              subject: 'Your TrailReplay Cloud Render password',
+              text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render password (${usesLabel}) is:\n${code}\n\nOpen Export > Cloud Render on https://trailreplay.com, enter your email and this password, and we will render your video on our servers in up to 2K Studio quality and email you the MP4. If anything fails, your password is restored automatically.${SOCIAL_FOOTER_TEXT}`,
+              html: renderBrandedEmailLayout(
+                `${renderEmailBadge('Cloud Render Pass')}
 <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">Your password is ready</h1>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4a5c56">Thanks for supporting TrailReplay. Use the password below for <strong>${escapeHtml(usesLabel)}</strong> on our servers in up to 2K Studio quality.</p>
 <div style="margin:0 0 24px;padding:16px 20px;border-radius:12px;background:#f6f5f1;border:1px dashed ${EMAIL_BRAND};text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:${EMAIL_BRAND}">${escapeHtml(code)}</div>
 <p style="margin:0 0 20px">${renderEmailButton('https://trailreplay.com', 'Generate your video')}</p>
 <p style="margin:0;font-size:13px;line-height:1.6;color:#6b7a75">Open <strong>Export &rarr; Cloud Render</strong> on trailreplay.com, enter your email and this password, and we will email you the finished MP4. If anything fails, your password is restored automatically.</p>`,
-              'You are receiving this because you supported TrailReplay on Ko-fi.',
-            ),
-          }).catch((err) => console.warn('Failed to send Ko-fi code email:', err)),
+                'You are receiving this because you supported TrailReplay on Ko-fi.',
+              ),
+            }).catch((err) => {
+              console.warn('Failed to send Ko-fi code email:', err);
+              return false;
+            });
+
+            await env.LEADS_DB.prepare(
+              `INSERT INTO render_analytics_events (event_name, client, email, meta_json, created_at)
+               VALUES (?, 'kofi', ?, ?, ?)`,
+            )
+              .bind(
+                sent ? 'kofi_code_email_sent' : 'kofi_code_email_failed',
+                buyerEmail,
+                JSON.stringify({ code, txId, uses }),
+                new Date().toISOString(),
+              )
+              .run()
+              .catch(() => {});
+
+            if (!sent) {
+              const adminEmail = (env.ADMIN_ALERT_EMAIL || 'alex@bresca.ai').trim();
+              if (adminEmail) {
+                await sendTransactionalEmail(env, {
+                  to: adminEmail,
+                  subject: `[TrailReplay] Failed to email Ko-fi code to ${buyerEmail}`,
+                  text: `Could not deliver the Cloud Render password email to ${buyerEmail}.\n\nCode: ${code}\nUses: ${uses}\nKo-fi tx: ${txId}\n\nPlease send the code manually.`,
+                  html: `<p>Could not deliver the Cloud Render password email to <strong>${escapeHtml(buyerEmail)}</strong>.</p><p>Code: <code>${escapeHtml(code)}</code><br/>Uses: ${uses}<br/>Ko-fi tx: <code>${escapeHtml(txId)}</code></p>`,
+                }).catch(() => {});
+              }
+            }
+          })(),
         );
       }
 
