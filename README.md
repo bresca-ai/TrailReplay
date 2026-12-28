@@ -76,7 +76,7 @@ Useful commands:
 
 ```bash
 npm run lint
-npm run test
+npm run check:changed
 npm run build
 npm run preview
 ```

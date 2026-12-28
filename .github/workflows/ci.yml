@@ -1,13 +1,18 @@
 # Runs the checks that guard the reported regressions on every pull request.
 #
-# `npm test` is both halves: the app suite (which includes the issue #104
-# checks for total-vs-moving duration and for video import reporting a clip it
-# cannot read) and the Pages Function suite.
+# The parts run side by side, and `check` passes only when every one of them did.
+# Together they are `npm run lint`, `npm run build` and the whole of `npm test`:
+# the app suite (which includes the issue #104 checks for total-vs-moving
+# duration and for video import reporting a clip it cannot read), the Pages
+# Function suite and the render worker suite.
+#
+# This repository is public, so standard runners cost nothing.
 name: CI
 
 on:
   pull_request:
-  # The release workflow checks the exact main commit after a merge.
+  # The release workflow checks the exact main commit after a merge. This is also
+  # the regular run of the whole suite on `main`.
   push:
     branches: [main]
 
@@ -19,9 +24,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  part:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint and function tests
+            # `verify:release` uses Node built-ins only and catches version drift.
+            run: npm run verify:release && npm run lint && npm run test:functions && npm run test:render-worker
+          - name: types and build
+            # The app's build script starts with `tsc -b`.
+            run: npm --prefix app run build && npm run check:pages-assets
+          - name: app tests 1/3
+            run: npm --prefix app run test:run -- --shard=1/3
+          - name: app tests 2/3
+            run: npm --prefix app run test:run -- --shard=2/3
+          - name: app tests 3/3
+            run: npm --prefix app run test:run -- --shard=3/3
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,21 +55,23 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      # Uses Node built-ins only. Catch version drift before installing packages.
-      - name: Verify release metadata
-        run: npm run verify:release
-
       - name: Install
         run: npm --prefix app ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck and production build
-        # The app's build script starts with `tsc -b`.
+      - name: ${{ matrix.name }}
         env:
           VITE_CARTO_BASEMAPS_KEY: ${{ vars.VITE_CARTO_BASEMAPS_KEY }}
-        run: npm --prefix app run build && npm run check:pages-assets
+        run: ${{ matrix.run }}
 
-      - name: Test
-        run: npm test
+  # Required on `main` and read by the release workflow: keep this name.
+  check:
+    needs: part
+    # Without this a failed part would leave `check` skipped, which GitHub counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.part.result }}
+        run: test "$RESULT" = success

@@ -56,7 +56,7 @@ Repeat with the profile hidden and check that all four statistics still drag.
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.
 2. Test the deployed `main` revision on trailreplay.com: page load, GPX import, map render, replay controls, and the relevant changed workflow.
 3. Date the current version's `CHANGELOG.md` section and bump the same SemVer value in `package.json`, `app/package.json`, `app/package-lock.json`, and `APP_VERSION`.
-4. Run `npm run lint`, `npm run test`, `npm run build`, and `npm run verify:release -- --publish` locally or in CI.
+4. Run `npm run verify:release -- --publish`. The pull request's `check` runs lint, the whole suite and the build; do not repeat them locally.
 5. Merge the release-preparation pull request into `main` and verify the Cloudflare Pages production check for that exact commit.
 
 ## Publish the GitHub Release
