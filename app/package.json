@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/generate-sitemap.mjs && node scripts/generate-video-sitemap.mjs",
-    "build": "node node_modules/typescript/bin/tsc -b && vite build && node scripts/retain-deployment-assets.mjs && node scripts/prerender.mjs && node scripts/validate-seo-output.mjs",
+    "build": "node scripts/check-types.mjs && vite build && node scripts/retain-deployment-assets.mjs && node scripts/prerender.mjs && node scripts/validate-seo-output.mjs",
     "seo:generate": "node scripts/generate-sitemap.mjs && node scripts/generate-video-sitemap.mjs",
     "seo:prerender": "node scripts/prerender.mjs",
     "seo:check": "node scripts/validate-seo-output.mjs",

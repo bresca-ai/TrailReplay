@@ -64,7 +64,7 @@ jobs:
       matrix:
         include:
           - name: lint
-            run: npm run lint
+            run: npm --prefix app run lint -- --concurrency auto
           - name: function tests
             # `verify:release` uses Node built-ins only and catches version drift.
             run: npm run verify:release && npm run test:functions && npm run test:render-worker && node --test scripts/affected-tests.test.mjs
