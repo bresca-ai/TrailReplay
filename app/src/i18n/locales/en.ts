@@ -1119,6 +1119,7 @@ annotationSize: 'Annotation size', annotationMarkerSize: 'Marker size', annotati
     landmarkSize: 'Landmark size', fadeLabels: 'Fade labels in', fadeLabelsDescription: 'Labels ease in as you zoom in instead of popping into place.',
     osmAttributionPrefix: 'Nearby-place data', osmAttributionSuffix: 'available under ODbL.', onMap: 'Landmarks on the map',
     addLandmark: 'Add landmark', clickMapToPlace: 'Click the map to place it', empty: 'No landmarks yet. Turn on route moments or nearby places above, or add your own.',
+    selectLandmarks: 'Select landmarks', selectedLandmarkCount: 'Selected landmarks: {count}',
     editLandmark: 'Edit landmark', closeEditor: 'Close landmark editor', name: 'Name', icon: 'Icon', color: 'Color', useColor: 'Use color {color}', removeFromMap: 'Remove from map',
     restoreRemovedLandmark: 'Restore {count} removed landmark', restoreRemovedLandmarks: 'Restore {count} removed landmarks',
     glyphs: { 'aid-station': 'Aid station', pin: 'Pin', summit: 'Peak', viewpoint: 'Viewpoint', waypoint: 'Signpost', town: 'Town', shelter: 'Hut', camp: 'Camp', water: 'Water', waterfall: 'Waterfall' },

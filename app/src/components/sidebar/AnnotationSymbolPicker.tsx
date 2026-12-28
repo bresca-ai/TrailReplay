@@ -74,7 +74,7 @@ function IconBrowser({ icons, terms, language, lookup, query, onQueryChange, sel
  * Pinhead library, which only loads once someone starts typing.
  */
 export function AnnotationSymbolPicker({ value, onChange, label, allowEmoji = true }: {
-  value: string;
+  value?: string;
   onChange: (value: string) => void;
   label?: string;
   allowEmoji?: boolean;
@@ -100,7 +100,7 @@ export function AnnotationSymbolPicker({ value, onChange, label, allowEmoji = tr
 
   const selectedGlyph = annotationMapGlyph(value);
   const selectedPinheadId = annotationPinheadId(value);
-  const isEmoji = !selectedGlyph && !selectedPinheadId;
+  const isEmoji = value !== undefined && !selectedGlyph && !selectedPinheadId;
 
   const { results, total } = useMemo(
     () => (icons ? searchIconsByTopic(icons, query, RESULT_LIMIT, localTerms, t, language, lookup) : { results: [], total: 0 }),

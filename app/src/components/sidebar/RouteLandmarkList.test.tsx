@@ -48,3 +48,40 @@ it.each(['user', 'enriched'] as const)('lets a %s landmark use a custom color al
   expect(useAppStore.getState().userLandmarks[0]).toMatchObject({ id: landmark.id, color: '#123456' });
   expect(screen.getByLabelText('Custom color')).toHaveValue('#123456');
 });
+
+it('applies color and icon to the checked landmarks while preserving their other properties', () => {
+  const water: RouteLandmark = { ...landmark, id: 'water', type: 'water', title: 'Water', progress: 0.7 };
+  const owned: RouteLandmark = { ...landmark, id: 'saved', source: 'user', title: 'Saved', icon: 'pin', color: '#123456' };
+  useAppStore.getState().setEnrichedLandmarks([landmark, water]);
+  useAppStore.getState().addLandmark(owned);
+
+  render(<RouteLandmarkList />);
+  const toggle = screen.getByRole('button', { name: 'Select landmarks' });
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Puig Alt' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Water' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Puig Alt' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Saved' }));
+  expect(screen.getByRole('status')).toHaveTextContent('Selected landmarks: 2');
+  expect(screen.getByRole('button', { name: 'Peak' })).toHaveAttribute('aria-pressed', 'false');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Peak' }));
+  expect(useAppStore.getState().userLandmarks).toEqual([
+    { ...owned, icon: 'summit' },
+    { ...water, source: 'user', icon: 'summit', color: '#3C9DCC' },
+  ]);
+
+  fireEvent.change(screen.getByLabelText('Custom color'), { target: { value: '#654321' } });
+  expect(useAppStore.getState().userLandmarks).toEqual([
+    { ...owned, icon: 'summit', color: '#654321' },
+    { ...water, source: 'user', icon: 'summit', color: '#654321' },
+  ]);
+  expect(useAppStore.getState().hiddenLandmarkIds).toEqual(['water']);
+  expect(useAppStore.getState().selectedLandmarkId).toBeNull();
+
+  fireEvent.click(toggle);
+  expect(screen.queryByRole('checkbox', { name: 'Water' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Puig Alt' }));
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Puig Alt');
+});
