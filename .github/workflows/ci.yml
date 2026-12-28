@@ -34,7 +34,7 @@ jobs:
         include:
           - name: lint and function tests
             # `verify:release` uses Node built-ins only and catches version drift.
-            run: npm run verify:release && npm run lint && npm run test:functions && npm run test:render-worker
+            run: npm run verify:release && npm run lint && npm run test:functions && npm run test:render-worker && node --test scripts/affected-tests.test.mjs
           - name: types and build
             # The app's build script starts with `tsc -b`.
             run: npm --prefix app run build && npm run check:pages-assets
