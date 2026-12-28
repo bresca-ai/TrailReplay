@@ -8,9 +8,9 @@ in `render-worker/`.
 ## Done
 
 Do what was asked, choose how, and list other problems instead of fixing them.
-Run the tests for what you changed while working, then once at the end:
-`npm run lint`, `(cd app && npx tsc -b --noEmit)`, `npm test` (app and functions
-suites), and `npm run build` if build, assets or SEO output changed. Single file:
+Run the tests for what you changed while working, then `npm run check:changed`
+once at the end. The pull request's `check` runs the whole suite and the build;
+do not repeat them locally. Single file:
 `cd app && npx vitest run src/utils/units.test.ts`. A change to what the viewer
 sees needs the rendered replay or page checked, not only unit tests.
 

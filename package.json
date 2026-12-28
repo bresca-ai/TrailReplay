@@ -14,6 +14,7 @@
     "test:render-worker": "node --test render-worker/test/*.test.mjs",
     "probe": "node ./scripts/probe-replay.mjs",
     "bench:export": "node ./scripts/bench-export.mjs",
+    "check:changed": "node ./scripts/check-changed.mjs",
     "verify:release": "node ./scripts/check-release-metadata.mjs"
   },
   "keywords": [
