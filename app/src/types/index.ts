@@ -358,7 +358,7 @@ export interface VideoExportSettings {
 }
 
 export type SocialShareTemplate = 'map-first' | 'photo-first' | 'split';
-export type SocialShareAspectRatio = '16:9' | '4:5' | '1:1' | '9:16';
+export type SocialShareAspectRatio = AspectRatio;
 export type SocialShareLayoutPreset = 'classic' | 'long-way' | 'ridge-photo' | 'photo-grid';
 export type SocialShareStatMetric = 'distance' | 'elevationGain' | 'duration' | 'movingDuration' | 'pace' | 'heartRate' | 'speed' | 'altitude' | 'maxElevation' | 'elevationLoss' | 'maxSpeed' | 'custom';
 

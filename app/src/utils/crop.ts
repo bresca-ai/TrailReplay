@@ -1,7 +1,7 @@
-import type { AspectRatio, SocialShareAspectRatio } from '@/types';
+import type { AspectRatio } from '@/types';
 
 /** A named shape, or width divided by height. */
-export type CropRatio = AspectRatio | SocialShareAspectRatio | number;
+export type CropRatio = AspectRatio | number;
 
 export type CropPreviewMetrics = {
   left: number;
