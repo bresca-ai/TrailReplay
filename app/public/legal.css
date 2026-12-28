@@ -4,8 +4,8 @@
   --canvas: #F8F6F0;
   --evergreen: #1B2A20;
   --evergreen-40: rgba(27, 42, 32, 0.4);
-  --evergreen-60: rgba(27, 42, 32, 0.6);
-  --trail-orange: #C1652F;
+  --evergreen-60: rgba(27, 42, 32, 0.7);
+  --trail-orange: #AB5526;
   --trail-orange-15: rgba(193, 101, 47, 0.15);
   --trail-orange-40: rgba(193, 101, 47, 0.4);
   --border: rgba(27, 42, 32, 0.2);
@@ -68,7 +68,7 @@ a:hover {
 }
 
 .topbar .brand-sub {
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.7;
 }
 
@@ -181,4 +181,9 @@ a:hover {
   border-radius: 999px;
   font-size: 11px;
   color: var(--evergreen-60);
+}
+
+.topbar .pill {
+  color: var(--canvas);
+  border-color: rgba(248, 246, 240, 0.4);
 }
