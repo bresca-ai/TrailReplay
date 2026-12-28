@@ -1108,6 +1108,7 @@ annotationSize: 'Taille des annotations', annotationMarkerSize: 'Taille du marqu
     landmarkSize: 'Taille des points d’intérêt', fadeLabels: 'Faire apparaître les libellés', fadeLabelsDescription: 'Les libellés apparaissent progressivement lorsque vous zoomez, au lieu de surgir brusquement.',
     osmAttributionPrefix: 'Données des lieux à proximité', osmAttributionSuffix: 'disponibles sous licence ODbL.', onMap: 'Points d’intérêt sur la carte',
     addLandmark: 'Ajouter un point d’intérêt', clickMapToPlace: 'Cliquez sur la carte pour le placer', empty: 'Aucun point d’intérêt. Activez les moments du parcours ou les lieux à proximité, ou ajoutez le vôtre.',
+    selectLandmarks: 'Sélectionner des points d’intérêt', selectedLandmarkCount: 'Points d’intérêt sélectionnés : {count}',
     editLandmark: 'Modifier le point d’intérêt', closeEditor: 'Fermer l’éditeur de points d’intérêt', name: 'Nom', icon: 'Icône', color: 'Couleur', useColor: 'Utiliser la couleur {color}', removeFromMap: 'Retirer de la carte',
     restoreRemovedLandmark: 'Restaurer {count} point d’intérêt supprimé', restoreRemovedLandmarks: 'Restaurer {count} points d’intérêt supprimés',
     glyphs: { 'aid-station': 'Ravitaillement', pin: 'Repère', summit: 'Sommet', viewpoint: 'Point de vue', waypoint: 'Panneau indicateur', town: 'Ville', shelter: 'Refuge', camp: 'Campement', water: 'Eau', waterfall: 'Cascade' },

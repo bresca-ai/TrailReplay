@@ -1108,6 +1108,7 @@ annotationSize: 'Tamaño de las anotaciones', annotationMarkerSize: 'Tamaño del
     landmarkSize: 'Tamaño de los puntos de interés', fadeLabels: 'Mostrar etiquetas gradualmente', fadeLabelsDescription: 'Las etiquetas aparecen suavemente al acercar el mapa en lugar de hacerlo de golpe.',
     osmAttributionPrefix: 'Datos de lugares cercanos', osmAttributionSuffix: 'disponibles bajo ODbL.', onMap: 'Puntos de interés en el mapa',
     addLandmark: 'Añadir punto de interés', clickMapToPlace: 'Haz clic en el mapa para colocarlo', empty: 'Aún no hay puntos de interés. Activa los momentos de la ruta o los lugares cercanos, o añade uno propio.',
+    selectLandmarks: 'Seleccionar puntos de interés', selectedLandmarkCount: 'Puntos de interés seleccionados: {count}',
     editLandmark: 'Editar punto de interés', closeEditor: 'Cerrar el editor de puntos de interés', name: 'Nombre', icon: 'Icono', color: 'Color', useColor: 'Usar el color {color}', removeFromMap: 'Quitar del mapa',
     restoreRemovedLandmark: 'Restaurar {count} punto de interés eliminado', restoreRemovedLandmarks: 'Restaurar {count} puntos de interés eliminados',
     glyphs: { 'aid-station': 'Avituallamiento', pin: 'Marcador', summit: 'Pico', viewpoint: 'Mirador', waypoint: 'Poste indicador', town: 'Pueblo', shelter: 'Refugio', camp: 'Campamento', water: 'Agua', waterfall: 'Cascada' },
