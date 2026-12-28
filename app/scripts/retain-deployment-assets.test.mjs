@@ -80,6 +80,23 @@ describe('retaining previous production assets', () => {
     expect(await readFile(path.join(dist, 'assets/old-older123.js'), 'utf8')).toBe('older');
   });
 
+  it('drops the oldest files, never the live build, when the list is full', async () => {
+    const dist = await makeDist();
+    const old = Array.from({ length: 4999 }, (_, index) => ({ name: `old-${String(index).padStart(8, '0')}.js`, expiresAt: 20 * day + index }));
+    const files = Object.fromEntries(old.map(({ name }) => [`/assets/${name}`, 'old']));
+    const source = await serve({
+      ...files,
+      '/retained-assets.json': JSON.stringify({ version: 1, currentAssets: ['main-live1234.js'], assets: [{ name: 'main-live1234.js', expiresAt: 31 * day }, ...old] }),
+      '/assets/main-live1234.js': 'live',
+    });
+    expect(await retainDeploymentAssets({ dist, source, now: day })).toEqual({ current: 1, retained: 4999 });
+    const { assets } = JSON.parse(await readFile(path.join(dist, 'retained-assets.json'), 'utf8'));
+    const names = assets.map((item) => item.name);
+    expect(names).toHaveLength(5000);
+    expect(names).toEqual(expect.arrayContaining(['main-new12345.js', 'main-live1234.js', 'old-00000001.js']));
+    expect(names).not.toContain('old-00000000.js');
+  });
+
   it('fails the build if an old asset cannot be retained', async () => {
     const dist = await makeDist();
     const source = await serve({ '/': '<script src="/assets/main-old12345.js"></script>' });

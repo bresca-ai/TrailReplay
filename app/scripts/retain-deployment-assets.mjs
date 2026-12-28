@@ -12,6 +12,8 @@ const MANIFEST = 'retained-assets.json';
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 // Thirty days of deployments are thousands of small files; one after another they held up every release.
 const PARALLEL_DOWNLOADS = 64;
+// The next build refuses a longer list. Many releases in one month drop the oldest files early instead of stopping.
+const MAX_ASSETS = 5000;
 const ASSET_NAME = /^[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css|json|woff2?|ttf|otf|png|jpe?g|webp|gif|svg|wasm)$/;
 const ENTRY_PAGES = ['/', '/tutorial', '/releases', '/agents', '/gpx-download-guide', '/strava-to-video', '/garmin-to-video', '/gpx-animation', '/cycling-route-animation', '/running-route-animation', '/cinematic-camera'];
 
@@ -35,7 +37,7 @@ async function fetchPriorAssets(base, now) {
   if (response.ok) {
     const manifest = await response.json();
     if (manifest.version !== 1 || !Array.isArray(manifest.assets) || !Array.isArray(manifest.currentAssets)
-      || manifest.currentAssets.length === 0 || manifest.assets.length > 5000) throw new Error('Invalid retained asset manifest');
+      || manifest.currentAssets.length === 0 || manifest.assets.length > MAX_ASSETS) throw new Error('Invalid retained asset manifest');
     const live = new Set(manifest.currentAssets);
     const result = new Map();
     for (const entry of manifest.assets) {
@@ -62,7 +64,7 @@ async function fetchPriorAssets(base, now) {
       const source = await (await fetchChecked(new URL(`/assets/${name}`, base))).text();
       for (const child of references(source)) if (!found.has(child)) pending.push(child);
     }
-    if (found.size > 5000) throw new Error('Too many live assets to retain');
+    if (found.size > MAX_ASSETS) throw new Error('Too many live assets to retain');
   }
   return found;
 }
@@ -77,7 +79,13 @@ export async function retainDeploymentAssets({ dist = DIST, source, now = Date.n
     if (!['http:', 'https:'].includes(base.protocol)) throw new Error('Invalid asset source URL');
     const previous = await fetchPriorAssets(base, now);
     await mkdir(assetsDir, { recursive: true });
-    const previousEntries = [...previous];
+    const room = MAX_ASSETS - current.filter((name) => !previous.has(name)).length;
+    // Files the new build shares come first, then the live build: it has the latest expiry.
+    const shared = new Set(current);
+    const previousEntries = [...previous]
+      .sort(([a, aExpiry], [b, bExpiry]) => shared.has(b) - shared.has(a) || bExpiry - aExpiry)
+      .slice(0, room);
+    if (previousEntries.length < previous.size) console.warn(`Asset retention: dropped the ${previous.size - previousEntries.length} oldest files to stay within ${MAX_ASSETS}`);
     let next = 0;
     async function copyNext() {
       while (next < previousEntries.length) {
