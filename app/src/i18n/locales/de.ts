@@ -1108,6 +1108,7 @@ annotationSize: 'Größe der Anmerkungen', annotationMarkerSize: 'Markierungsgr�
     landmarkSize: 'Wegpunktgröße', fadeLabels: 'Beschriftungen einblenden', fadeLabelsDescription: 'Beschriftungen werden beim Heranzoomen sanft eingeblendet, statt plötzlich zu erscheinen.',
     osmAttributionPrefix: 'Daten zu Orten in der Nähe', osmAttributionSuffix: 'verfügbar unter ODbL.', onMap: 'Wegpunkte auf der Karte',
     addLandmark: 'Wegpunkt hinzufügen', clickMapToPlace: 'Zum Platzieren auf die Karte klicken', empty: 'Noch keine Wegpunkte. Aktiviere oben Routenmomente oder Orte in der Nähe oder füge einen eigenen hinzu.',
+    selectLandmarks: 'Wegpunkte auswählen', selectedLandmarkCount: 'Ausgewählte Wegpunkte: {count}',
     editLandmark: 'Wegpunkt bearbeiten', closeEditor: 'Wegpunkteditor schließen', name: 'Name', icon: 'Symbol', color: 'Farbe', useColor: 'Farbe {color} verwenden', removeFromMap: 'Von der Karte entfernen',
     restoreRemovedLandmark: '{count} entfernten Wegpunkt wiederherstellen', restoreRemovedLandmarks: '{count} entfernte Wegpunkte wiederherstellen',
     glyphs: { 'aid-station': 'Verpflegungsstation', pin: 'Markierung', summit: 'Gipfel', viewpoint: 'Aussichtspunkt', waypoint: 'Wegweiser', town: 'Ort', shelter: 'Hütte', camp: 'Zeltplatz', water: 'Wasser', waterfall: 'Wasserfall' },

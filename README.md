@@ -23,6 +23,7 @@ Most GPX tools stop at route inspection. TrailReplay is built for presentation: 
 ## What You Can Do
 
 - Import one or many GPX files and replay them on an interactive 3D map.
+- Choose **Select landmarks**, check the places you want to edit, then pick a color or icon to apply to all of them. Each place keeps its title and position.
 - Trim the start and end of a route with a draggable recording timeline, preview it on the map, and download the retained interval as GPX.
 - Build a full journey by combining tracks, reordering them, and adding transport segments.
 - Display live stats, elevation, pace, and route progress during playback.

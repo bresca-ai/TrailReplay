@@ -1,3 +1,4 @@
+import { colorForLandmark } from '@/components/map/landmarkGlyphs';
 import type { LandmarkType, NearbyPlacesCoverage, RouteLandmark } from '@/types/landmarks';
 import type { AppState } from '@/store/storeTypes';
 import type { AppSliceCreator } from './types';
@@ -7,9 +8,13 @@ type LandmarksSlice = Pick<AppState,
   'nearbyPlaceTypes' |
   'showAutomaticLandmarks' |
   'enrichedLandmarks' | 'nearbyPlacesEnabled' | 'nearbyPlacesLoading' | 'nearbyPlacesError' | 'nearbyPlacesCoverage' |
-  'addLandmark' | 'updateLandmark' | 'removeLandmark' | 'hideLandmark' | 'restoreHiddenLandmarks' |
+  'addLandmark' | 'updateLandmark' | 'applyLandmarkStyle' | 'removeLandmark' | 'hideLandmark' | 'restoreHiddenLandmarks' |
   'landmarkEditorRequested' | 'revealLandmarkEditor' | 'clearLandmarkEditorRequest' | 'selectLandmark' | 'setIsPlacingLandmark' | 'adoptLandmark' | 'setEnabledLandmarkGroups' | 'setNearbyPlaceTypes' |
   'setNearbyPlacesEnabled' | 'setEnrichedLandmarks' | 'setNearbyPlacesStatus' | 'setShowAutomaticLandmarks'>;
+
+function hideDerivedLandmark(state: Pick<AppState, 'hiddenLandmarkIds'>, id: string) {
+  if (!state.hiddenLandmarkIds.includes(id)) state.hiddenLandmarkIds.push(id);
+}
 
 export const createLandmarksSlice: AppSliceCreator<LandmarksSlice> = (set) => ({
   userLandmarks: [],
@@ -32,6 +37,25 @@ export const createLandmarksSlice: AppSliceCreator<LandmarksSlice> = (set) => ({
     const landmark = state.userLandmarks.find((entry) => entry.id === id);
     if (landmark) Object.assign(landmark, updates);
   }),
+  applyLandmarkStyle: (landmarks, style) => set((state) => {
+    const ownedById = new Map(state.userLandmarks.map((landmark) => [landmark.id, landmark]));
+    for (const landmark of landmarks) {
+      const owned = ownedById.get(landmark.id);
+      if (owned) {
+        Object.assign(owned, style);
+        continue;
+      }
+
+      const adopted: RouteLandmark = { ...landmark, source: 'user' };
+      // The default color can change on adoption, even when only editing the icon.
+      const color = colorForLandmark(landmark);
+      if (style.color === undefined && colorForLandmark(adopted) !== color) adopted.color = color;
+      Object.assign(adopted, style);
+      hideDerivedLandmark(state, landmark.id);
+      state.userLandmarks.push(adopted);
+      ownedById.set(adopted.id, adopted);
+    }
+  }),
   // Only drops the user's own copy. An adopted landmark already hid its derived
   // original when it was adopted, so that stays suppressed; a landmark the user
   // placed by hand leaves nothing behind to restore.
@@ -40,7 +64,7 @@ export const createLandmarksSlice: AppSliceCreator<LandmarksSlice> = (set) => ({
     if (state.selectedLandmarkId === id) state.selectedLandmarkId = null;
   }),
   hideLandmark: (id) => set((state) => {
-    if (!state.hiddenLandmarkIds.includes(id)) state.hiddenLandmarkIds.push(id);
+    hideDerivedLandmark(state, id);
     if (state.selectedLandmarkId === id) state.selectedLandmarkId = null;
   }),
   restoreHiddenLandmarks: () => set((state) => { state.hiddenLandmarkIds = []; }),
@@ -63,7 +87,7 @@ export const createLandmarksSlice: AppSliceCreator<LandmarksSlice> = (set) => ({
     set((state) => {
       // The copy keeps the original id so hiding the original also covers it,
       // and so re-adopting the same place cannot produce a duplicate.
-      if (!state.hiddenLandmarkIds.includes(landmark.id)) state.hiddenLandmarkIds.push(landmark.id);
+      hideDerivedLandmark(state, landmark.id);
       if (!state.userLandmarks.some((entry) => entry.id === landmark.id)) {
         state.userLandmarks.push(adopted);
       }

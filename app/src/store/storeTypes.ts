@@ -194,6 +194,7 @@ export interface AppState {
   /** Turns a derived landmark into an editable copy owned by the user. */
   adoptLandmark: (landmark: RouteLandmark) => string;
   updateLandmark: (landmarkId: string, updates: Partial<RouteLandmark>) => void;
+  applyLandmarkStyle: (landmarks: RouteLandmark[], style: Pick<RouteLandmark, 'icon' | 'color'>) => void;
   removeLandmark: (landmarkId: string) => void;
   setShowAutomaticLandmarks: (show: boolean) => void;
   setEnabledLandmarkGroups: (groups: LandmarkType[]) => void;

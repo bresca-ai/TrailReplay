@@ -1108,6 +1108,7 @@ annotationSize: 'Mida de les anotacions', annotationMarkerSize: 'Mida del marcad
     landmarkSize: 'Mida dels punts d’interès', fadeLabels: 'Mostra les etiquetes gradualment', fadeLabelsDescription: 'Les etiquetes apareixen suaument quan apropes el mapa en lloc de fer-ho de cop.',
     osmAttributionPrefix: 'Dades de llocs propers', osmAttributionSuffix: 'disponibles sota ODbL.', onMap: 'Punts d’interès al mapa',
     addLandmark: 'Afegeix un punt d’interès', clickMapToPlace: 'Fes clic al mapa per col·locar-lo', empty: 'Encara no hi ha punts d’interès. Activa els moments de la ruta o els llocs propers, o afegeix-ne un de propi.',
+    selectLandmarks: 'Selecciona punts d’interès', selectedLandmarkCount: 'Punts d’interès seleccionats: {count}',
     editLandmark: 'Edita el punt d’interès', closeEditor: 'Tanca l’editor de punts d’interès', name: 'Nom', icon: 'Icona', color: 'Color', useColor: 'Utilitza el color {color}', removeFromMap: 'Treu del mapa',
     restoreRemovedLandmark: 'Restaura {count} punt d’interès eliminat', restoreRemovedLandmarks: 'Restaura {count} punts d’interès eliminats',
     glyphs: { 'aid-station': 'Avituallament', pin: 'Marcador', summit: 'Cim', viewpoint: 'Mirador', waypoint: 'Pal indicador', town: 'Poble', shelter: 'Refugi', camp: 'Campament', water: 'Aigua', waterfall: 'Cascada' },
