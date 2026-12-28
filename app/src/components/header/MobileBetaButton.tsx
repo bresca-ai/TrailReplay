@@ -1,20 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
 import { MobileBetaModal } from './MobileBetaModal';
 
+function shouldOpenFromUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('beta') === '1' || params.get('beta') === 'true';
+}
+
 export function MobileBetaButton() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('beta') === '1' || params.get('beta') === 'true') {
-      setOpen(true);
-    }
-  }, []);
+  const [open, setOpen] = useState(shouldOpenFromUrl);
 
   const handleOpen = () => {
     trackEvent('mobile_beta_opened', { location: 'header' });
