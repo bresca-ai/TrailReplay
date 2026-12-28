@@ -77,9 +77,13 @@ await Promise.all([
     '--cache', '--cache-strategy', 'content', '--cache-location', 'node_modules/.cache/eslint/'),
   (async () => {
     await step('release metadata', root, 'npm', 'run', '--silent', 'verify:release');
-    await step('types', app, process.execPath, join(app, 'node_modules/typescript/bin/tsc'), '-b');
+    // The native compiler takes seconds; the build on GitHub and Cloudflare checks the same files with the ordinary one.
+    for (const project of ['app', 'node']) {
+      await step(`types ${project}`, app, process.execPath, join(app, 'node_modules/typescript-native/bin/tsc'),
+        '-p', `tsconfig.${project}.json`, '--noEmit', '--incremental', 'false');
+    }
     // GitHub and Cloudflare both build every pull request, so build here only when the build itself changes.
-    if (touches(/^app\/(?:scripts|public)\/|^app\/[^/]+$|^app\/src\/(?:seo|prerender|releases)\/|^scripts\/check-pages-asset-sizes/)) {
+    if (!failed.length && touches(/^app\/(?:scripts|public)\/|^app\/[^/]+$|^app\/src\/(?:seo|prerender|releases)\/|^scripts\/check-pages-asset-sizes/)) {
       await step('build', root, 'npm', '--prefix', 'app', 'run', '--silent', 'build');
       await step('asset sizes', root, 'npm', 'run', '--silent', 'check:pages-assets');
     }
