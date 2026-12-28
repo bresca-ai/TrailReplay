@@ -1,23 +1,10 @@
 import { arrayMin, arrayMax } from '@/utils/arrayExtent';
+import type { CropFitPadding, CropRegion } from '@/utils/crop';
 export interface CanvasPoint { x: number; y: number; }
 
 export interface FitBox { x: number; y: number; w: number; h: number; }
 
 export interface RouteTransformOpts { offsetX: number; offsetY: number; scale: number; }
-
-export interface CropRegion {
-  cropX: number;
-  cropY: number;
-  cropW: number;
-  cropH: number;
-}
-
-export interface MapFitPadding {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
 
 export function getMapFirstRouteSafeArea(options: {
   posterWidth: number;
@@ -52,7 +39,7 @@ export function getMapFirstFitPadding(
   containerHeight: number,
   crop: CropRegion,
   safeArea: FitBox,
-): MapFitPadding {
+): CropFitPadding {
   const safeRight = crop.cropX + (safeArea.x + safeArea.w) * crop.cropW;
   const safeBottom = crop.cropY + (safeArea.y + safeArea.h) * crop.cropH;
 
