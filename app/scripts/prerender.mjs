@@ -35,7 +35,7 @@ try {
   await vite.close();
 }
 
-const locales = ['en', 'es', 'ca', 'de', 'fr', 'zh-TW'];
+const locales = ['en', 'es', 'ca', 'de', 'fr', 'pt-BR', 'zh-TW'];
 const helpSlugs = ['releases', 'tutorial', 'gpx-download-guide', 'agents'];
 const landingSlugs = ['strava-to-video', 'garmin-to-video', 'gpx-animation', 'cycling-route-animation', 'running-route-animation', 'cinematic-camera', 'relive-alternative'];
 const templates = new Map();
