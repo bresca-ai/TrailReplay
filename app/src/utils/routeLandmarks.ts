@@ -4,12 +4,21 @@ import { calculateDistance } from '@/utils/journeyUtils';
 export interface RouteElevationPoint { lat: number; lon: number; elevation?: number; distance?: number; progress?: number }
 interface ProfilePoint extends Required<Pick<RouteElevationPoint, 'lat' | 'lon'>> { elevation: number; distance: number; progress: number; smoothedElevation: number }
 
+export interface RouteLandmarkLabels {
+  'highest-point'?: string;
+  'high-point'?: string;
+  'longest-climb'?: string;
+  'major-descent'?: string;
+  halfway?: string;
+  finish?: string;
+}
+
 const MIN_ROUTE_DISTANCE = 5_000;
 const PEAK_PROMINENCE = 100;
 const PEAK_SPACING = 1_500;
 
 function validElevation(value: number | undefined): value is number { return Number.isFinite(value) && value !== 0; }
-function elevationLabel(elevation: number) { return `${Math.round(elevation).toLocaleString()} m`; }
+function elevationLabel(elevation: number, locale?: string) { return `${Math.round(elevation).toLocaleString(locale)} m`; }
 
 export function buildRouteElevationProfile(points: RouteElevationPoint[]): ProfilePoint[] {
   if (points.length < 2) return [];
@@ -101,7 +110,11 @@ function landmark(id: string, type: RouteLandmark['type'], point: ProfilePoint, 
   return { id, type, source: 'automatic', display: 'subtle', lat: point.lat, lon: point.lon, progress: point.progress, elevation: point.elevation, title, subtitle, importance, routeDistanceMeters: point.distance, metadata: generatedKind ? { generatedKind } : undefined };
 }
 
-export function analyzeRouteLandmarks(points: RouteElevationPoint[]): RouteLandmark[] {
+export function analyzeRouteLandmarks(
+  points: RouteElevationPoint[],
+  labels?: RouteLandmarkLabels,
+  locale?: string,
+): RouteLandmark[] {
   const profile = buildRouteElevationProfile(points);
   if (profile.length < 2) return [];
   const totalDistance = profile.at(-1)?.distance ?? 0;
@@ -117,7 +130,7 @@ export function analyzeRouteLandmarks(points: RouteElevationPoint[]): RouteLandm
   const range = elevated.length ? elevationRange.max - elevationRange.min : 0;
   if (elevated.length && range >= 30) {
     const high = elevated.reduce((best, point) => point.smoothedElevation > best.smoothedElevation ? point : best);
-    result.push(landmark('automatic-highest-point', 'highest-point', high, 'Highest point', elevationLabel(high.smoothedElevation), 5, 'local-maximum'));
+    result.push(landmark('automatic-highest-point', 'highest-point', high, labels?.['highest-point'] ?? 'Highest point', elevationLabel(high.smoothedElevation, locale), 5, 'local-maximum'));
     const localRanges = getLocalElevationRanges(elevated, 750);
     const localPeaks = elevated.filter((point, index) => {
       const localRange = localRanges[index];
@@ -128,7 +141,7 @@ export function analyzeRouteLandmarks(points: RouteElevationPoint[]): RouteLandm
     for (const peak of localPeaks.sort((a, b) => b.smoothedElevation - a.smoothedElevation)) {
       if (result.filter((entry) => entry.type === 'high-point' || entry.type === 'highest-point').some((entry) => Math.abs((entry.routeDistanceMeters ?? 0) - peak.distance) < PEAK_SPACING)) continue;
       if (result.filter((entry) => entry.type === 'high-point').length >= 3) break;
-      result.push(landmark(`automatic-peak-${Math.round(peak.distance)}`, 'high-point', peak, 'High point', elevationLabel(peak.smoothedElevation), 3, 'local-maximum'));
+      result.push(landmark(`automatic-peak-${Math.round(peak.distance)}`, 'high-point', peak, labels?.['high-point'] ?? 'High point', elevationLabel(peak.smoothedElevation, locale), 3, 'local-maximum'));
     }
     let bestClimb: { start: ProfilePoint; end: ProfilePoint; gain: number } | null = null;
     let bestDescent: { start: ProfilePoint; end: ProfilePoint; loss: number } | null = null;
@@ -139,14 +152,14 @@ export function analyzeRouteLandmarks(points: RouteElevationPoint[]): RouteLandm
       if (change >= 120 && change / length >= 0.04 && (!bestClimb || change > bestClimb.gain)) bestClimb = { start, end, gain: change };
       if (change <= -120 && -change / length >= 0.04 && (!bestDescent || -change > bestDescent.loss)) bestDescent = { start, end, loss: -change };
     }
-    if (bestClimb) result.push(landmark('automatic-longest-climb', 'longest-climb', bestClimb.end, 'Longest climb', `+${Math.round(bestClimb.gain)} m`, 4, 'longest-climb'));
-    if (bestDescent) result.push(landmark('automatic-major-descent', 'major-descent', bestDescent.end, 'Major descent', `−${Math.round(bestDescent.loss)} m`, 3, 'major-descent'));
+    if (bestClimb) result.push(landmark('automatic-longest-climb', 'longest-climb', bestClimb.end, labels?.['longest-climb'] ?? 'Longest climb', `+${Math.round(bestClimb.gain).toLocaleString(locale)} m`, 4, 'longest-climb'));
+    if (bestDescent) result.push(landmark('automatic-major-descent', 'major-descent', bestDescent.end, labels?.['major-descent'] ?? 'Major descent', `−${Math.round(bestDescent.loss).toLocaleString(locale)} m`, 3, 'major-descent'));
   }
   if (totalDistance >= MIN_ROUTE_DISTANCE) {
     const halfway = profile.reduce((best, point) => Math.abs(point.distance - totalDistance / 2) < Math.abs(best.distance - totalDistance / 2) ? point : best);
-    result.push(landmark('automatic-halfway', 'halfway', halfway, 'Halfway', undefined, 3, 'halfway'));
+    result.push(landmark('automatic-halfway', 'halfway', halfway, labels?.halfway ?? 'Halfway', undefined, 3, 'halfway'));
   }
   const finish = profile.at(-1)!;
-  result.push(landmark('automatic-finish', 'finish', finish, 'Finish', undefined, 4));
+  result.push(landmark('automatic-finish', 'finish', finish, labels?.finish ?? 'Finish', undefined, 4));
   return result;
 }
