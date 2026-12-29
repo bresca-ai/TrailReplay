@@ -170,6 +170,7 @@ export async function handleBetaSignup(request, env, deps = {}) {
 
   const rawWatch = typeof body.watchBrand === 'string' ? body.watchBrand.trim().toLowerCase() : null;
   const watchBrand = rawWatch && ALLOWED_WATCH_BRANDS.has(rawWatch) ? rawWatch : null;
+  const optionalFeedback = typeof body.feedback === 'string' ? body.feedback.trim().slice(0, 5000) : '';
   const locale = normalizeLocale(body.locale);
   const attribution = normalizeLeadAttribution(body.attribution);
   const touch = attribution?.lastTouch || attribution?.firstTouch || null;
@@ -309,6 +310,25 @@ export async function handleBetaSignup(request, env, deps = {}) {
     attribution?.lastTouch?.referrerHost ?? null,
     attribution?.lastTouch?.landingPage ?? null,
   ).run();
+
+  if (optionalFeedback) {
+    await env.LEADS_DB.prepare(
+      `INSERT INTO beta_feedback (
+         id, email, v2_preference, feedback, source_tab,
+         locale, country, source, campaign, client_ip, created_at
+       ) VALUES (?, ?, NULL, ?, 'mobile_beta', ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      crypto.randomUUID(),
+      email,
+      optionalFeedback,
+      locale,
+      country,
+      touch?.source ?? null,
+      touch?.campaign ?? null,
+      clientIp,
+      now,
+    ).run();
+  }
 
   // Send welcome email to new signups (or newly invited users), best-effort.
   const shouldEmailUser = !existing || (!alreadyInvitedIos && (iosInviteStatus === 'invited' || iosInviteStatus === 'already_invited'));

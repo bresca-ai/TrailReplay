@@ -34,7 +34,7 @@ export async function handleBetaStats(request, env) {
     return errorResponse('unauthorized', 'Invalid or missing bearer token', 401);
   }
 
-  const [totalsRow, byPlatformRes, byStatusRes, byWatchRes, recentRes] = await Promise.all([
+  const [totalsRow, byPlatformRes, byStatusRes, byWatchRes, recentRes, feedbackTotalsRow, feedbackByPrefRes, recentFeedbackRes] = await Promise.all([
     env.LEADS_DB.prepare(
       `SELECT
          COUNT(*) AS total,
@@ -59,6 +59,16 @@ export async function handleBetaStats(request, env) {
        ORDER BY created_at DESC
        LIMIT 100`,
     ).all(),
+    env.LEADS_DB.prepare('SELECT COUNT(*) AS total FROM beta_feedback').first(),
+    env.LEADS_DB.prepare(
+      "SELECT COALESCE(v2_preference, 'unrated') AS v2_preference, COUNT(*) AS count FROM beta_feedback GROUP BY v2_preference ORDER BY count DESC",
+    ).all(),
+    env.LEADS_DB.prepare(
+      `SELECT id, email, v2_preference, feedback, source_tab, country, locale, source, campaign, created_at
+       FROM beta_feedback
+       ORDER BY created_at DESC
+       LIMIT 50`,
+    ).all(),
   ]);
 
   const slotCap = parseSlotCap(env.BETA_IOS_SLOT_CAP);
@@ -79,6 +89,11 @@ export async function handleBetaStats(request, env) {
     byStatus: byStatusRes.results ?? [],
     byWatchBrand: byWatchRes.results ?? [],
     recent: recentRes.results ?? [],
+    v2Feedback: {
+      total: Number(feedbackTotalsRow?.total ?? 0),
+      byPreference: feedbackByPrefRes.results ?? [],
+      recent: recentFeedbackRes.results ?? [],
+    },
   });
 }
 

@@ -2,17 +2,20 @@ import { useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
-import { MobileBetaModal } from './MobileBetaModal';
+import { MobileBetaModal, type BetaModalTab } from './MobileBetaModal';
 
-function shouldOpenFromUrl(): boolean {
-  if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('beta') === '1' || params.get('beta') === 'true';
+function initialTabFromUrl(): BetaModalTab | null {
+  if (typeof window === 'undefined') return null;
+  const beta = new URLSearchParams(window.location.search).get('beta')?.toLowerCase();
+  if (beta === 'v2' || beta === 'feedback') return 'v2';
+  if (beta === '1' || beta === 'true' || beta === 'app') return 'mobile';
+  return null;
 }
 
 export function MobileBetaButton() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(shouldOpenFromUrl);
+  const [initialTab] = useState<BetaModalTab | null>(initialTabFromUrl);
+  const [open, setOpen] = useState(() => initialTab !== null);
 
   const handleOpen = () => {
     trackEvent('mobile_beta_opened', { location: 'header' });
@@ -35,7 +38,7 @@ export function MobileBetaButton() {
         <span className="hidden sm:inline">{t('mobileBeta.badge')}</span>
         <span className="sm:hidden">{t('mobileBeta.badgeShort')}</span>
       </button>
-      {open ? <MobileBetaModal onClose={() => setOpen(false)} /> : null}
+      {open ? <MobileBetaModal initialTab={initialTab ?? 'mobile'} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

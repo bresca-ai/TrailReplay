@@ -1,7 +1,8 @@
--- Mobile app beta signups (iOS TestFlight + Android closed testing).
--- Kept as its own table in trailreplay-leads so every beta signup has full
--- lifecycle visibility (platform, watch brand, Apple TestFlight invite status,
--- tester ID, attribution, and error trace) without overloading the general leads table.
+-- Mobile app beta signups (iOS TestFlight + Android Google Play closed testing)
+-- and Website v2 comparison feedback.
+-- Kept in trailreplay-leads so every beta signup and v2 feedback submission has
+-- full lifecycle visibility (platform, watch brand, Apple TestFlight status,
+-- v2 preference, detailed feedback, attribution, and error trace).
 
 CREATE TABLE IF NOT EXISTS mobile_beta_signups (
   email TEXT PRIMARY KEY,
@@ -33,3 +34,26 @@ CREATE INDEX IF NOT EXISTS idx_mobile_beta_platform_status
 
 CREATE INDEX IF NOT EXISTS idx_mobile_beta_client_ip_created
   ON mobile_beta_signups(client_ip, created_at);
+
+CREATE TABLE IF NOT EXISTS beta_feedback (
+  id TEXT PRIMARY KEY,
+  email TEXT,
+  v2_preference TEXT,                      -- much_more | more | same | less
+  feedback TEXT NOT NULL DEFAULT '',
+  source_tab TEXT NOT NULL DEFAULT 'v2_feedback', -- v2_feedback | mobile_beta
+  locale TEXT,
+  country TEXT,
+  source TEXT,
+  campaign TEXT,
+  client_ip TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_beta_feedback_created
+  ON beta_feedback(created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_beta_feedback_preference
+  ON beta_feedback(v2_preference);
+
+CREATE INDEX IF NOT EXISTS idx_beta_feedback_client_ip_created
+  ON beta_feedback(client_ip, created_at);

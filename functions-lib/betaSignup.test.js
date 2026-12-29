@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { handleBetaFeedback } from '../functions/api/beta-feedback.js';
 import { handleBetaSignup } from '../functions/api/beta-signup.js';
 import { handleBetaStats } from '../functions/api/beta-stats.js';
 import { localDb } from './localDb.test-helper.js';
@@ -190,5 +191,64 @@ describe('mobile beta signup and stats API', () => {
     expect(stats.iosSlotCap).toBe(50);
     expect(stats.iosSlotsRemaining).toBe(49);
     expect(stats.recent).toHaveLength(2);
+    expect(stats.v2Feedback.total).toBe(0);
+  });
+
+  it('stores Website v2 preference and long-form feedback via POST /api/beta-feedback and exposes it in /api/beta-stats', async () => {
+    const { d1 } = localDb();
+    const emails = [];
+    const env = configuredEnv(d1);
+
+    const res = await handleBetaFeedback(
+      new Request('https://trailreplay.com/api/beta-feedback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '198.51.100.77',
+          'CF-IPCountry': 'BR',
+        },
+        body: JSON.stringify({
+          v2Preference: 'much_more',
+          feedback: 'Love the new 3D terrain speed and watch sync! One thing I miss is keyboard shortcuts for camera transitions.',
+          email: 'tester@example.com',
+          locale: 'pt',
+        }),
+      }),
+      env,
+      {
+        sendEmail: async (_env, msg) => {
+          emails.push(msg);
+          return { provider: 'cloudflare', messageId: 'fb_1' };
+        },
+      },
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.ok).toBe(true);
+    expect(data.v2Preference).toBe('much_more');
+    expect(emails).toHaveLength(1);
+    expect(emails[0].to).toBe('alex@bresca.ai');
+
+    const emptyRes = await handleBetaFeedback(
+      new Request('https://trailreplay.com/api/beta-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feedback: '   ' }),
+      }),
+      env,
+    );
+    expect(emptyRes.status).toBe(400);
+
+    const statsRes = await handleBetaStats(
+      new Request('https://trailreplay.com/api/beta-stats', {
+        headers: { Authorization: 'Bearer super-secret-admin-token' },
+      }),
+      env,
+    );
+    const stats = await statsRes.json();
+    expect(stats.v2Feedback.total).toBe(1);
+    expect(stats.v2Feedback.recent[0].v2_preference).toBe('much_more');
+    expect(stats.v2Feedback.recent[0].email).toBe('tester@example.com');
   });
 });
