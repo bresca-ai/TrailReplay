@@ -3,14 +3,14 @@ import type { SeoLandingSlug } from './seoPages';
 import es from './seoPages.es.json';
 import ca from './seoPages.ca.json';
 import fr from './seoPages.fr.json';
-import ptBR from './seoPages.pt-BR.json';
+import pt from './seoPages.pt.json';
 import zhTW from './seoPages.zh-TW.json';
 
-const copy: Partial<Record<LanguageCode, Record<string, string>>> = { es, ca, fr, 'pt-BR': ptBR, 'zh-TW': zhTW };
+const copy: Partial<Record<LanguageCode, Record<string, string>>> = { es, ca, fr, pt, 'zh-TW': zhTW };
 const translatedSlugs = new Set<SeoLandingSlug>(['gpx-animation', 'strava-to-video']);
 
 export function landingLanguages(slug: SeoLandingSlug): LanguageCode[] {
-  return translatedSlugs.has(slug) ? ['en', 'es', 'ca', 'de', 'fr', 'pt-BR', 'zh-TW'] : ['en', 'de'];
+  return translatedSlugs.has(slug) ? ['en', 'es', 'ca', 'de', 'fr', 'pt', 'zh-TW'] : ['en', 'de'];
 }
 
 export function landingLanguage(slug: SeoLandingSlug, language: LanguageCode): LanguageCode {

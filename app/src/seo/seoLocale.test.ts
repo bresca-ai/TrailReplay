@@ -10,7 +10,7 @@ describe('SEO language paths', () => {
   it('preserves existing English URLs and gives each translation a distinct path', () => {
     expect(seoLocalizedPath('/gpx-animation', 'en')).toBe('/gpx-animation');
     expect(seoLocalizedPath('/gpx-animation', 'de')).toBe('/de/gpx-animation');
-    expect(seoLocalizedPath('/gpx-animation', 'pt-BR')).toBe('/pt-br/gpx-animation');
+    expect(seoLocalizedPath('/gpx-animation', 'pt')).toBe('/pt/gpx-animation');
     expect(seoLocalizedPath('/gpx-animation', 'zh-TW')).toBe('/zh-tw/gpx-animation');
     expect(seoLocalizedPath('/', 'ca')).toBe('/ca');
     expect(new Set(SEO_LANGUAGE_CODES.map((language) => seoLocalizedPath('/gpx-animation', language))).size).toBe(SEO_LANGUAGE_CODES.length);
@@ -30,7 +30,7 @@ describe('SEO language paths', () => {
 
 it('recognizes localized URL prefixes case insensitively', async () => {
   const { seoLanguageFromPath } = await import('./seoLocale');
-  expect(seoLanguageFromPath('/pt-br/tutorial')).toBe('pt-BR');
+  expect(seoLanguageFromPath('/pt/tutorial')).toBe('pt');
   expect(seoLanguageFromPath('/zh-tw/tutorial')).toBe('zh-TW');
   expect(seoLanguageFromPath('/es/tutorial')).toBe('es');
   expect(seoLanguageFromPath('/tutorial')).toBe('en');
