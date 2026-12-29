@@ -1,8 +1,8 @@
-import { help } from './ptBRHelp';
+import { help } from './ptHelp';
 import type { en } from './en';
 import type { LocaleMessages } from '../languages';
 
-export const ptBR = {
+export const pt = {
   locationChapters: {
     introAddPlaces: 'Adicionar locais',
     introPlacesSelected: 'Selecionados: {count}',

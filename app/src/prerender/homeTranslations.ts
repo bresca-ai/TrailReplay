@@ -30,7 +30,7 @@ export const HOME_TRANSLATIONS: Record<Exclude<LanguageCode, 'en'>, HomeCopy> = 
     how: 'Comment ça marche', steps: ['Importez un ou plusieurs fichiers GPX ou KML.', 'Choisissez la carte, le terrain 3D, la caméra et le style du parcours.', 'Ajoutez statistiques, profil altimétrique, photos et annotations.', 'Exportez une vidéo MP4 ou WebM au format paysage, carré ou vertical.'],
     guides: 'Guides', tutorial: 'Transformer un fichier GPX en vidéo', guide: 'Importer un parcours', landing: 'Créer une vidéo de parcours', pageTitles: ['Caméra cinématique', 'Vidéos de parcours Strava', 'Vidéos de parcours Garmin', 'Animation GPX', 'Vidéos de parcours cyclistes', 'Vidéos de parcours de course', 'Alternative gratuite à Relive'],
   },
-  'pt-BR': {
+  pt: {
     title: 'Transforme um arquivo GPX em vídeo de rota 3D',
     description: 'O TrailReplay é uma ferramenta gratuita e open source para corredores, ciclistas e trilheiros. Importe uma rota GPX ou KML, anime em um mapa 3D e exporte um vídeo com estatísticas, altimetria, fotos e anotações.',
     privacy: 'As rotas são processadas no seu navegador: sem conta, sem upload obrigatório e sem instalação.',

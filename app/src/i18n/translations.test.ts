@@ -27,7 +27,7 @@ function getPlaceholders(value: string): string[] {
 describe('translations', () => {
   it('registers every supported language once, with a Taiwan Traditional Chinese label', () => {
     expect(Object.keys(translations).sort()).toEqual([...LANGUAGE_CODES].sort());
-    expect(languageLabels['pt-BR']).toBe('Português (Brasil)');
+    expect(languageLabels.pt).toBe('Português');
     expect(languageLabels['zh-TW']).toBe('正體中文（台灣）');
   });
 
@@ -91,9 +91,9 @@ describe('initial language selection', () => {
     expect(getInitialLanguage()).toBe('zh-TW');
   });
 
-  it.each(['pt-BR', 'pt-br', 'pt_BR', 'pt', 'pt-PT'])("recognizes '%s' as Brazilian Portuguese", (language) => {
+  it.each(['pt-BR', 'pt-br', 'pt_BR', 'pt', 'pt-PT'])("recognizes '%s' as Portuguese", (language) => {
     browser(language);
-    expect(getInitialLanguage()).toBe('pt-BR');
+    expect(getInitialLanguage()).toBe('pt');
   });
 
   it('honours a localized homepage URL over stored or browser preferences', () => {

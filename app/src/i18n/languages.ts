@@ -1,4 +1,4 @@
-export const LANGUAGE_CODES = ['en', 'es', 'ca', 'de', 'fr', 'pt-BR', 'zh-TW'] as const;
+export const LANGUAGE_CODES = ['en', 'es', 'ca', 'de', 'fr', 'pt', 'zh-TW'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 /** Require the complete English key structure while allowing translated text. */
