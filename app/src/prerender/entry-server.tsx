@@ -63,6 +63,7 @@ const CONCISE_AGENTS_TITLES: Record<Exclude<(typeof LANGUAGE_CODES)[number], 'en
   ca: 'Agents d’IA per a vídeos de rutes GPX',
   de: 'KI-Agenten für 3D-GPX-Routenvideos',
   fr: 'Agents IA pour vidéos de parcours GPX',
+  pt: 'Agentes de IA para vídeos de rotas GPX',
   'zh-TW': '用 AI 代理自動製作 3D GPX 路線影片',
 };
 

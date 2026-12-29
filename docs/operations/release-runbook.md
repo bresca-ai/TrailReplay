@@ -6,7 +6,8 @@ Production builds retain fingerprinted assets from prior deployments for 30 days
 after they stop being the live build. This lets an open editor load older lazy
 panels without a reload that would discard its in-memory work. The build fetches
 the live site's retention manifest and fails if it cannot carry the assets
-forward; the first build bootstraps from the live site's Vite dependency graph.
+forward. The list holds at most 5,000 files: when many releases fill it, the
+oldest ones go before their 30 days. The first build bootstraps from the live site's Vite dependency graph.
 The manifest must remain served with `Cache-Control: no-store`. A session left
 open beyond the retention period is not protected by this mechanism, so users
 should save their work before reloading. Preview and local builds do not fetch
@@ -56,7 +57,7 @@ Repeat with the profile hidden and check that all four statistics still drag.
 1. Merge only reviewed pull requests with successful CI and Cloudflare Pages checks.
 2. Test the deployed `main` revision on trailreplay.com: page load, GPX import, map render, replay controls, and the relevant changed workflow.
 3. Date the current version's `CHANGELOG.md` section and bump the same SemVer value in `package.json`, `app/package.json`, `app/package-lock.json`, and `APP_VERSION`.
-4. Run `npm run lint`, `npm run test`, `npm run build`, and `npm run verify:release -- --publish` locally or in CI.
+4. Run `npm run verify:release -- --publish`. The pull request's `check` runs lint, the whole suite and the build; do not repeat them locally.
 5. Merge the release-preparation pull request into `main` and verify the Cloudflare Pages production check for that exact commit.
 
 ## Publish the GitHub Release

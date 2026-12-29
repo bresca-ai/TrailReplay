@@ -24,6 +24,7 @@ const LOCALIZED_RELEASE_TITLES: Record<Exclude<LanguageCode, 'en'>, string> = {
   ca: 'Novetats',
   de: 'Neuigkeiten',
   fr: 'Nouveautés',
+  pt: 'Novidades',
   'zh-TW': '最新消息',
 };
 
@@ -32,6 +33,7 @@ const LOCALIZED_AGENTS_TITLES: Record<Exclude<LanguageCode, 'en'>, string> = {
   ca: 'Agents d’IA i fitxers .replay',
   de: 'KI-Agenten & .replay-Dateien',
   fr: 'Agents IA et fichiers .replay',
+  pt: 'Agentes de IA e arquivos .replay',
   'zh-TW': 'AI 代理與 .replay 專案檔',
 };
 

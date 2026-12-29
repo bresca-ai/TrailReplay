@@ -1,13 +1,18 @@
 # Runs the checks that guard the reported regressions on every pull request.
 #
-# `npm test` is both halves: the app suite (which includes the issue #104
-# checks for total-vs-moving duration and for video import reporting a clip it
-# cannot read) and the Pages Function suite.
+# The parts run side by side, and `check` passes only when every one of them did.
+# Together they are `npm run lint`, `npm run build` and the whole of `npm test`:
+# the app suite (which includes the issue #104 checks for total-vs-moving
+# duration and for video import reporting a clip it cannot read), the Pages
+# Function suite and the render worker suite.
+#
+# This repository is public, so standard runners cost nothing.
 name: CI
 
 on:
   pull_request:
-  # The release workflow checks the exact main commit after a merge.
+  # The release workflow reads `check` on the exact main commit. A merge whose files are
+  # the ones its pull request already passed with does not run the parts again.
   push:
     branches: [main]
 
@@ -19,9 +24,63 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  tested:
+    name: already tested
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      same: ${{ steps.compare.outputs.same }}
+    steps:
+      # Any doubt or error leaves `same` empty, and then every part runs.
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$api/commits/$GITHUB_SHA/pulls" \
+            --jq "map(select(.merge_commit_sha == \"$GITHUB_SHA\" and .base.ref == \"main\"))[0].head.sha // empty") || exit 0
+          [ -n "$head" ] || { echo "No merged pull request for this commit."; exit 0; }
+          here=$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha) || exit 0
+          there=$(gh api "$api/git/commits/$head" --jq .tree.sha) || exit 0
+          passed=$(gh api "$api/commits/$head/check-runs?check_name=check&filter=latest" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions")] | length > 0 and all(.conclusion == "success")') || exit 0
+          echo "main $here, pull request $there ($head), check passed: $passed"
+          if [ -n "$here" ] && [ "$here" = "$there" ] && [ "$passed" = true ]; then echo same=true >> "$GITHUB_OUTPUT"; fi
+
+  part:
+    name: ${{ matrix.name }}
+    needs: tested
+    # `tested` is skipped in a pull request, and every part runs there.
+    if: ${{ !cancelled() && needs.tested.outputs.same != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: npm --prefix app run lint -- --concurrency auto
+          - name: function tests
+            # `verify:release` uses Node built-ins only and catches version drift.
+            run: npm run verify:release && npm run test:functions && npm run test:render-worker && node --test scripts/affected-tests.test.mjs
+          - name: types and build
+            # The app's build script starts with `tsc -b`.
+            run: npm --prefix app run build && npm run check:pages-assets
+          - name: app tests 1/5
+            run: npm --prefix app run test:run -- --shard=1/5
+          - name: app tests 2/5
+            run: npm --prefix app run test:run -- --shard=2/5
+          - name: app tests 3/5
+            run: npm --prefix app run test:run -- --shard=3/5
+          - name: app tests 4/5
+            run: npm --prefix app run test:run -- --shard=4/5
+          - name: app tests 5/5
+            run: npm --prefix app run test:run -- --shard=5/5
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,21 +92,24 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      # Uses Node built-ins only. Catch version drift before installing packages.
-      - name: Verify release metadata
-        run: npm run verify:release
-
       - name: Install
         run: npm --prefix app ci
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Typecheck and production build
-        # The app's build script starts with `tsc -b`.
+      - name: ${{ matrix.name }}
         env:
           VITE_CARTO_BASEMAPS_KEY: ${{ vars.VITE_CARTO_BASEMAPS_KEY }}
-        run: npm --prefix app run build && npm run check:pages-assets
+        run: ${{ matrix.run }}
 
-      - name: Test
-        run: npm test
+  # Required on `main` and read by the release workflow: keep this name.
+  check:
+    needs: [tested, part]
+    # Without this a failed part would leave `check` skipped, which GitHub counts as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.part.result }}
+          SAME: ${{ needs.tested.outputs.same }}
+        run: test "$RESULT" = success || { test "$SAME" = true && test "$RESULT" = skipped; }

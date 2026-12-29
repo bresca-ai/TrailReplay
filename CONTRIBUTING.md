@@ -20,11 +20,10 @@ npm run dev
 Before opening a pull request, run:
 
 ```bash
-npm run lint
-npm run test
-npm run build
-npm run verify:release
+npm run check:changed
 ```
+
+It checks release metadata, lint, types and the tests nearest to your change. The pull request's CI runs the whole suite and the build, so you do not need to repeat them locally.
 
 ## Pull requests
 

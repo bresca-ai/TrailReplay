@@ -10,16 +10,20 @@ For a full review or changes to state, retries, data or versions, use `t3-code` 
 
 If a skill is missing, use the same checks manually against code, tests and history. Record gaps and keep findings provisional until independently challenged.
 
-## Full local gate
+## Checks before a pull request
 
-Use Node 22. Run these commands from the repository root, through the host's test wrapper where available.
+Use Node 22. While you work, run only the tests of what you change. Then, once per candidate, from the repository root:
 
 ```sh
-npm run verify:release
-npm --prefix app ci
-npm run lint
-npm test
-npm run build
+npm run check:changed
 ```
 
-The build includes TypeScript and the Pages asset size check. Follow the [release runbook](docs/operations/release-runbook.md) for release-only checks and a production smoke test.
+It runs release metadata, lint, types and the tests nearest to the change side by side, inside the host's test wrapper where there is one, and aims at two minutes. It says how many affected tests it left. Changes to payments, sign-in, permissions, stored data or project files run every affected test and may take longer.
+
+Do not run the whole suite or the build locally before a merge: `check` on GitHub runs both for every pull request, at no cost because the repository is public, and Cloudflare Pages builds it again. Both must pass on the exact revision. `check` on `main` repeats the parts only when the merged files differ from the ones the pull request passed with. After a failure run only what failed, never the same commit again once it is green.
+
+`main` accepts only pull requests that include its latest commit, so each merge makes the other open ones wait for `check` again. Group small fixes into one pull request.
+
+`npm run ship` takes a committed branch live: it pushes, opens the pull request, waits for both gates, merges that exact revision, waits until trailreplay.com serves it and prints the time of each step. The limit is three minutes. It changes the live site, so run it only when the request includes a release. Because the pull request runs every check, `check:changed` does not have to come first; it only finds a mistake sooner.
+
+The commands for the whole set are `npm run lint`, `npm test` and `npm run build`. After a merge, follow the short live check in the [release runbook](docs/operations/release-runbook.md), which also covers versioned releases and rollback.

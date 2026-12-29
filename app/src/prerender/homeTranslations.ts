@@ -30,6 +30,13 @@ export const HOME_TRANSLATIONS: Record<Exclude<LanguageCode, 'en'>, HomeCopy> = 
     how: 'Comment ça marche', steps: ['Importez un ou plusieurs fichiers GPX ou KML.', 'Choisissez la carte, le terrain 3D, la caméra et le style du parcours.', 'Ajoutez statistiques, profil altimétrique, photos et annotations.', 'Exportez une vidéo MP4 ou WebM au format paysage, carré ou vertical.'],
     guides: 'Guides', tutorial: 'Transformer un fichier GPX en vidéo', guide: 'Importer un parcours', landing: 'Créer une vidéo de parcours', pageTitles: ['Caméra cinématique', 'Vidéos de parcours Strava', 'Vidéos de parcours Garmin', 'Animation GPX', 'Vidéos de parcours cyclistes', 'Vidéos de parcours de course', 'Alternative gratuite à Relive'],
   },
+  pt: {
+    title: 'Transforme um arquivo GPX em vídeo de rota 3D',
+    description: 'O TrailReplay é uma ferramenta gratuita e open source para corredores, ciclistas e trilheiros. Importe uma rota GPX ou KML, anime em um mapa 3D e exporte um vídeo com estatísticas, altimetria, fotos e anotações.',
+    privacy: 'As rotas são processadas no seu navegador: sem conta, sem upload obrigatório e sem instalação.',
+    how: 'Como funciona', steps: ['Importe um ou mais arquivos GPX ou KML.', 'Escolha o mapa, relevo 3D, câmera e estilo da rota.', 'Adicione estatísticas, perfil de elevação, fotos e anotações.', 'Exporte um vídeo MP4 ou WebM nos formatos horizontal, quadrado ou vertical.'],
+    guides: 'Guias', tutorial: 'Como transformar um GPX em vídeo', guide: 'Como importar uma rota', landing: 'Criar um vídeo de rota', pageTitles: ['Câmera cinematográfica', 'Vídeos de rotas do Strava', 'Vídeos de rotas do Garmin', 'Animador de GPX', 'Vídeos de rotas de ciclismo', 'Vídeos de rotas de corrida', 'Alternativa gratuita ao Relive'],
+  },
   'zh-TW': {
     title: '將 GPX 檔案轉換為 3D 路線影片',
     description: 'TrailReplay 是提供跑者、騎士與健行者使用的免費開源工具。匯入 GPX 或 KML 路線，在 3D 地圖上重播，並匯出包含統計數據、海拔、照片與標註的影片。',

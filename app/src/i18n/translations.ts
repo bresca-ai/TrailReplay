@@ -3,6 +3,7 @@ import { de } from './locales/de';
 import { en } from './locales/en';
 import { es } from './locales/es';
 import { fr } from './locales/fr';
+import { pt } from './locales/pt';
 import { zhTW } from './locales/zhTW';
 import { LANGUAGE_CODES, type LanguageCode } from './languages';
 export type { LanguageCode } from './languages';
@@ -13,6 +14,7 @@ export const translations = {
   ca,
   de,
   fr,
+  pt,
   'zh-TW': zhTW,
 } as const;
 
@@ -24,6 +26,7 @@ export const languageLabels: Record<LanguageCode, string> = {
   ca: 'Català',
   de: 'Deutsch',
   fr: 'Français',
+  pt: 'Português',
   'zh-TW': '正體中文（台灣）',
 };
 

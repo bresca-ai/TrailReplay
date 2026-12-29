@@ -29,6 +29,55 @@ function GlyphIcon({ symbol, color, size = 16 }: { symbol: string; color: string
   );
 }
 
+function LandmarkStyleFields({ symbol, color, onChange }: {
+  symbol?: string;
+  color?: string;
+  onChange: (style: Pick<RouteLandmark, 'icon' | 'color'>) => void;
+}) {
+  const { t } = useI18n();
+  const hex = color ?? '';
+  const shortHex = /^#([0-9a-f]{3})$/i.exec(hex);
+  const pickerColor = shortHex ? `#${[...shortHex[1]].map((digit) => digit + digit).join('')}`
+    : /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#e86f51';
+
+  return (
+    <>
+      <AnnotationSymbolPicker value={symbol} label={t('routeLandmarks.icon')} onChange={(value) => onChange({ icon: landmarkIconFromSymbol(value) })} />
+
+      <div>
+        <span className="block text-[11px] text-[var(--evergreen-60)]">{t('routeLandmarks.color')}</span>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {LANDMARK_COLORS.map((swatch) => (
+            <button
+              key={swatch}
+              type="button"
+              onClick={() => onChange({ color: swatch })}
+              aria-label={t('routeLandmarks.useColor', { color: swatch })}
+              aria-pressed={color?.toLowerCase() === swatch.toLowerCase()}
+              style={{ backgroundColor: swatch }}
+              className={`h-6 w-6 rounded-full border-2 ${
+                color?.toLowerCase() === swatch.toLowerCase()
+                  ? 'border-[var(--evergreen)]'
+                  : 'border-[var(--evergreen)]/20'
+              }`}
+            />
+          ))}
+        </div>
+        <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-2 py-1 text-xs text-[var(--evergreen)]">
+          <input
+            type="color"
+            value={pickerColor}
+            onChange={(event) => onChange({ color: event.target.value })}
+            aria-label={t('routeLandmarks.customColor')}
+            className="h-7 w-8 cursor-pointer rounded border border-[var(--evergreen)]/20 bg-[var(--canvas)]"
+          />
+          <span>{t('routeLandmarks.customColor')}</span>
+        </label>
+      </div>
+    </>
+  );
+}
+
 /**
  * The editor for one landmark. Derived landmarks (route moments, OSM places)
  * are adopted into the user's own list on first edit, so every landmark on the
@@ -44,11 +93,6 @@ function LandmarkEditor({ landmark }: { landmark: RouteLandmark }) {
   const selectLandmark = useAppStore((state) => state.selectLandmark);
 
   const isOwned = userLandmarks.some((entry) => entry.id === landmark.id);
-  const symbol = landmarkSymbol(landmark);
-  const color = landmark.color ?? colorForLandmark(landmark);
-  const shortHex = /^#([0-9a-f]{3})$/i.exec(color);
-  const pickerColor = shortHex ? `#${[...shortHex[1]].map((digit) => digit + digit).join('')}`
-    : /^#[0-9a-f]{6}$/i.test(color) ? color : '#e86f51';
 
   const edit = (updates: Partial<RouteLandmark>) => {
     if (!isOwned) adoptLandmark(landmark);
@@ -78,37 +122,7 @@ function LandmarkEditor({ landmark }: { landmark: RouteLandmark }) {
         />
       </label>
 
-      <AnnotationSymbolPicker value={symbol} label={t('routeLandmarks.icon')} onChange={(value) => edit({ icon: landmarkIconFromSymbol(value) })} />
-
-      <div>
-        <span className="block text-[11px] text-[var(--evergreen-60)]">{t('routeLandmarks.color')}</span>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          {LANDMARK_COLORS.map((swatch) => (
-            <button
-              key={swatch}
-              onClick={() => edit({ color: swatch })}
-              aria-label={t('routeLandmarks.useColor', { color: swatch })}
-              aria-pressed={color.toLowerCase() === swatch.toLowerCase()}
-              style={{ backgroundColor: swatch }}
-              className={`h-6 w-6 rounded-full border-2 ${
-                color.toLowerCase() === swatch.toLowerCase()
-                  ? 'border-[var(--evergreen)]'
-                  : 'border-[var(--evergreen)]/20'
-              }`}
-            />
-          ))}
-        </div>
-        <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--evergreen)]/20 bg-[var(--canvas)] px-2 py-1 text-xs text-[var(--evergreen)]">
-          <input
-            type="color"
-            value={pickerColor}
-            onChange={(event) => edit({ color: event.target.value })}
-            aria-label={t('routeLandmarks.customColor')}
-            className="h-7 w-8 cursor-pointer rounded border border-[var(--evergreen)]/20 bg-[var(--canvas)]"
-          />
-          <span>{t('routeLandmarks.customColor')}</span>
-        </label>
-      </div>
+      <LandmarkStyleFields symbol={landmarkSymbol(landmark)} color={colorForLandmark(landmark)} onChange={edit} />
 
       <button
         onClick={() => {
@@ -136,6 +150,8 @@ export function RouteLandmarkList() {
   const priorityIds = useAppStore((state) => state.landmarkPriorityIds);
   const setPriorityIds = useAppStore((state) => state.setLandmarkPriorityIds);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [batchIds, setBatchIds] = useState<string[] | null>(null);
+  const applyLandmarkStyle = useAppStore((state) => state.applyLandmarkStyle);
   usePinheadIcons(needsPinheadIcons(landmarks.map((landmark) => landmark.icon)));
   const selectedLandmarkId = useAppStore((state) => state.selectedLandmarkId);
   const selectLandmark = useAppStore((state) => state.selectLandmark);
@@ -193,7 +209,16 @@ export function RouteLandmarkList() {
     const current = new Set(ids);
     setPriorityIds([...ids, ...priorityIds.filter((entry) => !current.has(entry))]);
   };
+  // A map pin can open the single-item editor while batch selection is active.
+  if (batchIds !== null && selectedLandmarkId !== null) setBatchIds(null);
+
   const selected = ordered.find((landmark) => landmark.id === selectedLandmarkId) ?? null;
+  const batchLandmarks = batchIds === null ? [] : ordered.filter((landmark) => batchIds.includes(landmark.id));
+  const firstInBatch = batchLandmarks[0];
+  const firstSymbol = firstInBatch && landmarkSymbol(firstInBatch);
+  const firstColor = firstInBatch && colorForLandmark(firstInBatch);
+  const batchSymbol = batchLandmarks.every((landmark) => landmarkSymbol(landmark) === firstSymbol) ? firstSymbol : undefined;
+  const batchColor = batchLandmarks.every((landmark) => colorForLandmark(landmark).toLowerCase() === firstColor?.toLowerCase()) ? firstColor : undefined;
   // Only derived landmarks are hidden rather than deleted, so restoring brings
   // back exactly the automatic and OSM entries the user cleared.
   const restorableCount = hiddenLandmarkIds.filter(
@@ -209,6 +234,7 @@ export function RouteLandmarkList() {
 
       <button
         onClick={() => {
+          setBatchIds(null);
           const next = !isPlacingLandmark;
           setIsPlacingLandmark(next);
           if (next) {
@@ -249,7 +275,19 @@ export function RouteLandmarkList() {
         />
       </label>}
 
-      {selected && <LandmarkEditor landmark={selected} />}
+      {batchIds === null && selected && <LandmarkEditor landmark={selected} />}
+
+      {(ordered.length > 1 || batchIds !== null) && !isPlacingLandmark && (
+        <button type="button" aria-pressed={batchIds !== null}
+          onClick={() => {
+            if (batchIds === null) selectLandmark(null);
+            setBatchIds(batchIds === null ? [] : null);
+          }}
+          className="mb-2 rounded-lg border border-[var(--evergreen)]/20 px-2 py-1.5 text-xs font-medium text-[var(--evergreen)] aria-pressed:border-[var(--trail-orange)] aria-pressed:bg-[var(--trail-orange-15)]"
+        >
+          {t('routeLandmarks.selectLandmarks')}
+        </button>
+      )}
 
       {ordered.length === 0 ? (
         <p className="text-[11px] text-[var(--evergreen-60)]">
@@ -257,9 +295,24 @@ export function RouteLandmarkList() {
         </p>
       ) : (
         <div>
-        <p className="mb-1.5 text-[11px] text-[var(--evergreen-60)]">{t('routeLandmarks.priorityHint')}</p>
+        {batchIds === null && <p className="mb-1.5 text-[11px] text-[var(--evergreen-60)]">{t('routeLandmarks.priorityHint')}</p>}
         <ul className="max-h-64 space-y-1 overflow-y-auto">
           {ordered.map((landmark, index) => {
+            if (batchIds !== null) return (
+              <li key={landmark.id}>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[var(--evergreen)]/5">
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-[var(--trail-orange)]"
+                    checked={batchIds.includes(landmark.id)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setBatchIds((ids) => ids && (checked ? [...ids, landmark.id] : ids.filter((id) => id !== landmark.id)));
+                    }}
+                  />
+                  <GlyphIcon symbol={landmarkSymbol(landmark)} color={colorForLandmark(landmark)} />
+                  <span className="truncate text-xs text-[var(--evergreen)]">{landmark.title}</span>
+                </label>
+              </li>
+            );
             const isSelected = landmark.id === selectedLandmarkId;
             return (
               <li key={landmark.id} className="flex items-center gap-0.5"
@@ -292,6 +345,18 @@ export function RouteLandmarkList() {
             );
           })}
         </ul>
+        {batchIds !== null && (
+          <div className="mt-2 space-y-3">
+            <p role="status" className="text-xs font-medium text-[var(--evergreen)]">
+              {t('routeLandmarks.selectedLandmarkCount', { count: batchLandmarks.length })}
+            </p>
+            {batchLandmarks.length > 0 && (
+              <LandmarkStyleFields symbol={batchSymbol} color={batchColor}
+                onChange={(style) => applyLandmarkStyle(batchLandmarks, style)}
+              />
+            )}
+          </div>
+        )}
         </div>
       )}
 

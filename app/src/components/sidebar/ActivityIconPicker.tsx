@@ -16,6 +16,7 @@ const copy = {
   es: ['Emojis', 'Iconos', 'Animados', 'Personalizado', 'Escribe o pega cualquier emoji', 'Usar emoji', 'Elige una imagen PNG', 'Elige una imagen PNG válida de menos de 5 MB.', 'No se pudo cargar la imagen.'],
   fr: ['Emojis', 'Icônes', 'Animées', 'Personnel', 'Saisissez ou collez un emoji', 'Utiliser l’emoji', 'Choisir une image PNG', 'Choisissez une image PNG valide de moins de 5 Mo.', 'Impossible de charger l’image.'],
   de: ['Emojis', 'Symbole', 'Animiert', 'Eigenes', 'Emoji eingeben oder einfügen', 'Emoji verwenden', 'PNG-Bild auswählen', 'Wähle ein gültiges PNG unter 5 MB.', 'Das Bild konnte nicht geladen werden.'],
+  pt: ['Emojis', 'Ícones', 'Animados', 'Personalizado', 'Digite ou cole qualquer emoji', 'Usar emoji', 'Escolher imagem PNG', 'Escolha uma imagem PNG válida com menos de 5 MB.', 'Não foi possível carregar a imagem.'],
   'zh-TW': ['表情符號', '圖示', '動畫', '自訂', '輸入或貼上任何表情符號', '使用表情符號', '選擇 PNG 圖片', '請選擇小於 5 MB 的有效 PNG 圖片。', '無法載入圖片。'],
 } as const;
 
@@ -25,6 +26,7 @@ const pickerCopy = {
   es: ['Usar marcador', 'Anterior', 'Siguiente', 'Elige un archivo para previsualizarlo', 'Marcador seleccionado', 'Arrastra para girar'],
   fr: ['Utiliser le marqueur', 'Précédent', 'Suivant', 'Choisissez un fichier à prévisualiser', 'Marqueur sélectionné', 'Faites glisser pour tourner'],
   de: ['Markierung verwenden', 'Zurück', 'Weiter', 'Datei für Vorschau auswählen', 'Ausgewählte Markierung', 'Zum Drehen ziehen'],
+  pt: ['Usar marcador', 'Anterior', 'Próximo', 'Escolha um arquivo para visualizar', 'Marcador selecionado', 'Arraste para girar'],
   'zh-TW': ['使用標記', '上一個', '下一個', '選擇檔案以預覽', '已選標記', '拖曳旋轉'],
 } as const;
 
@@ -34,6 +36,7 @@ const customCopy = {
   es: ['Elige un PNG, SVG animado o GLB', 'PNG / GLB: 5 MB · SVG: 1 MB · bucle de vídeo SVG: 8 s', 'Preparando la animación…', 'No se pudo abrir el archivo. Usa un PNG, SVG animado con CSS o GLB autónomo dentro del límite.', '¿Tienes un marcador que quedaría bien en TrailReplay?', 'Añade un comentario con tu archivo para revisarlo. Adjunta PNG o SVG directamente; pon los GLB en un ZIP.', 'Proponer un marcador'],
   fr: ['Choisir un PNG, SVG animé ou GLB', 'PNG / GLB : 5 Mo · SVG : 1 Mo · boucle vidéo SVG : 8 s', 'Préparation de l’animation…', 'Impossible d’ouvrir le fichier. Utilisez un PNG, SVG animé en CSS ou GLB autonome dans la limite indiquée.', 'Un marqueur qui irait bien dans TrailReplay ?', 'Ajoutez un commentaire avec votre fichier. Joignez les PNG ou SVG directement et placez les GLB dans un ZIP.', 'Proposer un marqueur'],
   de: ['PNG, animiertes SVG oder GLB wählen', 'PNG / GLB: 5 MB · SVG: 1 MB · SVG-Videoschleife: 8 s', 'Animation wird vorbereitet…', 'Datei konnte nicht geöffnet werden. Verwende ein gültiges PNG, CSS-animiertes SVG oder eigenständiges GLB innerhalb des Limits.', 'Hast du eine passende Markierung für TrailReplay?', 'Schreibe einen Kommentar mit deiner Datei. PNG und SVG kannst du direkt anhängen; GLB bitte als ZIP.', 'Markierung vorschlagen'],
+  pt: ['Escolher PNG, SVG animado ou GLB', 'PNG / GLB: 5 MB · SVG: 1 MB · loop de vídeo SVG: 8 s', 'Preparando animação…', 'Não foi possível abrir este arquivo. Use um PNG válido, SVG animado com CSS ou GLB independente dentro do limite de tamanho.', 'Tem um marcador que ficaria ótimo no TrailReplay?', 'Deixe um comentário com seu arquivo para revisão. Anexe PNG ou SVG diretamente; compacte arquivos GLB em ZIP antes.', 'Sugerir marcador'],
   'zh-TW': ['選擇 PNG、動畫 SVG 或 GLB', 'PNG / GLB：5 MB · SVG：1 MB · SVG 影片循環：8 秒', '正在準備動畫…', '無法開啟檔案。請使用大小限制內的有效 PNG、CSS 動畫 SVG 或獨立 GLB。', '有適合 TrailReplay 的標記嗎？', '在討論中留言並附上檔案供審核。PNG 和 SVG 可直接附加；GLB 請先壓縮為 ZIP。', '推薦標記'],
 } as const;
 
