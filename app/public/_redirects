@@ -1,3 +1,8 @@
+# Keep previously published Portuguese links valid
+/pt-br /pt/ 301
+/pt-br/ /pt/ 301
+/pt-br/* /pt/:splat 301
+
 # Legacy V1 and /app aliases
 /index.html / 301
 /tutorial.html /tutorial 301
