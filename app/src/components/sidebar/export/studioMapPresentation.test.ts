@@ -194,6 +194,28 @@ describe('studio map presentation', () => {
       expect(plan?.zoom).toBe(13);
     });
 
+    it('steps down one zoom level in High mode when native+1 can only cover 1 level ahead', () => {
+      // Simulate a steep pitched shot where z14 with fromZoom=12 (2 levels ahead)
+      // exceeds budget 600, z14 with fromZoom=13 (1 level ahead, popping right in
+      // front of the marker) fits in 450, and z13 with fromZoom=11 (2 levels ahead)
+      // fits in 380. High mode should pick z13 covering 2 levels ahead instead of
+      // popping z14 tiles right in front of the marker.
+      const plan = planStudioTileZoom({
+        base,
+        routeZooms: [12.5],
+        detail: 'high',
+        budget: 600,
+        maxRaisedLevels: 4,
+        maxTilesFor: (calculate) => {
+          const atMarker = calculate(12, 0, 0, 1, 45);
+          const midAhead = calculate(12, 100, 0, 1, 45);
+          if (atMarker === 14) return midAhead === 14 ? 950 : 450;
+          return 380;
+        },
+      });
+      expect(plan).toEqual({ zoom: 13, fromZoom: 9, maxTiles: 380 });
+    });
+
     it('respects custom min/max zoom, locked zoom, and maxTilesPerZoom', () => {
       const clamped = withCustomTileZoom(base, { minZoom: 11, maxZoom: 13 });
       expect(clamped(12, 0, 0, 1, 45)).toBe(13);
