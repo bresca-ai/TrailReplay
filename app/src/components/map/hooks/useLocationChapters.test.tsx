@@ -150,14 +150,14 @@ it('reveals each selected level in order as the intro camera zooms in', async ()
   const coords = [[.5, .5]], ref = { current: map };
   const { result } = renderHook(() => useLocationChapters(ref, true, settings, coords, { lon: .5, lat: .5 }, 0, 'intro'));
   await waitFor(() => expect(result.current.introCamera).toBeDefined());
-  act(() => { locationChapterIntroProgressRef.current = .1; listeners.get('move')?.(); });
+  act(() => { locationChapterIntroProgressRef.current = .05; listeners.get('move')?.(); });
   expect(result.current.label).toBe('🇪🇸 Spain');
   expect(result.current.introCamera?.zoom).toBe(3.5);
   expect(result.current.introRegionCamera?.zoom).toBe(6.5);
-  act(() => { zoom = 6; locationChapterIntroProgressRef.current = .4; listeners.get('move')?.(); });
+  act(() => { zoom = 6; locationChapterIntroProgressRef.current = .2; listeners.get('move')?.(); });
   expect(result.current.label).toBe('Catalonia');
   expect(source.setData).toHaveBeenCalledWith(region);
-  act(() => { locationChapterIntroProgressRef.current = .7; listeners.get('move')?.(); });
+  act(() => { locationChapterIntroProgressRef.current = .35; listeners.get('move')?.(); });
   expect(result.current.label).toBe('Figueres');
   expect(source.setData).toHaveBeenCalledWith(town);
 });
@@ -180,11 +180,11 @@ it('does not replay a country already shown in a multi-level opening, but reveal
   const { result, rerender, unmount } = renderHook(({ phase, time, lon }) => useLocationChapters(ref, true, settings, coords, { lon, lat: .5 }, time, phase),
     { initialProps: { phase: 'intro', time: 0, lon: .5 } });
   await waitFor(() => expect(result.current.introStages).toHaveLength(3));
-  act(() => { locationChapterIntroProgressRef.current = .1; listeners.get('move')?.(); });
+  act(() => { locationChapterIntroProgressRef.current = .05; listeners.get('move')?.(); });
   expect(result.current.label).toBe('🇪🇸 Spain');
-  act(() => { locationChapterIntroProgressRef.current = .4; listeners.get('move')?.(); });
+  act(() => { locationChapterIntroProgressRef.current = .2; listeners.get('move')?.(); });
   expect(result.current.label).toBe('Catalonia');
-  act(() => { locationChapterIntroProgressRef.current = .7; listeners.get('move')?.(); });
+  act(() => { locationChapterIntroProgressRef.current = .35; listeners.get('move')?.(); });
   expect(result.current.label).toBe('Girona');
   rerender({ phase: 'playing', time: 0, lon: .5 });
   rerender({ phase: 'playing', time: 1000, lon: .5 });
