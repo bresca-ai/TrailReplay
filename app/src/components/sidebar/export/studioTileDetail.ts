@@ -185,7 +185,13 @@ export function withStudioTileZoomPlan(base: TileZoomCalculator, plan: Pick<Stud
     const budgeted = base(zoom, distance2d, distanceZ, centerDistance, fov);
     // Only lock to the uniform route zoom when the camera itself is near the
     // route zoom, so zoomed-out intro/outro overviews never try to load route-level tiles.
-    if (zoom + 2.5 < plan.zoom) return budgeted;
+    // During intro/outro zoom-ins, clamp tiles to at most `plan.zoom` and lift
+    // any tile within 1 level of the current camera's target zoom so tiles
+    // don't visibly snap in rings across the frame while flying in.
+    if (zoom + 2.5 < plan.zoom) {
+      const targetZ = Math.min(plan.zoom, Math.floor(zoom + 1));
+      return Math.floor(budgeted) >= targetZ - 1 ? targetZ : budgeted;
+    }
     return Math.floor(budgeted) >= plan.fromZoom ? plan.zoom : budgeted;
   };
 }
@@ -284,11 +290,24 @@ export function planStudioTileZoom(options: {
   }
 
   // For High detail, require the uniform high-res band to cover at least the
-  // marker's own zoom and one level ahead (`fromZoom <= markerNative`), so
-  // high-res tiles never appear exclusively *behind* the marker after it passes.
+  // marker's own zoom and two levels ahead (`fromZoom <= zoom - 2`) so
+  // high-res tiles never pop in right in front of or behind the marker.
+  // Standard keeps its full span fallback down to `fromZoom = zoom`.
+  if (detail === 'high') {
+    for (let minSpan = Math.min(maxRaisedLevels, 2); minSpan >= 1; minSpan -= 1) {
+      for (let zoom = native; zoom >= minCandidateZoom; zoom -= 1) {
+        const maxFromZoom = Math.min(zoom - minSpan, zoom > markerNative ? markerNative : zoom - minSpan);
+        for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= maxFromZoom; fromZoom += 1) {
+          const result = fits(buildCandidate(zoom, fromZoom));
+          if (result.ok) return { zoom, fromZoom, maxTiles: result.maxTiles };
+        }
+      }
+    }
+    return null;
+  }
+
   for (let zoom = native; zoom >= minCandidateZoom; zoom -= 1) {
-    const maxFromZoom = detail === 'high' && zoom > markerNative ? Math.min(zoom - 1, markerNative) : zoom;
-    for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= maxFromZoom; fromZoom += 1) {
+    for (let fromZoom = zoom - maxRaisedLevels; fromZoom <= zoom; fromZoom += 1) {
       const result = fits(buildCandidate(zoom, fromZoom));
       if (result.ok) return { zoom, fromZoom, maxTiles: result.maxTiles };
     }
