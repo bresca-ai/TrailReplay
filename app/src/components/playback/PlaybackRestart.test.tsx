@@ -40,6 +40,7 @@ it('cancels the previous outro and delayed reset when restarted', () => {
   const store = useAppStore.getState();
   store.reset();
   store.setSettings({ language: 'en' });
+  store.addJourneySegment({ id: 'seg-1', type: 'track', trackId: 'track-1', duration: 15000 });
   store.setPlayback({ isPlaying: true, currentTime: 14999, progress: 0.999 });
   store.setCinematicPlayed(true);
   store.setAnimationPhase('playing');
