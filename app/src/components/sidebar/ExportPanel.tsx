@@ -28,6 +28,8 @@ export function ExportPanel() {
   const setShowReelsOverlay = useAppStore((state) => state.setShowReelsOverlay);
   const setExportMode = useAppStore((state) => state.setExportSubMode);
   const tracks = useAppStore((state) => state.tracks);
+  const hasRenderableTrack = tracks.some((track) => track.visible && track.points.length >= 2);
+  const canExportJourney = hasRenderableTrack && playback.totalDuration > 0;
   const hasActionClip = useAppStore((state) => state.actionClip !== null);
   const isAppExporting = useAppStore((state) => state.isExporting);
   const journeyName = useAppStore((state) => state.journey?.name);
@@ -245,7 +247,7 @@ export function ExportPanel() {
 
               <button
                 onClick={handleStartExport}
-                disabled={playback.totalDuration === 0
+                disabled={!canExportJourney
                   || (videoExportSettings.includeCover && (!coverPreviewUrl || socialExport.isRendering))
                   || (videoExportSettings.qualityMode === 'studio' && !studioEmailValid)}
                 className="w-full tr-btn tr-btn-primary flex items-center justify-center gap-2 py-3 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -260,7 +262,7 @@ export function ExportPanel() {
             <p className="text-center text-xs text-[var(--evergreen-60)]">{t('export.designCoverBeforeExport')}</p>
           ) : null}
 
-          {playback.totalDuration === 0 && !isExporting && (
+          {!canExportJourney && !isExporting && (
             <p className="text-xs text-center text-[var(--evergreen-60)]">
               {t('export.needsJourney')}
             </p>
@@ -345,7 +347,7 @@ export function ExportPanel() {
           {/* The cloud receives the project file, which cannot carry the clip. */}
           {hasActionClip
             ? <p className="text-xs leading-5 text-[var(--evergreen-60)]">{t('export.clipNoCloud')}</p>
-            : <CloudRenderCard disabled={isExporting || playback.totalDuration === 0} t={t} />}
+            : <CloudRenderCard disabled={isExporting || !canExportJourney} t={t} />}
 
           {exportedBlob && !isExporting && (
             <div className="space-y-3">

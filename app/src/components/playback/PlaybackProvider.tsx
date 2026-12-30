@@ -55,6 +55,7 @@ export function PlaybackProvider({ children }: PlaybackProviderProps) {
       duration = 60000;
     }
 
+    if (duration <= 0) return 0;
     return Math.max(MIN_DURATION, duration);
   }, [journeySegments, activeTrack]);
 
