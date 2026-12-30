@@ -577,6 +577,9 @@ async function renderReplay({
       async ({ base64 }) => window.__TRAILREPLAY_RENDER__.loadReplayBase64(base64, 'project.replay'),
       { base64: replayBase64 },
     );
+    if (!loaded || !loaded.trackCount || loaded.trackCount <= 0) {
+      throw new Error('Project archive has no GPS tracks. Upload a GPX, FIT, or KML route before rendering.');
+    }
 
     const targetConfig = viewportConfigForAspectRatio(loaded?.aspectRatio || '16:9', gpuEnabled);
     const targetViewport = targetConfig.viewport;

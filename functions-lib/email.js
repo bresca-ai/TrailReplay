@@ -11,6 +11,7 @@
 // plus a verified sending domain, so Resend stays wired up as a fallback.
 
 const DEFAULT_FROM = 'TrailReplay <videos@mail.trailreplay.com>';
+const DEFAULT_REPLY_TO = 'help@bresca.ai';
 
 const CLOUDFLARE_SEND_ENDPOINT = (accountId) =>
   `https://api.cloudflare.com/client/v4/accounts/${accountId}/email/sending/send`;
@@ -38,6 +39,7 @@ export async function sendEmail(env, message) {
     subject: message.subject,
     html: message.html,
     text: message.text,
+    reply_to: message.replyTo || env.EMAIL_REPLY_TO || DEFAULT_REPLY_TO,
   };
 
   if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_EMAIL_API_TOKEN) {

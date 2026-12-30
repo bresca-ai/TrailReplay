@@ -35,4 +35,10 @@ describe('PlaybackProvider intro timing', () => {
     vi.advanceTimersByTime(1);
     expect(useAppStore.getState().animationPhase).toBe('playing');
   });
+
+  it('keeps totalDuration at 0 when no tracks or journey segments are loaded', () => {
+    useAppStore.getState().reset();
+    render(<PlaybackProvider><div /></PlaybackProvider>);
+    expect(useAppStore.getState().playback.totalDuration).toBe(0);
+  });
 });

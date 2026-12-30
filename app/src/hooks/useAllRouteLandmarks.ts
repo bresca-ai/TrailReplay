@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { useComputedJourney } from '@/hooks/useComputedJourney';
+import { useI18n } from '@/i18n/useI18n';
 import { analyzeRouteLandmarks } from '@/utils/routeLandmarks';
 import { orderRouteLandmarks, resolveRouteLandmarks } from '@/utils/resolveRouteLandmarks';
 import type { RouteLandmark } from '@/types/landmarks';
@@ -15,6 +16,7 @@ import type { RouteLandmark } from '@/types/landmarks';
  * survive the hidden filter that suppresses the original.
  */
 export function useAllRouteLandmarks(includeSuppressed = false): RouteLandmark[] {
+  const { t, language } = useI18n();
   const priorityIds = useAppStore((state) => state.landmarkPriorityIds);
   const userLandmarks = useAppStore((state) => state.userLandmarks);
   const hiddenLandmarkIds = useAppStore((state) => state.hiddenLandmarkIds);
@@ -24,8 +26,19 @@ export function useAllRouteLandmarks(includeSuppressed = false): RouteLandmark[]
   const { computedJourney, activeTrack } = useComputedJourney();
 
   const automatic = useMemo(() => showAutomaticLandmarks
-    ? analyzeRouteLandmarks(computedJourney?.coordinates ?? activeTrack?.points ?? [])
-    : [], [activeTrack?.points, computedJourney?.coordinates, showAutomaticLandmarks]);
+    ? analyzeRouteLandmarks(
+      computedJourney?.coordinates ?? activeTrack?.points ?? [],
+      {
+        'highest-point': t('routeLandmarks.types.highest-point'),
+        'high-point': t('routeLandmarks.types.high-point'),
+        'longest-climb': t('routeLandmarks.types.longest-climb'),
+        'major-descent': t('routeLandmarks.types.major-descent'),
+        halfway: t('routeLandmarks.types.halfway'),
+        finish: t('routeLandmarks.types.finish'),
+      },
+      language,
+    )
+    : [], [activeTrack?.points, computedJourney?.coordinates, language, showAutomaticLandmarks, t]);
 
   return useMemo(() => {
     const hidden = new Set(hiddenLandmarkIds);

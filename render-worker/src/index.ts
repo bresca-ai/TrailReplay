@@ -22,7 +22,7 @@ export interface Env {
   MAX_CONCURRENT_RENDERS?: string;
   /** Ko-fi webhook verification token for automatic single-use render codes. */
   KOFI_VERIFICATION_TOKEN?: string;
-  /** Admin email to notify immediately when any render fails (defaults to alex@bresca.ai). */
+  /** Admin email to notify immediately when any render fails (defaults to help@bresca.ai). */
   ADMIN_ALERT_EMAIL?: string;
   /** Comma-separated allowlist of emails permitted to use CLOUD_RENDER_PASSWORD (defaults to alex@bresca.ai, alexalmansa5@gmail.com, marc@bresca.ai). */
   CLOUD_RENDER_MASTER_EMAILS?: string;
@@ -30,6 +30,8 @@ export interface Env {
   CLOUDFLARE_ACCOUNT_ID?: string;
   CLOUDFLARE_EMAIL_API_TOKEN?: string;
   EMAIL_FROM?: string;
+  /** Reply-To address for all outbound transactional emails (defaults to help@bresca.ai). */
+  EMAIL_REPLY_TO?: string;
   /** Set to "on" to delete recorded uploads that were never published. See uploads.ts. */
   UPLOAD_CLEANUP?: string;
 }
@@ -38,6 +40,23 @@ const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024;
 const LEASE_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_MAX_CONCURRENT_RENDERS = 2;
 const AVG_GPU_RENDER_SECONDS = 480;
+const DEFAULT_SUPPORT_EMAIL = 'help@bresca.ai';
+
+function hasBytesSequence(haystack: Uint8Array, needle: string): boolean {
+  const target = new TextEncoder().encode(needle);
+  if (target.length === 0 || haystack.length < target.length) return false;
+  outer: for (let i = 0; i <= haystack.length - target.length; i += 1) {
+    for (let j = 0; j < target.length; j += 1) {
+      if (haystack[i + j] !== target[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+function archiveContainsRouteData(bytes: Uint8Array): boolean {
+  return hasBytesSequence(bytes, 'routes/') || hasBytesSequence(bytes, 'recipe.json');
+}
 
 function getMaxConcurrentRenders(env: Env): number {
   const parsed = Number(env.MAX_CONCURRENT_RENDERS);
@@ -116,12 +135,13 @@ ${bodyHtml}
 <a href="${FACEBOOK_URL}" style="display:inline-block;margin:0 4px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid #d9d6cc;color:${EMAIL_BRAND};text-decoration:none;font-size:12px;font-weight:600">Facebook</a>
 </div>
 ${escapeHtml(footerNote)}
+<div style="margin-top:8px">Need help? Reply to this email or write to <a href="mailto:${DEFAULT_SUPPORT_EMAIL}" style="color:${EMAIL_BRAND};text-decoration:underline">${DEFAULT_SUPPORT_EMAIL}</a>.</div>
 </div>
 </td></tr></table>
 </body></html>`;
 }
 
-const SOCIAL_FOOTER_TEXT = `\n\nFollow TrailReplay on Instagram: ${INSTAGRAM_URL}\nFollow TrailReplay on Facebook: ${FACEBOOK_URL}`;
+const SOCIAL_FOOTER_TEXT = `\n\nNeed help? Reply to this email or write to ${DEFAULT_SUPPORT_EMAIL}.\n\nFollow TrailReplay on Instagram: ${INSTAGRAM_URL}\nFollow TrailReplay on Facebook: ${FACEBOOK_URL}`;
 
 interface TraceEvent {
   ts: string;
@@ -165,9 +185,10 @@ function generateAccessCode(): string {
 
 async function sendTransactionalEmail(
   env: Env,
-  { to, subject, html, text }: { to: string; subject: string; html: string; text: string },
+  { to, subject, html, text, replyTo }: { to: string; subject: string; html: string; text: string; replyTo?: string },
 ): Promise<boolean> {
   const from = env.EMAIL_FROM || 'TrailReplay <videos@mail.trailreplay.com>';
+  const reply_to = (replyTo || env.EMAIL_REPLY_TO || DEFAULT_SUPPORT_EMAIL).trim();
 
   if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_EMAIL_API_TOKEN) {
     try {
@@ -179,7 +200,7 @@ async function sendTransactionalEmail(
             Authorization: `Bearer ${env.CLOUDFLARE_EMAIL_API_TOKEN}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ from, to, subject, html, text }),
+          body: JSON.stringify({ from, to, subject, html, text, reply_to }),
         },
       );
       const data = (await res.json().catch(() => null)) as {
@@ -212,7 +233,7 @@ async function sendTransactionalEmail(
           Authorization: `Bearer ${env.RESEND_API_KEY}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ from, to, subject, html, text }),
+        body: JSON.stringify({ from, to, subject, html, text, reply_to }),
       });
       if (res.ok) return true;
       const detail = await res.text().catch(() => `HTTP ${res.status}`);
@@ -272,7 +293,7 @@ async function handleJobFailureSideEffects(
     codeRefunded = Boolean(refunded.meta?.changes);
   }
 
-  const adminEmail = env.ADMIN_ALERT_EMAIL || 'alex@bresca.ai';
+  const adminEmail = env.ADMIN_ALERT_EMAIL || DEFAULT_SUPPORT_EMAIL;
   const traceText = row.trace_json || '[]';
 
   await sendTransactionalEmail(env, {
@@ -492,14 +513,14 @@ export default {
             const sent = await sendTransactionalEmail(env, {
               to: buyerEmail,
               subject: 'Your TrailReplay Cloud Render password',
-              text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render password (${usesLabel}) is:\n${code}\n\nOpen Export > Cloud Render on https://trailreplay.com, enter your email and this password, and we will render your video on our servers in up to 2K Studio quality and email you the MP4. If anything fails, your password is restored automatically.${SOCIAL_FOOTER_TEXT}`,
+              text: `Thanks for supporting TrailReplay!\n\nYour Cloud Render password (${usesLabel}) is:\n${code}\n\nHow to render your video:\n1. Open https://trailreplay.com and upload your GPX, FIT, or KML route.\n2. Open Export > Cloud Render, enter your email and this password, and start the render.\n\nWe will render your video on our servers in up to 2K Studio quality and email you the MP4. If anything fails, your password is restored automatically.${SOCIAL_FOOTER_TEXT}`,
               html: renderBrandedEmailLayout(
                 `${renderEmailBadge('Cloud Render Pass')}
 <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">Your password is ready</h1>
 <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#4a5c56">Thanks for supporting TrailReplay. Use the password below for <strong>${escapeHtml(usesLabel)}</strong> on our servers in up to 2K Studio quality.</p>
 <div style="margin:0 0 24px;padding:16px 20px;border-radius:12px;background:#f6f5f1;border:1px dashed ${EMAIL_BRAND};text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:2px;color:${EMAIL_BRAND}">${escapeHtml(code)}</div>
 <p style="margin:0 0 20px">${renderEmailButton('https://trailreplay.com', 'Generate your video')}</p>
-<p style="margin:0;font-size:13px;line-height:1.6;color:#6b7a75">Open <strong>Export &rarr; Cloud Render</strong> on trailreplay.com, enter your email and this password, and we will email you the finished MP4. If anything fails, your password is restored automatically.</p>`,
+<p style="margin:0;font-size:13px;line-height:1.6;color:#6b7a75"><strong>1.</strong> Upload your GPX, FIT, or KML route on trailreplay.com.<br/><strong>2.</strong> Open <strong>Export &rarr; Cloud Render</strong>, enter your email and this password, and we will email you the finished MP4. If anything fails, your password is restored automatically.</p>`,
                 'You are receiving this because you supported TrailReplay on Ko-fi.',
               ),
             }).catch((err) => {
@@ -521,7 +542,7 @@ export default {
               .catch(() => {});
 
             if (!sent) {
-              const adminEmail = (env.ADMIN_ALERT_EMAIL || 'alex@bresca.ai').trim();
+              const adminEmail = (env.ADMIN_ALERT_EMAIL || DEFAULT_SUPPORT_EMAIL).trim();
               if (adminEmail) {
                 await sendTransactionalEmail(env, {
                   to: adminEmail,
@@ -795,7 +816,7 @@ export default {
       );
       if (matchesMasterPassword && !allowedMasterEmails.has(email)) {
         const now = new Date().toISOString();
-        const adminEmail = env.ADMIN_ALERT_EMAIL || 'alex@bresca.ai';
+        const adminEmail = env.ADMIN_ALERT_EMAIL || DEFAULT_SUPPORT_EMAIL;
         ctx.waitUntil(
           Promise.all([
             env.LEADS_DB.prepare(
@@ -910,6 +931,21 @@ export default {
         return errJson(request, 'invalid_archive_size', 'Archive must be between 1 B and 100 MB', 400);
       }
 
+      const archiveBuffer = await file.arrayBuffer();
+      if (!archiveContainsRouteData(new Uint8Array(archiveBuffer))) {
+        if (codeUsed) {
+          await env.LEADS_DB.prepare(
+            'UPDATE render_codes SET uses_remaining = uses_remaining + 1 WHERE code = ?',
+          ).bind(codeUsed).run();
+        }
+        return errJson(
+          request,
+          'empty_project',
+          'Your project does not contain a GPS route. Upload a GPX, FIT, or KML file first and try again.',
+          400,
+        );
+      }
+
       const jobId = crypto.randomUUID();
       const inputKey = `inputs/${jobId}.replay`;
       const now = new Date().toISOString();
@@ -918,7 +954,7 @@ export default {
       ]);
 
       try {
-        await env.EXPORTS_BUCKET.put(inputKey, await file.arrayBuffer(), {
+        await env.EXPORTS_BUCKET.put(inputKey, archiveBuffer, {
           httpMetadata: { contentType: 'application/zip' },
           customMetadata: { jobId, client, email },
         });

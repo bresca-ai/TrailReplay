@@ -40,4 +40,24 @@ describe('analyzeRouteLandmarks', () => {
     expect(landmarks.some((landmark) => landmark.type === 'longest-climb')).toBe(true);
     expect(landmarks.some((landmark) => landmark.type === 'major-descent')).toBe(true);
   });
+
+  it('uses localized labels for automatic route landmarks when provided', () => {
+    const landmarks = analyzeRouteLandmarks(
+      route([800, 850, 980, 1_140, 1_300, 1_180, 980, 780]),
+      {
+        'highest-point': 'Punt més alt',
+        'high-point': 'Punt alt',
+        'longest-climb': 'Ascens més llarg',
+        'major-descent': 'Descens principal',
+        halfway: 'Meitat del recorregut',
+        finish: 'Final',
+      },
+      'ca',
+    );
+    expect(landmarks.find((l) => l.type === 'highest-point')?.title).toBe('Punt més alt');
+    expect(landmarks.find((l) => l.type === 'longest-climb')?.title).toBe('Ascens més llarg');
+    expect(landmarks.find((l) => l.type === 'major-descent')?.title).toBe('Descens principal');
+    expect(landmarks.find((l) => l.type === 'halfway')?.title).toBe('Meitat del recorregut');
+    expect(landmarks.find((l) => l.type === 'finish')?.title).toBe('Final');
+  });
 });
