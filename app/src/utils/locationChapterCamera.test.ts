@@ -31,9 +31,10 @@ describe('location introduction timing', () => {
     expect(getIntroLevels({ ...settings, level: 'adm3', introLevels: ['adm3', 'country', 'adm2'] })).toEqual(['country', 'adm2', 'adm3']);
     expect(getIntroLevels({ ...settings, level: 'adm3', introLevels: [] })).toEqual([]);
     expect(getIntroDuration({ ...settings, level: 'adm3', introLevels: [] })).toBe(4500);
-    expect(introStage(.1, 3).index).toBe(0);
-    expect(introStage(.4, 3).index).toBe(1);
-    expect(introStage(.7, 3).index).toBe(2);
+    expect(introStage(.05, 3).index).toBe(0);
+    expect(introStage(.2, 3).index).toBe(1);
+    expect(introStage(.35, 3).index).toBe(2);
+    expect(introStage(.5, 3)).toEqual({ index: 2, local: 1 });
   });
 
   it('supports an opening without travel reveals while preserving older off settings', () => {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Feature, LineString } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import { OUTRO_DURATION } from '@/components/playback/PlaybackProvider';
-import { applyLocationChapterCamera, defaultIntroEasing, getIntroDuration, locationChapterIntroProgressRef, locationIntroEasing, type LocationChapterCameraCue } from '@/utils/locationChapterCamera';
+import { applyLocationChapterCamera, defaultIntroEasing, getIntroDuration, LOCATION_INTRO_FINAL_FLY_START, locationChapterIntroProgressRef, locationIntroEasing, type LocationChapterCameraCue } from '@/utils/locationChapterCamera';
 import { transitionCameraPose, transitionSettings, type TransitionCameraPose } from '@/utils/cameraTransition';
 import { TRANSPORT_MARKERS } from '@/utils/journeyUtils';
 import { getActivityIconMarkerHtml, is3DActivityIcon, resolvePlaybackMarkerColor, markerIconContrastFilter } from '@/utils/activityIcons';
@@ -1183,21 +1183,22 @@ export function useTrailPlaybackCamera({
       const playStage = (index: number) => {
         if (cancelled) return;
         const count = Math.max(1, stages.length);
-        const slot = .8 / count;
+        const flyStart = LOCATION_INTRO_FINAL_FLY_START;
+        const slot = flyStart / count;
         const start = index * slot;
         if (index < stages.length - 1) {
           pending = () => { pending = undefined; playStage(index + 1); };
           map.once('moveend', pending);
           map.easeTo({ ...stages[index + 1], duration: duration * slot, easing: (value) => {
             locationChapterIntroProgressRef.current = start + value * slot;
-            return smooth((value - .65) / .35);
+            return smooth((value - .5) / .5);
           } });
         } else {
           const length = 1 - start;
           map.flyTo({ ...introPose, duration: duration * length, easing: (value) => {
             const progress = start + value * length;
             locationChapterIntroProgressRef.current = progress;
-            return stages.length ? smooth((progress - .8) / .2)
+            return stages.length ? smooth((progress - flyStart) / (1 - flyStart))
               : locationChapters?.level && locationChapters.level !== 'off' ? locationIntroEasing(value, false) : defaultIntroEasing(value);
           } });
         }

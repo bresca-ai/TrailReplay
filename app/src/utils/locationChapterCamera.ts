@@ -69,10 +69,13 @@ export function getIntroDuration(
   return DEFAULT_INTRO_DURATION;
 }
 
+/** Fraction of the location-chapter intro reserved for holding/tracing borders before the final fly-in. */
+export const LOCATION_INTRO_FINAL_FLY_START = 0.4;
+
 export function introStage(progress: number, count: number): { index: number; local: number } {
   if (count < 1) return { index: 0, local: 0 };
-  if (progress >= .8) return { index: count - 1, local: .8 };
-  const position = Math.max(0, Math.min(.999999, progress / .8)) * count;
+  if (progress >= LOCATION_INTRO_FINAL_FLY_START) return { index: count - 1, local: 1 };
+  const position = Math.max(0, Math.min(.999999, progress / LOCATION_INTRO_FINAL_FLY_START)) * count;
   return { index: Math.floor(position), local: position % 1 };
 }
 
