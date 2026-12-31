@@ -1,5 +1,6 @@
 import { localizedSitePath } from '@/seo/seoLocale';
 import { BookOpen, Info, Maximize2, Menu, Minimize2, Redo2, Undo2, X } from 'lucide-react';
+import { MobileBetaButton } from '@/components/header/MobileBetaButton';
 import { SupportButton } from '@/components/header/SupportButton';
 import { useI18n } from '@/i18n/useI18n';
 import { trackEvent } from '@/utils/analytics';
@@ -58,6 +59,7 @@ export function AppHeader({
       </div>
 
       <div className="ml-2 flex shrink-0 items-center gap-1 sm:gap-2">
+        <MobileBetaButton />
         <SupportButton />
         <a
           href={localizedSitePath('/tutorial', language)}
