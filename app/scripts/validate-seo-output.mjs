@@ -182,6 +182,14 @@ for (const { path: pagePath } of SEO_PAGES) {
   }
 }
 
+for (const locale of ['es', 'ca', 'de', 'fr', 'pt', 'zh-tw']) {
+  for (const pagePath of [`/${locale}/`, `/${locale}/releases`, `/${locale}/tutorial`, `/${locale}/gpx-download-guide`, `/${locale}/agents`, `/${locale}/gpx-animation`, `/${locale}/strava-to-video`]) {
+    if (!sitemap.includes(`<loc>https://trailreplay.com${pagePath}</loc>`)) {
+      failures.push(`sitemap is missing ${pagePath}`);
+    }
+  }
+}
+
 for (const excludedPath of ['/privacy', '/terms', '.html']) {
   if (sitemap.includes(excludedPath)) {
     failures.push(`sitemap contains excluded value ${excludedPath}`);
